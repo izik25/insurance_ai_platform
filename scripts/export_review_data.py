@@ -32,6 +32,7 @@ from core.database.models import (  # noqa: E402
 )
 from core.database.session import init_db, session_scope  # noqa: E402
 
+_DROPPED_FILE = Path(__file__).resolve().parent.parent / "data" / "processed" / "review_dropped_verdicts.json"
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
 _FP_KEYS = (
     "waiting_period_days", "qualifying_period_days", "survival_period_days", "min_entry_age",
@@ -91,6 +92,25 @@ def rebuild(data: dict) -> dict:
                 "diffs": m.material_differences or [],
                 "ev": judge.get("core_insured_event"), "pay": judge.get("core_payment_mechanism"),
             })
+        # Pairs the judge dropped are never saved to document_matches (the API
+        # would serve them as matches). For appendices the client already
+        # checked, their verdicts live in a side file so the page can show
+        # "closest candidate, rejected because ..." instead of "not found".
+        saved = {frozenset((o["f"], o["t"])) for o in outcomes}
+        if _DROPPED_FILE.exists():
+            for r in json.loads(_DROPPED_FILE.read_text(encoding="utf-8")):
+                if r["status"] != "dropped" or r["document_id"] not in index or r["matched_document_id"] not in index:
+                    continue
+                f, t = index[r["document_id"]], index[r["matched_document_id"]]
+                if frozenset((f, t)) in saved:
+                    continue
+                judge = r.get("judge") or {}
+                outcomes.append({
+                    "f": f, "t": t, "s": round(r.get("final_score") or 0, 3), "st": "dropped",
+                    "v": r.get("auditor_verdict"), "r": r.get("auditor_reasoning"),
+                    "diffs": r.get("material_differences") or [],
+                    "ev": judge.get("core_insured_event"), "pay": judge.get("core_payment_mechanism"),
+                })
         data["outcomes"] = outcomes
     return data
 
