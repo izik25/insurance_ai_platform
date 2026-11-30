@@ -430,10 +430,11 @@ function showCompare(doc, companies) {
   sel.append(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, sumT.btn, vt.btn), sumT.panel, vt.wrap);
   box.append(sel);
   const results = companies.map(coId => ({ coId, res: findOutcome(doc, coId) }));
-  results.forEach(({ coId, res }) => box.append(resultCard(doc, coId, res, companies.length === 1)));
   const found = results.filter(r => r.res && r.res.o.st === "auto_confirmed").length;
-  sel.append(el("p", { class: "muted", text: `נמצא נספח מקביל ב-${found} מתוך ${companies.length} החברות שבחרת.` + (companies.length > 1 ? " טבלת סיכום של כולן מופיעה בתחתית הדף." : "") }));
-  if (companies.length > 1) box.append(overview(doc, results));
+  sel.append(el("p", { class: "muted", text: `נמצא נספח מקביל ב-${found} מתוך ${companies.length} החברות שבחרת.` + (companies.length > 1 ? " למטה טבלת סיכום של כולן, ואחריה הפירוט של כל נספח מקביל." : "") }));
+  /* The cross-company summary comes first, then one detailed card per company (client request, 2026-11-30). */
+  if (companies.length > 1) box.append(overview(doc, results), el("h2", { style: "margin:8px 0 0", text: "פירוט לפי חברה" }));
+  results.forEach(({ coId, res }) => box.append(resultCard(doc, coId, res, companies.length === 1)));
   document.getElementById("view-list").hidden = true; document.getElementById("view-compare").hidden = false;
   window.scrollTo({ top: 0 });
 }
