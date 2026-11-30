@@ -97,8 +97,8 @@ textarea { font: inherit; font-size: .92rem; width: 100%; box-sizing: border-box
 .sum .codes { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
 .sum .chip.only { background: var(--warn-soft); color: var(--warn); }
 .sum .pg { display: inline-block; margin-top: 4px; font-size: .78rem; border: 1px solid var(--line); background: var(--surface); color: var(--accent); border-radius: 6px; padding: 0 8px; cursor: pointer; text-decoration: none; }
-.clamp { display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
-.clamp.open { display: block; }
+/* Full text is always shown - no click-to-expand (client request, 2026-11-30). */
+.clamp { display: block; }
 .chip.st-ok { background: var(--ok-soft); color: var(--ok); } .chip.st-warn { background: var(--warn-soft); color: var(--warn); } .chip.st-bad { background: var(--bad-soft); color: var(--bad); }
 /* pdf viewer */
 .viewers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -288,7 +288,7 @@ function topicCell(d, tp, side, opts) {
   const td = el("td"), chips = {};
   if (v) td.append(el("div", { class: "sv", text: v }));
   if (a && a[0] === "AMBIGUOUS") td.append(el("span", { class: "chip st-warn", title: "המערכת לא בטוחה בתשובה הזו", text: "לא חד-משמעי" }));
-  if (text) td.append(el("div", { class: "clamp", title: "לחיצה מרחיבה / מקצרת", text }));
+  if (text) td.append(el("div", { class: "clamp", text }));
   if (codes.length) td.append(el("div", { class: "codes" }, ...codes.map(c => (chips[c] = el("span", { class: "chip", text: c })))));
   if (a && a[3]) {
     const tip = a[2] ? `ציטוט: "${a[2]}"` : "";
@@ -328,7 +328,6 @@ function summaryTable(ds, heads, opts = {}) {
   });
   return el("div", { class: "scroll" }, t);
 }
-document.addEventListener("click", e => { const c = e.target.closest && e.target.closest(".clamp"); if (c && !getSelection().toString()) c.classList.toggle("open"); });
 
 function togglePanel(label, build) {
   const btn = el("button", { type: "button", class: "btn", "aria-expanded": "false", text: label });
@@ -342,7 +341,7 @@ function togglePanel(label, build) {
 }
 const colHead = d => `#${d.no} ${d.co}`;
 const sideHead = (label, d) => [el("div", { class: "label", text: label }), el("strong", { text: d.co }), el("div", { class: "num hname muted", text: d.num ? `#${d.no} · נספח ${d.num}` : `#${d.no}` })];
-const SUMNOTE = "כל נושא מרכז במקום אחד את התשובה מהנספח, הערך שחולץ ממנו והקודים הקנוניים. ערכים שונים מסומנים בצבע, וקודים שמופיעים רק בחלק מהנספחים מודגשים. לחיצה על טקסט מרחיבה אותו.";
+const SUMNOTE = "כל נושא מרכז במקום אחד את התשובה מהנספח, הערך שחולץ ממנו והקודים הקנוניים. ערכים שונים מסומנים בצבע, וקודים שמופיעים רק בחלק מהנספחים מודגשים.";
 
 /* ---------- list view ---------- */
 let coFilter = new Set(), catFilter = "", query = "";
