@@ -59,3 +59,28 @@ def test_hedged_and_mutually_speculative_differences_are_dropped() -> None:
     assert is_vague_difference("ייתכנו מקרים בהם לא יוחרג", "לא פורטו מקרים, פרט לאפשרות פרשנות")
     assert not is_vague_difference("לא מוזכר בנספח (ייתכן מגבלה כללית)", "הכיסוי מסתיים בגיל 75")
     assert not is_vague_difference("85", "75")
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("ב-B נדרשת גם תקופת הישרדות", "אצל הראל נדרשת גם תקופת הישרדות"),
+        ("בעוד שב-A אין", "בעוד שאצל כלל אין"),
+        ("(ב-B 14 יום), וב-A לא", "(אצל הראל 14 יום), ואצל כלל לא"),
+        ("במסמך A הכיסוי רחב", "בנספח כלל הכיסוי רחב"),
+        ("בניגוד ל-B", "בניגוד להראל"),
+        # real text that only looks like a side label stays as is
+        ("צהבת B ומסלול A", "צהבת B ומסלול A"),
+        ("HbA1c", "HbA1c"),
+    ],
+)
+def test_name_sides_rewrites_only_side_labels(text: str, expected: str) -> None:
+    from core.matching.semantic_judge import name_sides
+
+    assert name_sides(text, "כלל", "הראל") == expected
+
+
+def test_name_sides_latin_company_keeps_hyphen() -> None:
+    from core.matching.semantic_judge import name_sides
+
+    assert name_sides("בניגוד ל-A", "AIG", "הראל") == "בניגוד ל-AIG"

@@ -155,8 +155,12 @@ _SYSTEM_PROMPT = """\
 כל אחד מהם ב-material_differences.
 
 החזר גם נימוק קצר (עד 2 משפטים) בעברית, ו-material_differences: רשימת \
-ההבדלים המהותיים בין שני המסמכים (נושא, מה כתוב ב-A, מה כתוב ב-B), בעברית. \
-רשימה ריקה אם אין הבדלים.
+ההבדלים המהותיים בין שני המסמכים (נושא, מה כתוב ב-document_a, מה כתוב \
+ב-document_b), בעברית. רשימה ריקה אם אין הבדלים.
+
+בנימוק ובכל טקסט של material_differences קרא לכל נספח בשם החברה שלו (למשל \
+"אצל הראל נדרשת תקופת הישרדות"), לעולם לא "A", "B", "מסמך A" או "ב-B" - \
+הקורא לא רואה את האותיות האלה.
 
 כללים ל-material_differences:
 - כל צד חייב להיות קביעה ברורה: מה הנספח קובע (עם המספר אם יש), או "לא מכוסה \
@@ -302,8 +306,68 @@ _ANSWER_STATUS_HE = {
 _MAX_ANSWER_CHARS = 400
 
 
+# Short Hebrew company names, as the client reads them (the review page's
+# "co"). A company missing here falls back to its id.
+_COMPANY_SHORT_HE = {
+    "aig": "AIG",
+    "ayalon": "איילון",
+    "clal": "כלל",
+    "directinsurance": "ביטוח ישיר",
+    "hachshara": "הכשרה",
+    "harel": "הראל",
+    "menorah": "מנורה",
+    "migdal": "מגדל",
+    "phoenix": "הפניקס",
+}
+
+
+def company_short_name(company_id: str) -> str:
+    return _COMPANY_SHORT_HE.get(company_id, company_id)
+
+
+# The judge sees its two sides as "מסמך A"/"מסמך B" and, despite the prompt,
+# wrote "ב-A"/"שב-B" in ~19% of the 2026-11 review outcomes - meaningless to
+# the reader, who sees company names. Rewritten in code to the company name.
+# Only prefixed or labelled letters are touched: a bare "B" can be real text
+# ("צהבת B", "מסלול A").
+_IN_SIDE = re.compile(r"(?<![\w-])(ו?ש?)ב-?([AB])(?![A-Za-z0-9])")
+_LABELLED_SIDE = re.compile(r"(?<![\w-])((?:ו?ש?[בלמ])?)ה?(?:מסמך|נספח)\s+([AB])(?![A-Za-z0-9])")
+_PREFIXED_SIDE = re.compile(r"(?<![\w-])(ו?ש?[למ])-([AB])(?![A-Za-z0-9])")
+
+
+def name_sides(text: str, name_a: str, name_b: str) -> str:
+    """Replace the judge's A/B side references with the companies' names."""
+    if not text or ("A" not in text and "B" not in text):
+        return text
+    names = {"A": name_a, "B": name_b}
+
+    def join(prefix: str, name: str) -> str:
+        return f"{prefix}-{name}" if prefix and name[:1].isascii() else prefix + name
+
+    text = _LABELLED_SIDE.sub(lambda m: m.group(1) + "נספח " + names[m.group(2)], text)
+    text = _IN_SIDE.sub(lambda m: m.group(1) + "אצל " + names[m.group(2)], text)
+    return _PREFIXED_SIDE.sub(lambda m: join(m.group(1), names[m.group(2)]), text)
+
+
+def side_names(doc_a: DocumentJudgeInfo, doc_b: DocumentJudgeInfo) -> tuple[str, str]:
+    name_a, name_b = company_short_name(doc_a.company_id), company_short_name(doc_b.company_id)
+    if name_a == name_b:  # sister brands of one company: tell them apart by appendix
+        name_a = f"{name_a} {doc_a.appendix_name or 'א'}"
+        name_b = f"{name_b} {doc_b.appendix_name or 'ב'}"
+    return name_a, name_b
+
+
+def apply_side_names(verdict: JudgeVerdict, name_a: str, name_b: str) -> JudgeVerdict:
+    verdict.reasoning = name_sides(verdict.reasoning, name_a, name_b)
+    for d in verdict.material_differences:
+        d.topic = name_sides(d.topic, name_a, name_b)
+        d.document_a = name_sides(d.document_a, name_a, name_b)
+        d.document_b = name_sides(d.document_b, name_a, name_b)
+    return verdict
+
+
 def _format_side_v2(label: str, info: DocumentJudgeInfo) -> str:
-    lines = [f"=== {label} (חברת {info.company_id}) ==="]
+    lines = [f"=== {label} (חברת {company_short_name(info.company_id)}) ==="]
     if info.appendix_name:
         lines.append(f"שם הנספח: {info.appendix_name}")
     if info.category_id:
@@ -323,7 +387,7 @@ def _format_side_v2(label: str, info: DocumentJudgeInfo) -> str:
 def _format_side(label: str, info: DocumentJudgeInfo) -> str:
     if info.answers:
         return _format_side_v2(label, info)
-    lines = [f"=== {label} (חברת {info.company_id}) ==="]
+    lines = [f"=== {label} (חברת {company_short_name(info.company_id)}) ==="]
     fields = [
         ("שם הנספח", info.appendix_name),
         ("סוג כיסוי", info.coverage_type),
@@ -512,7 +576,8 @@ async def judge_pair(
                 },
             )
             message_text = response.choices[0].message.content
-            return JudgeVerdict.model_validate_json(message_text)
+            verdict = JudgeVerdict.model_validate_json(message_text)
+            return apply_side_names(verdict, *side_names(doc_a, doc_b))
         except ValidationError as exc:
             logger.warning("Judge schema validation failed: %s", exc)
             return None
