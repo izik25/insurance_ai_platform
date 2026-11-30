@@ -31,7 +31,7 @@ base_questions:
     text_he: מהם הסייגים (מגבלות שאינן חריגים מוחלטים)?
     expected_type: list
   - question_id: base.exceptions_to_exceptions
-    text_he: האם קיימים חריגים לחריגים (מקרים שבהם חריג מסוים אינו חל)?
+    text_he: האם קיימים מקרים שבהם חריג מסוים אינו חל (מקרה שמוחרג, אבל בתנאי מסוים בכל זאת מכוסה)?
     expected_type: text
   - question_id: base.eligibility_conditions
     text_he: מהם תנאי הזכאות לכיסוי?
@@ -82,11 +82,13 @@ base_questions:
     text_he: מהם תנאי סיום הכיסוי?
     expected_type: text
   - question_id: base.extensions_exist
-    text_he: האם קיימות הרחבות לכיסוי הבסיסי?
+    text_he: האם הנספח נותן כיסויים נוספים מעבר למקרה הביטוח העיקרי (הרחבות)?
     expected_type: text
-  - question_id: base.special_definitions
-    text_he: האם קיימות הגדרות מיוחדות שמשנות את משמעות הכיסוי?
-    expected_type: text
+  # base.special_definitions ("are there special definitions?") was removed
+  # 2026-11-30: its answer was only "yes" plus a list of term names - the
+  # client asked what it adds; the actual disease definition has its own
+  # category question. Old answers stay in the DB and are ignored by the
+  # judge and the review page.
   - question_id: base.material_terms_not_in_schema
     text_he: האם קיים תנאי מהותי בנספח שלא נכנס לאף שדה בסכמה הקיימת או בשאלות שלמעלה?
     expected_type: text
@@ -100,7 +102,7 @@ category_questions:
       text_he: האם ניתן לקבל פיצוי יותר מפעם אחת (למשל בגילוי מחלה נוספת מהרשימה)?
       expected_type: boolean
     - question_id: critical_illness.partial_states_covered
-      text_he: אילו מצבים חלקיים/מוקדמים (early-stage) מכוסים בפיצוי חלקי?
+      text_he: אילו מצבים חלקיים/מוקדמים (early-stage) מכוסים בפיצוי חלקי, ובאיזה שיעור או סכום ועד איזו תקרה?
       expected_type: list
     - question_id: critical_illness.excluded_states
       text_he: אילו מצבים רפואיים דומים מוחרגים במפורש (למשל שלבים מוקדמים שאינם מזכים)?
@@ -119,6 +121,12 @@ category_questions:
     - question_id: critical_illness.repeat_compensation
       text_he: האם ניתן לקבל פיצוי נוסף בהישנות המחלה?
       expected_type: boolean
+    # Added 2026-11-30: without it the cancer comparison had no early-cancer
+    # row and the judge summary read as if one side had no early-cancer cover
+    # (client review, Clal 2670 vs Direct 220/1).
+    - question_id: critical_illness.partial_states_covered
+      text_he: האם קיים פיצוי בגין סרטן מוקדם או מצב טרום-סרטני, ובאיזה שיעור או סכום ועד איזו תקרה?
+      expected_type: list
 
   health.surgeries.israel:
     - question_id: surgeries.definition

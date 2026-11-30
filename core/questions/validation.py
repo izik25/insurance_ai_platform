@@ -7,9 +7,13 @@ appendix whose OCR read "0? יום" got a confident "90 יום" answer - a
 plausible guess, but a guess), or when its evidence quote has too little
 overlap with the document to be a real quote. A FOUND deductible answer
 that only quotes a debt set-off or an "if any" mention (no amount) becomes
-NOT_FOUND - that clause is not a deductible. The reason is returned per
-question so callers can persist it alongside the answer; nothing is
-dropped.
+NOT_FOUND - that clause is not a deductible. A sentence speculating about
+documents the model was not given ("ייתכן שבתנאים הכלליים...") is removed,
+and an "is there X?" answer that is then only "none found" becomes
+NOT_FOUND; a waiting-period answer that quotes a stay-alive clause is the
+survival period, so the appendix has no waiting period (NOT_FOUND). The
+reason is returned per question so callers can persist it alongside the
+answer.
 """
 
 from __future__ import annotations
@@ -54,6 +58,97 @@ _PERIOD_DETAIL_QUESTIONS = {
     "base.waiting_period_details": re.compile(r"המתנה|המתנת"),
     "base.qualifying_period_details": re.compile(r"אכשרה"),
 }
+_WAITING_QUESTIONS = {"base.waiting_period_exists", "base.waiting_period_details"}
+_WAITING_MARKER = _PERIOD_DETAIL_QUESTIONS["base.waiting_period_details"]
+
+# "Is there X?" questions: the client wants "yes, this" or "no" (review
+# round 2, 2026-11-30) - "not stated here, but the general terms that were
+# not attached may have some" is neither.
+_EXISTS_QUESTIONS = {
+    "base.extensions_exist",
+    "base.waiting_period_exists",
+    "base.waiting_period_details",
+    "base.qualifying_period_exists",
+    "base.survival_period_exists",
+    "base.deductible_exists",
+    "base.cap_exists",
+    "base.exceptions_to_exceptions",
+    "critical_illness.partial_states_covered",
+}
+# A sentence that speculates about documents the model was not given.
+_OUTSIDE_DOCUMENT_HEDGE = re.compile(
+    r"[^.;\n]*(?:ייתכן|יתכן|אפשר ש|ככל הנראה)[^.;\n]*"
+    r"(?:תנאים הכלליים|תנאים כלליים|התנאים הכלליים|שלא צורפ|במסמך אחר|במסמכים אחרים|בפוליסה המלאה)[^.;\n]*[.;]?"
+)
+# The model doubting its own terminology or guessing ("probably", "maybe"),
+# not the document being unclear. Clauses end at ";" too: AIG's "...(סעיף 6)
+# ...; דורש עיון בפוליסה הכללית." lost its real first clause otherwise.
+_TERM_HEDGE = re.compile(
+    r"[^.;\n]*(?:בלבול טרמינולוגי|ייתכן בלבול|כנראה|(?<![א-ת])אולי(?![א-ת])|לא ברור האם|דורש עיון|יש לעיין ב)[^.;\n]*[.;]?"
+)
+# "(שלא צורפו)" / "(שאינם מוצגים כאן)" after a reference to the general
+# terms: true, but reads as "we could not check" (review round 2).
+_NOT_ATTACHED_ASIDE = re.compile(
+    r"\s*\([^()]*(?:לא צורפ|שאינם מוצגים|אינם מוצגים|אינו מפורט כאן|לא פורטו (?:במסמך|כאן)"
+    r"|לא מנוסחים כאן|אינם מנוסחים כאן|לא מצוין כאן|נספח זה אינו מפרט)[^()]*\)"
+)
+# In a yes/no row any "maybe it is covered" clause is a guess (Migdal 2360:
+# "ייתכן שבמקרים מסוימים המקרה מכוסה"). "ייתכן שחרור" (a possible premium
+# waiver the appendix itself describes) is a noun, not a guess.
+_SPECULATION = re.compile(r"[^.;\n]*(?:ייתכן|יתכן) ש(?!חרור)[^.;\n]*[.;]?")
+_NO_GUESS_QUESTIONS = _EXISTS_QUESTIONS | {"base.material_terms_not_in_schema"}
+_PIPELINE_PLACEHOLDER = "[pipeline:"
+# A quote that only says "subject to the general terms" answers nothing.
+_GENERAL_TERMS_ONLY = re.compile(r"כפוף לתנאים הכלליים|כפוף לתנאי הפוליסה|בהתאם לתנאים הכלליים")
+
+
+def _clean_hedges(text: str) -> str:
+    """The text without its hedges - unchanged (not even whitespace) when it has none."""
+    if not any(p.search(text) for p in (_NOT_ATTACHED_ASIDE, _OUTSIDE_DOCUMENT_HEDGE, _TERM_HEDGE)):
+        return text.strip()
+    cleaned = _NOT_ATTACHED_ASIDE.sub("", text)
+    cleaned = _TERM_HEDGE.sub("", _OUTSIDE_DOCUMENT_HEDGE.sub("", cleaned))
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    cleaned = re.sub(r"[ \t]+([.,;])", r"\1", cleaned)
+    return cleaned.strip(" ,;\n")
+
+
+# Migdal 2350/2360 (review round 2): "עד גיל 66 ... מגיל 66 הפרמיה קבועה" and
+# a "66 ואילך" premium-table row became "coverage ends at 66". An age the
+# document only mentions next to premium wording (often RTL-reversed in the
+# extracted text) is a premium bracket, so the clause stating it is removed.
+_AGE_QUESTIONS = {"base.age_limitations", "base.termination_conditions", "base.limitations"}
+_AGE_IN_ANSWER = re.compile(r"גיל\s*(\d{2,3})(?!\d)|עד\s+(\d{2,3})\)")
+_PREMIUM_CONTEXT = re.compile(r"פרמי|הימרפ|תעריף|ףירעת|עלות הביטוח|חוטיבה תולע|ואילך|ךליאו|וךליא")
+_PREMIUM_WINDOW = 25
+
+
+def _premium_only_age(age: str, document_text: str) -> bool:
+    hits = list(re.finditer(rf"(?<!\d){age}(?!\d)", document_text))
+    return bool(hits) and all(
+        _PREMIUM_CONTEXT.search(document_text[max(0, m.start() - _PREMIUM_WINDOW) : m.end() + _PREMIUM_WINDOW])
+        for m in hits
+    )
+
+
+def _drop_premium_ages(answer_text: str, document_text: str, ages_only: bool = False) -> str:
+    """ages_only: the answer is about ages, so a leftover with no number at
+    all (the tail of a removed sentence) is dropped too."""
+    ages = {a or b for a, b in _AGE_IN_ANSWER.findall(answer_text)}
+    removed = False
+    for age in ages:
+        if _premium_only_age(age, document_text):
+            answer_text = re.sub(rf"[^.;\n]*(?<!\d){age}(?!\d)[^.;\n]*[.;]?", "", answer_text)
+            removed = True
+    answer_text = re.sub(r"[ \t]{2,}", " ", answer_text).strip(" ,;\n")
+    if removed and ages_only and not re.search(r"\d", answer_text):
+        return ""
+    return answer_text
+
+
+_NEGATIVE_ANSWER = re.compile(
+    r"^\s*(?:לא\s+(?:צוינו|צוין|צויינו|נמצאו|נמצאה|נמצא|מפורטות|מפורטים|פורטו|קיימות|קיימת|קיים)|אין)(?![א-ת])"
+)
 
 
 def _strip_prefix(word: str) -> str:
@@ -86,6 +181,71 @@ def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str
     reasons: dict[str, str] = {}
 
     for answer in batch.answers:
+        evidence_text = answer.evidence_text or ""
+        if (
+            answer.status == "AMBIGUOUS"
+            and not (answer.answer_text or "").strip()
+            and not evidence_text.startswith(_PIPELINE_PLACEHOLDER)
+        ):
+            # An "unsure" with nothing to show (Clal 2670 claim requirements,
+            # Direct 92/01 deductible): the reader gets the quote, or "none".
+            if evidence_text.strip() and not _GENERAL_TERMS_ONLY.search(evidence_text):
+                answer.answer_text = f'בנספח: "{evidence_text.strip()}"'
+                reasons[answer.question_id] = "AMBIGUOUS without an answer: showing the quoted clause"
+            else:
+                answer.status = "NOT_FOUND"
+                reasons[answer.question_id] = "changed AMBIGUOUS->NOT_FOUND: no answer and no quote"
+                continue
+        if answer.status in ("FOUND", "AMBIGUOUS") and answer.answer_text:
+            cleaned = _clean_hedges(answer.answer_text)
+            if answer.question_id in _NO_GUESS_QUESTIONS and _SPECULATION.search(cleaned):
+                cleaned = re.sub(r"[ \t]{2,}", " ", _SPECULATION.sub("", cleaned)).strip(" ,;\n")
+            if answer.question_id in _AGE_QUESTIONS:
+                without_premium_ages = _drop_premium_ages(
+                    cleaned, document_text, ages_only=answer.question_id == "base.age_limitations"
+                )
+                if without_premium_ages != cleaned:
+                    cleaned = without_premium_ages
+                    reasons[answer.question_id] = "removed an age the document only gives as a premium bracket"
+            hedged = cleaned != answer.answer_text.strip()
+            if hedged:
+                answer.answer_text = cleaned or None
+                reasons.setdefault(answer.question_id, "removed a hedge about documents/terms outside this appendix")
+                if not cleaned:
+                    answer.status = "NOT_FOUND"
+                    if answer.question_id != _DEDUCTIBLE_QUESTION:
+                        continue
+            # A definite FOUND "אין השתתפות עצמית" stays as it is; only a
+            # hedged or AMBIGUOUS "none found" becomes a plain NOT_FOUND.
+            if (
+                answer.question_id in _EXISTS_QUESTIONS
+                and (hedged or answer.status == "AMBIGUOUS")
+                and (not answer.answer_text or _NEGATIVE_ANSWER.search(answer.answer_text))
+            ):
+                answer.status = "NOT_FOUND"
+                answer.answer_text = None
+                reasons[answer.question_id] = "changed to NOT_FOUND: the answer says the appendix has none"
+                if answer.question_id != _DEDUCTIBLE_QUESTION:  # it may still say "no deductible" explicitly
+                    continue
+
+        if (
+            answer.question_id in _WAITING_QUESTIONS
+            and answer.status in ("FOUND", "AMBIGUOUS")
+            and STAYS_ALIVE.search(answer.evidence_text or "")
+            and not _WAITING_MARKER.search(answer.evidence_text or "")
+        ):
+            # Direct Insurance 220/1 (review round 2): "waiting period" answered
+            # AMBIGUOUS with an essay on its 14-day survival clause. A clause
+            # requiring the insured to stay alive is the survival period, which
+            # has its own question; this appendix has no waiting period.
+            reasons[answer.question_id] = (
+                f"changed {answer.status}->NOT_FOUND: the quoted clause requires the insured to stay "
+                "alive - a survival period, not a waiting period"
+            )
+            answer.status = "NOT_FOUND"
+            answer.answer_text = None
+            continue
+
         if answer.question_id == _DEDUCTIBLE_QUESTION and answer.status == "NOT_FOUND":
             quote = explicit_no_deductible(document_text)
             if quote:
@@ -96,11 +256,7 @@ def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str
         if answer.status != "FOUND":
             continue
 
-        missing = [
-            n
-            for n in (normalize_number(m) for m in _NUMBER.findall(answer.answer_text or ""))
-            if n not in doc_numbers and _is_checked(n)
-        ]
+        missing = [n for n in _answer_numbers(answer.answer_text or "", doc_numbers) if _is_checked(n)]
         if missing:
             reasons[answer.question_id] = (
                 f"downgraded FOUND->AMBIGUOUS: number(s) {', '.join(missing)} not in document text"
@@ -152,6 +308,33 @@ def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str
                 answer.status = "AMBIGUOUS"
 
     return reasons
+
+
+# The answer's own list numbering ("1) ... 9) ... 10)", "(4)", a line
+# starting "11.") is not a figure from the document - it made 9 of the
+# 2026-11-30 review answers "unsure" for nothing.
+_LIST_MARKER = re.compile(
+    r"(?m)(?:(?<=^)|(?<=[\s;:,(]))\(?\d{1,2}\)(?=\s)|(?:^|(?<=;)|(?<=;\s)|(?<=[.:]\s))\s*[-–]?\s*\d{1,2}\.(?=\s)"
+)
+# A comma is a thousands separator only before exactly three digits:
+# "CIN1,2,3" is three numbers, not 123.
+_ANSWER_NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
+# "150 אלף ₪" / "5 מיליון ₪" stand for 150,000 / 5,000,000 in the document.
+_SCALED = re.compile(r"(\d+(?:\.\d+)?)\s*(אלף|מיליון)")
+_SCALE = {"אלף": 1_000, "מיליון": 1_000_000}
+
+
+def _answer_numbers(answer_text: str, doc_numbers: set[str]) -> list[str]:
+    """Numbers the answer states that the document does not support."""
+    text = _LIST_MARKER.sub(" ", answer_text)
+    missing = []
+    for match in _SCALED.finditer(text):
+        value = normalize_number(str(round(float(match.group(1)) * _SCALE[match.group(2)])))
+        if value not in doc_numbers and normalize_number(match.group(1)) not in doc_numbers:
+            missing.append(value)
+    text = _SCALED.sub(" ", text)
+    missing += [n for n in (normalize_number(m) for m in _ANSWER_NUMBER.findall(text)) if n not in doc_numbers]
+    return missing
 
 
 def _is_checked(number: str) -> bool:

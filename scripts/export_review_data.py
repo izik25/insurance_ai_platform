@@ -31,6 +31,7 @@ from core.database.models import (  # noqa: E402
     DocumentQuestionAnswer,
 )
 from core.database.session import init_db, session_scope  # noqa: E402
+from core.knowledge_base.registry import get_question_bank  # noqa: E402
 
 _DROPPED_FILE = Path(__file__).resolve().parent.parent / "data" / "processed" / "review_dropped_verdicts.json"
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
@@ -112,6 +113,15 @@ def rebuild(data: dict) -> dict:
                     "ev": judge.get("core_insured_event"), "pay": judge.get("core_payment_mechanism"),
                 })
         data["outcomes"] = outcomes
+    # Question texts follow the bank, so a reworded or added question shows
+    # its current text (a question id shared by two categories keeps the
+    # first text; the page gives those rows their own short label).
+    bank = get_question_bank()
+    texts = {q.question_id: q.text_he for q in bank.base_questions}
+    for questions in bank.category_questions.values():
+        for q in questions:
+            texts.setdefault(q.question_id, q.text_he)
+    data["q"] = {**data.get("q", {}), **texts}
     return data
 
 

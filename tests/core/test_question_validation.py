@@ -88,9 +88,70 @@ def test_waiting_period_quoting_a_survival_clause_is_downgraded() -> None:
         ),
     )
     reasons = validate_answers(batch, document)
-    assert batch.answers[0].status == "AMBIGUOUS"
+    assert batch.answers[0].status == "NOT_FOUND"
+    assert batch.answers[0].answer_text is None
     assert "survival" in reasons["base.waiting_period_details"]
     assert batch.answers[1].status == "FOUND"
+
+
+def test_ambiguous_waiting_answer_about_survival_is_not_found() -> None:
+    # Review round 2: Direct Insurance 220/1 has a qualifying + survival period only.
+    document = "ובתנאי שהמבוטח לא נפטר מהמחלה במשך 14 הימים הסמוכים לאחר אבחונה."
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.waiting_period_exists",
+            status="AMBIGUOUS",
+            answer_text="הפוליסה דורשת שהמבוטח ישרוד 14 יום אחרי אבחנת המחלה. ייתכן בלבול טרמינולוגי.",
+            evidence_text="ובתנאי שהמבוטח לא נפטר מהמחלה במשך 14 הימים הסמוכים לאחר אבחונה.",
+        )
+    )
+    validate_answers(batch, document)
+    assert batch.answers[0].status == "NOT_FOUND"
+
+
+def test_hedge_about_unattached_general_terms_becomes_not_found() -> None:
+    # Review round 2: Clal 2670 extensions.
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.extensions_exist",
+            status="AMBIGUOUS",
+            answer_text="לא צוינו במסמך זה הרחבות לכיסוי הבסיסי, אך ייתכן שישנן בתנאים הכלליים שלא צורפו.",
+            evidence_text="כל האמור לעיל כפוף לתנאי הפוליסה המלאים",
+        )
+    )
+    reasons = validate_answers(batch, "כל האמור לעיל כפוף לתנאי הפוליסה המלאים")
+    assert batch.answers[0].status == "NOT_FOUND"
+    assert batch.answers[0].answer_text is None
+    assert "base.extensions_exist" in reasons
+
+
+def test_hedge_sentence_is_removed_but_content_kept() -> None:
+    document = "יחשב לעניין זה כאבחנה חד משמעית בכתב של רופא מומחה."
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.claim_requirements",
+            status="FOUND",
+            answer_text="נדרשת אבחנה חד משמעית בכתב של רופא מומחה. ייתכן שפירוט נוסף נמצא בתנאים כלליים שלא צורפו.",
+            evidence_text="יחשב לעניין זה כאבחנה חד משמעית בכתב של רופא מומחה.",
+        )
+    )
+    validate_answers(batch, document)
+    assert batch.answers[0].status == "FOUND"
+    assert batch.answers[0].answer_text == "נדרשת אבחנה חד משמעית בכתב של רופא מומחה."
+
+
+def test_definite_no_answer_stays_found() -> None:
+    document = "הכיסוי ניתן ללא השתתפות עצמית."
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.deductible_exists",
+            status="FOUND",
+            answer_text="אין השתתפות עצמית.",
+            evidence_text="הכיסוי ניתן ללא השתתפות עצמית.",
+        )
+    )
+    assert validate_answers(batch, document) == {}
+    assert batch.answers[0].status == "FOUND"
 
 
 def test_real_waiting_period_mentioning_survival_word_is_kept() -> None:
@@ -174,3 +235,151 @@ def test_explicit_no_deductible_in_document_is_an_answer() -> None:
     assert "אין השתתפות עצמית" in batch.answers[0].answer_text
     assert "ללא השתתפות עצמית" in batch.answers[0].evidence_text
     assert "base.deductible_exists" in reasons
+
+
+def test_not_attached_aside_and_guess_are_removed() -> None:
+    document = "הכיסוי מסתיים בהגיע המבוטח לגיל 75 או לפי סעיף 10 לתנאים הכלליים."
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.termination_conditions",
+            status="FOUND",
+            answer_text="בגיל 75, או לפי סעיף 10 לתנאים הכלליים (שלא צורפו לכאן). כנראה יש מקרים נוספים.",
+            evidence_text="הכיסוי מסתיים בהגיע המבוטח לגיל 75 או לפי סעיף 10 לתנאים הכלליים.",
+        )
+    )
+    validate_answers(batch, document)
+    assert batch.answers[0].answer_text == "בגיל 75, או לפי סעיף 10 לתנאים הכלליים."
+    assert batch.answers[0].status == "FOUND"
+
+
+def test_empty_ambiguous_answer_shows_quote_or_becomes_not_found() -> None:
+    document = "השתתפות עצמית כמפורט בדף פרטי הביטוח. הכל כפוף לתנאים הכלליים."
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.deductible_exists",
+            status="AMBIGUOUS",
+            evidence_text="השתתפות עצמית כמפורט בדף פרטי הביטוח.",
+        ),
+        QuestionAnswerItem(
+            question_id="base.claim_requirements",
+            status="AMBIGUOUS",
+            evidence_text="הכל כפוף לתנאים הכלליים.",
+        ),
+        QuestionAnswerItem(
+            question_id="base.limitations",
+            status="AMBIGUOUS",
+            evidence_text="[pipeline: model did not return an answer for this question]",
+        ),
+    )
+    validate_answers(batch, document)
+    assert batch.answers[0].answer_text == 'בנספח: "השתתפות עצמית כמפורט בדף פרטי הביטוח."'
+    assert batch.answers[1].status == "NOT_FOUND"
+    assert batch.answers[2].status == "AMBIGUOUS"
+
+
+def test_guess_in_yes_no_row_is_removed() -> None:
+    document = "חריג ניתוח שאינו הכרחי רפואית לא יחול אם הסיבה הרפואית אושרה בידי רופא החברה."
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.exceptions_to_exceptions",
+            status="FOUND",
+            answer_text=(
+                "חריג מצב רפואי קודם – בכפוף לתקנות, ייתכן שבמקרים מסוימים המקרה מכוסה. "
+                "חריג ניתוח שאינו הכרחי רפואית – לא חל אם הסיבה הרפואית אושרה בידי רופא החברה."
+            ),
+            evidence_text="חריג ניתוח שאינו הכרחי רפואית לא יחול אם הסיבה הרפואית אושרה בידי רופא החברה.",
+        )
+    )
+    validate_answers(batch, document)
+    assert batch.answers[0].answer_text == "חריג ניתוח שאינו הכרחי רפואית – לא חל אם הסיבה הרפואית אושרה בידי רופא החברה."
+
+
+def test_list_numbering_and_scale_words_are_not_missing_numbers() -> None:
+    document = "השתלת מח עצם עצמית - עד 150,000 ש\"ח. טיפול מיוחד בחו\"ל - עד 1,000,000 ש\"ח."
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.cap_exists",
+            status="FOUND",
+            answer_text="9) השתלה עצמית: עד 150 אלף ₪; 10) טיפול מיוחד: עד 1 מיליון ₪.\n11. אין תקרה נוספת.",
+            evidence_text="השתלת מח עצם עצמית - עד 150,000 ש\"ח. טיפול מיוחד בחו\"ל - עד 1,000,000 ש\"ח.",
+        )
+    )
+    assert validate_answers(batch, document) == {}
+    assert batch.answers[0].status == "FOUND"
+
+
+def test_scaled_number_missing_from_document_is_still_caught() -> None:
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.cap_exists",
+            status="FOUND",
+            answer_text="עד 300 אלף ₪.",
+            evidence_text="השתלת מח עצם עצמית - עד 150,000 ש\"ח.",
+        )
+    )
+    validate_answers(batch, "השתלת מח עצם עצמית - עד 150,000 ש\"ח.")
+    assert batch.answers[0].status == "AMBIGUOUS"
+
+
+def test_inline_list_numbers_and_comma_lists_are_not_figures() -> None:
+    document = "מקרה הביטוח אינו כולל CIN1, CIN2, CIN3 וטיפולי ריפוי בעיסוק."
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.exclusions",
+            status="FOUND",
+            answer_text="7. גידולים טרום ממאירים (CIN1,2,3); 8. טיפולי ריפוי בעיסוק",
+            evidence_text="מקרה הביטוח אינו כולל CIN1, CIN2, CIN3 וטיפולי ריפוי בעיסוק.",
+        )
+    )
+    assert validate_answers(batch, document) == {}
+
+
+def test_inline_numbering_after_a_full_stop_is_not_a_figure() -> None:
+    document = "פוליפים במעי. MGUS. מחלה שטחית ב-T-cell lymphoma."
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.exclusions",
+            status="FOUND",
+            answer_text="9. פוליפים במעי. 10. MGUS. 11. מחלה שטחית ב-T-cell lymphoma.",
+            evidence_text="פוליפים במעי. MGUS. מחלה שטחית ב-T-cell lymphoma.",
+        )
+    )
+    assert validate_answers(batch, document) == {}
+
+
+def test_age_only_in_premium_context_is_not_an_end_age() -> None:
+    # Review round 2: Migdal 2360's "עד גיל 66 ... 66 הפרמיה קבועה" and a "66 ואילך" premium row.
+    document = (
+        "עלות הביטוח: עד גיל 66 הפרמיה משתנה. מגיל 66 הפרמיה קבועה. 61-65 497.4 66 ואילך 743.5. "
+        "הכיסוי יסתיים בתום תקופת הביטוח. גיל 75 הוא גיל ההצטרפות המרבי לפי תעריף 75."
+    )
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.termination_conditions",
+            status="FOUND",
+            answer_text="הכיסוי מסתיים בהגיעו של המבוטח לגיל 66; בתום תקופת הביטוח.",
+            evidence_text="הכיסוי יסתיים בתום תקופת הביטוח.",
+        ),
+        QuestionAnswerItem(
+            question_id="base.age_limitations",
+            status="FOUND",
+            answer_text="הכיסוי חל עד גיל 66 ואילך (לפי תעריפי הפרמיה).",
+            evidence_text="עלות הביטוח: עד גיל 66 הפרמיה משתנה.",
+        ),
+    )
+    validate_answers(batch, document)
+    assert batch.answers[0].answer_text == "בתום תקופת הביטוח."
+    assert batch.answers[1].status == "NOT_FOUND"
+
+
+def test_real_end_age_is_kept() -> None:
+    document = "הכיסוי יסתיים בהגיע המבוטח לגיל 75. דמי הביטוח לפי טבלה: 61-65 497.4 66 ואילך 743.5."
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.age_limitations",
+            status="FOUND",
+            answer_text="הכיסוי מסתיים בגיל 75.",
+            evidence_text="הכיסוי יסתיים בהגיע המבוטח לגיל 75.",
+        )
+    )
+    assert validate_answers(batch, document) == {}

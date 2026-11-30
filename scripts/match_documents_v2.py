@@ -85,6 +85,7 @@ from core.matching.orchestrator import (  # noqa: E402
     run_stage_a,
 )
 from core.matching.semantic_judge import (  # noqa: E402
+    JUDGE_SKIPPED_QUESTIONS,
     DocumentJudgeInfo,
     JudgeAnswer,
     JudgeVerdict,
@@ -247,6 +248,7 @@ def _build_judge_info(session: Session, document_ids: set[str]) -> dict[str, Doc
                     answer=a.answer_text,
                 )
                 for a in sorted(answers, key=lambda a: a.question_id)
+                if a.question_id not in JUDGE_SKIPPED_QUESTIONS
             ],
         )
 

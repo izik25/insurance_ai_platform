@@ -154,9 +154,17 @@ _SYSTEM_PROMPT = """\
 בחריגים ובכיסויים המשניים וההרחבות אינם משפיעים על שתי השאלות - אבל חובה לפרט \
 כל אחד מהם ב-material_differences.
 
-החזר גם נימוק קצר (עד 2 משפטים) בעברית, ו-material_differences: רשימת \
-ההבדלים המהותיים בין שני המסמכים (נושא, מה כתוב ב-document_a, מה כתוב \
-ב-document_b), בעברית. רשימה ריקה אם אין הבדלים.
+החזר גם נימוק בעברית (עד 3 משפטים) - זה "סיכום המוצר" שסוכן הביטוח קורא \
+ראשון:
+   * משפט 1: האירוע העיקרי ומנגנון התגמול העיקרי בשני הנספחים.
+   * משפט 2: כיסויים משניים שקיימים בשני הנספחים (למשל "בשניהם יש גם פיצוי \
+של 15% מסכום הביטוח בגילוי סרטן מוקדם") - אם יש כאלה.
+   * משפט 3: ההבדלים העיקריים.
+   * אל תכתוב בסוגריים מה האירוע העיקרי אינו (למשל "(לא סרטן מוקדם)") - \
+הקורא מבין מזה שאין כיסוי כזה. אל תכתוב שמשהו קיים "רק אצל" חברה אחת אם \
+בתשובות של החברה השנייה הוא מופיע, גם בשאלה אחרת.
+ו-material_differences: רשימת ההבדלים המהותיים בין שני המסמכים (נושא, מה \
+כתוב ב-document_a, מה כתוב ב-document_b), בעברית. רשימה ריקה אם אין הבדלים.
 
 בנימוק ובכל טקסט של material_differences קרא לכל נספח בשם החברה שלו (למשל \
 "אצל הראל נדרשת תקופת הישרדות"), לעולם לא "A", "B", "מסמך A" או "ב-B" - \
@@ -174,6 +182,21 @@ _SYSTEM_PROMPT = """\
 הביטוח נקבע בדף פרטי הביטוח - אין כאן הבדל.
 - השתתפות עצמית: רק סכום/אחוז שהמבוטח נושא בכל תביעה. זכות החברה לקזז חוב או \
 פרמיה מהתגמול, או משפט כללי "(אם קיימת)", אינם השתתפות עצמית.
+- לפני שאתה כותב "לא מוזכר" או "אין" על צד אחד - בדוק את כל התשובות של אותו \
+צד, לא רק את השאלה באותו נושא (למשל פיצוי לסרטן מוקדם מופיע לפעמים רק \
+באופן חישוב התגמול או באירועים המכוסים).
+- תקרות ושיעורים: שיעור מסכום הביטוח (למשל 15%) הוא תקרה. לעולם אל תכתוב \
+"אין תקרה" או "לא קיימת תקרה מספרית" על צד שיש לו שיעור. כשבשני הצדדים יש \
+שיעור - כתוב בכל צד את השיעור ואת התקרה בשקלים אם יש (למשל "15% מסכום \
+הביטוח, ועד 50,000 ₪" מול "15% מסכום הביטוח, בלי תקרה בשקלים").
+- כתוב לסוכן ביטוח, לא למשפטן: מונח טכני מהנספח - כתוב מה הוא אומר בפועל \
+(למשל "גיל 85 לפי תאריך הלידה" - "הכיסוי מסתיים ביום ההולדת ה-85"). אל \
+תעתיק מונח בלי הסבר.
+- "פיצוי חד-פעמי" פירושו שהפיצוי משולם פעם אחת. גם פיצוי שמותנה בכך שאירע \
+לפני מקרה הביטוח העיקרי ניתן פעם אחת. אל תכתוב "ללא מגבלה על מספר הפעמים" או \
+"לא מוזכרת מגבלה על מספר הפעמים" על צד כזה, ואל תציג "פעם אחת בלבד" כהבדל מולו.
+- אל תרשום הבדל על "הגדרות מיוחדות" או על ניסוח בלבד - רק על מה שמשנה את \
+הכיסוי בפועל.
 """
 
 _JUDGE_JSON_SCHEMA = {
@@ -219,8 +242,49 @@ _NOT_EXPLICIT = re.compile(r"לא צוין במפורש|לא נאמר במפור
 _SPECULATIVE = re.compile(r"ייתכן|ייתכנו|אפשרות פרשנות|לא פורש|לא פורטו|כנראה")
 
 
-def is_vague_difference(document_a: str, document_b: str) -> bool:
-    a, b = document_a or "", document_b or ""
+# "(ייתכן מגבלה כללית)" tacked onto a real statement is noise - removed; a
+# side whose statement itself is a guess ("ייתכן שתהיה השתתפות עצמית",
+# review round 2) makes the whole difference a guess - dropped.
+_GUESS_ASIDE = re.compile(r"\s*\([^()]*(?:ייתכן|יתכן|ייתכנו)[^()]*\)")
+_GUESS = re.compile(r"ייתכן|יתכן|ייתכנו")
+# "Definitions" differences ("הגדרות טכניות", "הגדרות מיוחדות") were what the
+# client asked "how is this relevant?" about (review round 2).
+_DEFINITIONS_TOPIC = re.compile(
+    r"^\s*הגדרות\s*$|הגדרות\s+(?:מיוחדות|ייחודיות|טכניות)"
+    # Administrative terms change nothing in the cover, and no question asks
+    # about them, so "not mentioned" there is usually false (Clal 2670 does
+    # renew every two years - review round 2).
+    r"|חידוש|ביטול הפוליסה|הודעות|כתובת|בית משפט|התיישנות"
+)
+# "No limit on how many times" next to an appendix that says "פיצוי חד פעמי"
+# (one-time compensation) is wrong (Clal 2670 vs Direct 220/1, round 2).
+_NO_FREQUENCY_LIMIT = re.compile(r"(?:לא מוזכרת?|ללא|אין)\s+מגבלה\s+על\s+מספר")
+_ONE_TIME = re.compile(r"חד[- ]?פעמי")
+
+
+def drop_false_frequency_claims(
+    differences: list[MaterialDifference], answers_a: str, answers_b: str
+) -> list[MaterialDifference]:
+    return [
+        d
+        for d in differences
+        if not (
+            (_NO_FREQUENCY_LIMIT.search(d.document_a) and _ONE_TIME.search(answers_a))
+            or (_NO_FREQUENCY_LIMIT.search(d.document_b) and _ONE_TIME.search(answers_b))
+        )
+    ]
+
+
+def strip_guess_asides(text: str) -> str:
+    return _GUESS_ASIDE.sub("", text or "")
+
+
+def is_vague_difference(document_a: str, document_b: str, topic: str = "") -> bool:
+    a, b = strip_guess_asides(document_a), strip_guess_asides(document_b)
+    if _DEFINITIONS_TOPIC.search(topic or ""):
+        return True
+    if _GUESS.search(a) or _GUESS.search(b):
+        return True
     if _VAGUE_DIFFERENCE.search(a) or _VAGUE_DIFFERENCE.search(b):
         return True
     if _NOT_EXPLICIT.search(a) or _NOT_EXPLICIT.search(b):
@@ -259,7 +323,11 @@ class JudgeVerdict(BaseModel):
         else:
             self.verdict = "uncertain"
         self.material_differences = [
-            d for d in self.material_differences if not is_vague_difference(d.document_a, d.document_b)
+            d.model_copy(
+                update={"document_a": strip_guess_asides(d.document_a), "document_b": strip_guess_asides(d.document_b)}
+            )
+            for d in self.material_differences
+            if not is_vague_difference(d.document_a, d.document_b, d.topic)
         ]
         return self
 
@@ -302,8 +370,14 @@ _ANSWER_STATUS_HE = {
     "NOT_APPLICABLE": "לא רלוונטי",
     "AMBIGUOUS": "לא חד-משמעי",
 }
-# Keeps a 28-question pair comfortably inside a few thousand tokens.
-_MAX_ANSWER_CHARS = 400
+# Keeps a 28-question pair comfortably inside a few thousand tokens. 700,
+# not 400: a cut answer can lose the early-cancer cap or the second
+# sub-coverage, and the judge then writes "not mentioned" (review round 2).
+_MAX_ANSWER_CHARS = 700
+# Question ids never shown to the judge: "are there special definitions?"
+# is answered with a list of term names, and the judge turned it into
+# differences the client could not use (review round 2, 2026-11-30).
+JUDGE_SKIPPED_QUESTIONS = frozenset({"base.special_definitions"})
 
 
 # Short Hebrew company names, as the client reads them (the review page's
@@ -357,8 +431,23 @@ def side_names(doc_a: DocumentJudgeInfo, doc_b: DocumentJudgeInfo) -> tuple[str,
     return name_a, name_b
 
 
+# "(לא סרטן מוקדם)" after the main event reads as "early cancer is not
+# covered" (review round 2, Clal 2670 vs Direct 220/1) - dropped in code in
+# case the prompt is ignored.
+# Only "(לא X)" / "(ולא X)": "(למעט מח עצם עצמית)" in a summary is real content.
+_NEGATIVE_ASIDE = re.compile(r"\s*\((?:ולא|לא)\s[^()]{1,60}\)")
+
+
+# "לא צוין במפורש במגדל" in a summary is a hedge; the plain fact is "not mentioned".
+_NOT_EXPLICIT_IN_SUMMARY = re.compile(r"לא\s+(?:צוין|נאמר|צויין)\s+במפורש")
+
+
+def drop_negative_asides(text: str) -> str:
+    return _NOT_EXPLICIT_IN_SUMMARY.sub("לא מוזכר", _NEGATIVE_ASIDE.sub("", text or ""))
+
+
 def apply_side_names(verdict: JudgeVerdict, name_a: str, name_b: str) -> JudgeVerdict:
-    verdict.reasoning = name_sides(verdict.reasoning, name_a, name_b)
+    verdict.reasoning = name_sides(drop_negative_asides(verdict.reasoning), name_a, name_b)
     for d in verdict.material_differences:
         d.topic = name_sides(d.topic, name_a, name_b)
         d.document_a = name_sides(d.document_a, name_a, name_b)
@@ -577,6 +666,11 @@ async def judge_pair(
             )
             message_text = response.choices[0].message.content
             verdict = JudgeVerdict.model_validate_json(message_text)
+            verdict.material_differences = drop_false_frequency_claims(
+                verdict.material_differences,
+                " ".join(a.answer or "" for a in doc_a.answers),
+                " ".join(a.answer or "" for a in doc_b.answers),
+            )
             return apply_side_names(verdict, *side_names(doc_a, doc_b))
         except ValidationError as exc:
             logger.warning("Judge schema validation failed: %s", exc)

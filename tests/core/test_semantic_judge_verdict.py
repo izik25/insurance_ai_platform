@@ -84,3 +84,54 @@ def test_name_sides_latin_company_keeps_hyphen() -> None:
     from core.matching.semantic_judge import name_sides
 
     assert name_sides("בניגוד ל-A", "AIG", "הראל") == "בניגוד ל-AIG"
+
+
+def test_negative_aside_in_summary_is_dropped() -> None:
+    # Review round 2: "(לא סרטן מוקדם)" read as "early cancer is not covered".
+    from core.matching.semantic_judge import drop_negative_asides
+
+    text = "האירוע העיקרי הוא גילוי מחלת סרטן ממארת (לא סרטן מוקדם), לפי הגדרה דומה."
+    assert drop_negative_asides(text) == "האירוע העיקרי הוא גילוי מחלת סרטן ממארת, לפי הגדרה דומה."
+    kept = "תקופת הישרדות (14 יום) בשניהם."
+    assert drop_negative_asides(kept) == kept
+
+
+def test_guessed_and_definition_differences_are_dropped() -> None:
+    # Review round 2: hedged sides and "definitions" topics.
+    from core.matching.semantic_judge import JudgeVerdict
+
+    verdict = JudgeVerdict(
+        core_insured_event="same",
+        core_payment_mechanism="same",
+        reasoning="r",
+        material_differences=[
+            {"topic": "השתתפות עצמית", "document_a": "ייתכן שתהיה השתתפות עצמית כמפורט בדף פרטי הביטוח.", "document_b": "אין"},
+            {"topic": "הגדרות טכניות ותנאים מהותיים", "document_a": "יש", "document_b": "אין"},
+            {"topic": "גיל סיום", "document_a": "לא מוזכר בנספח (ייתכן מגבלה כללית)", "document_b": "75"},
+        ],
+    )
+    assert [(d.topic, d.document_a) for d in verdict.material_differences] == [("גיל סיום", "לא מוזכר בנספח")]
+
+
+def test_admin_topics_and_false_frequency_claims_are_dropped() -> None:
+    from core.matching.semantic_judge import JudgeVerdict, drop_false_frequency_claims
+
+    verdict = JudgeVerdict(
+        core_insured_event="same",
+        core_payment_mechanism="same",
+        reasoning="r",
+        material_differences=[
+            {"topic": "תנאי חידוש והפסקת כיסוי", "document_a": "לא מוזכר", "document_b": "דו-שנתית"},
+            {"topic": "סרטן מוקדם – מספר הפעמים", "document_a": "לא מוזכרת מגבלה על מספר הפעמים", "document_b": "פעם אחת"},
+        ],
+    )
+    assert [d.topic for d in verdict.material_differences] == ["סרטן מוקדם – מספר הפעמים"]
+    kept = drop_false_frequency_claims(verdict.material_differences, "פיצוי חד-פעמי של 15%", "")
+    assert kept == []
+    assert len(drop_false_frequency_claims(verdict.material_differences, "15% מסכום הביטוח", "")) == 1
+
+
+def test_not_explicit_in_summary_becomes_not_mentioned() -> None:
+    from core.matching.semantic_judge import drop_negative_asides
+
+    assert drop_negative_asides("גיל הסיום (75 באיילון, לא צוין במפורש במגדל)") == "גיל הסיום (75 באיילון, לא מוזכר במגדל)"
