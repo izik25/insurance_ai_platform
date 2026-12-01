@@ -90,7 +90,7 @@ _TERM_HEDGE = re.compile(
 # terms: true, but reads as "we could not check" (review round 2).
 _NOT_ATTACHED_ASIDE = re.compile(
     r"\s*\([^()]*(?:לא צורפ|שאינם מוצגים|אינם מוצגים|אינו מפורט כאן|לא פורטו (?:במסמך|כאן)"
-    r"|לא מנוסחים כאן|אינם מנוסחים כאן|לא מצוין כאן|נספח זה אינו מפרט)[^()]*\)"
+    r"|לא מנוסחים כאן|אינם מנוסחים כאן|לא מצוין כאן|נספח זה אינו מפרט|טעון בדיקה|יש לבדוק במפרט)[^()]*\)"
 )
 # In a yes/no row any "maybe it is covered" clause is a guess (Migdal 2360:
 # "ייתכן שבמקרים מסוימים המקרה מכוסה"). "ייתכן שחרור" (a possible premium

@@ -102,3 +102,11 @@ def test_reversed_fallback_never_beats_normal_order_or_reads_a_year() -> None:
 
     assert parse_period_to_days("תקופה של 30 יום, ימים 90") == 30
     assert parse_period_to_days("בשנה 2024 נכנס לתוקף") is None
+
+
+def test_decimal_years_are_not_read_as_their_fraction() -> None:
+    # Review round 2: Phoenix 9629 "2.5 שנים (30 חודשים)" became 5 years (1825 days).
+    from core.fingerprint.parsers import parse_period_to_days
+
+    assert parse_period_to_days("עד חלוף 2.5 שנים (30 חודשים)") == 900
+    assert parse_period_to_days("90 יום מתחילת הביטוח") == 90

@@ -143,6 +143,11 @@ _SYSTEM_PROMPT = """\
 ילדים מול כלל המבוטחים). היעדר כיסוי משני בנספח אחד (הישנות המחלה, מקרה \
 שני, סרטן מוקדם, הרחבות) אינו הופך את האירוע העיקרי שלו לצר יותר - זה הבדל \
 שנרשם רק ב-material_differences.
+     צר יותר: רשימה סגורה של ניתוחים/איברים/מחלות מול רשימה פתוחה; הגבלת \
+אוכלוסיית המבוטחים (למשל רק אדם עם מוגבלות מקצרת חיים, רק ילדים) מול כלל \
+המבוטחים. לא צר יותר (רק הבדל): חובה לקבל את השירות אצל נותן שירות שבהסכם, \
+השתתפות עצמית, תקרות, מחירון, גיל סיום, תקופות; שתי רשימות סגורות של מחלות \
+קשות באורך שונה (למשל 33 מול 49 מחלות) - זה הבדל ברשימה, לא אירוע צר יותר.
    * "different" - אירוע עיקרי אחר.
    * "unclear" - אי אפשר לקבוע מהמידע.
 2. core_payment_mechanism - מנגנון התגמול העיקרי (סכום חד-פעמי / תשלומים \
@@ -158,7 +163,9 @@ _SYSTEM_PROMPT = """\
 ראשון:
    * משפט 1: האירוע העיקרי ומנגנון התגמול העיקרי בשני הנספחים.
    * משפט 2: כיסויים משניים שקיימים בשני הנספחים (למשל "בשניהם יש גם פיצוי \
-של 15% מסכום הביטוח בגילוי סרטן מוקדם") - אם יש כאלה.
+של 15% מסכום הביטוח בגילוי סרטן מוקדם") - רק כיסוי שמופיע בתשובות של שני \
+הצדדים. כיסוי שקיים רק אצל צד אחד הוא הבדל, לא "בשניהם". אם אין כיסוי משני \
+משותף - דלג על משפט 2.
    * משפט 3: ההבדלים העיקריים.
    * אל תכתוב בסוגריים מה האירוע העיקרי אינו (למשל "(לא סרטן מוקדם)") - \
 הקורא מבין מזה שאין כיסוי כזה. אל תכתוב שמשהו קיים "רק אצל" חברה אחת אם \
@@ -195,6 +202,8 @@ _SYSTEM_PROMPT = """\
 - "פיצוי חד-פעמי" פירושו שהפיצוי משולם פעם אחת. גם פיצוי שמותנה בכך שאירע \
 לפני מקרה הביטוח העיקרי ניתן פעם אחת. אל תכתוב "ללא מגבלה על מספר הפעמים" או \
 "לא מוזכרת מגבלה על מספר הפעמים" על צד כזה, ואל תציג "פעם אחת בלבד" כהבדל מולו.
+- גיל שממנו סכום הביטוח מופחת אינו גיל סיום הכיסוי. כשצד אחד לא קובע גיל \
+סיום - כתוב "לא נקבע גיל סיום בנספח", ואל תשווה אותו לגיל ההפחתה.
 - אל תרשום הבדל על "הגדרות מיוחדות" או על ניסוח בלבד - רק על מה שמשנה את \
 הכיסוי בפועל.
 """
@@ -275,6 +284,15 @@ def drop_false_frequency_claims(
     ]
 
 
+_NETWORK_ONLY = re.compile(r"נותני? (?:ה)?שירות (?:ש)?ב(?:הסכם|הסדר)|ספקים? (?:ש)?ב(?:הסכם|הסדר)|רשת (?:ה)?הסכמים")
+_SCOPE_NARROWING = re.compile(r"רשימה סגורה|רשימת (?:ה)?ניתוחים|איברים מסוימים|ילדים|קטינים|מוגבלות|אוכלוסי|רק סרטן|סוגי סרטן מסוימים")
+
+
+_CLOSED_ORGAN_OR_SURGERY_LIST = re.compile(
+    r"רשימ(?:ת|ה) (?:ה)?(?:איברים|ניתוחים)[^.;]{0,40}סגורה|רשימה סגורה של (?:איברים|ניתוחים)"
+)
+
+
 def strip_guess_asides(text: str) -> str:
     return _GUESS_ASIDE.sub("", text or "")
 
@@ -315,6 +333,21 @@ class JudgeVerdict(BaseModel):
 
     @model_validator(mode="after")
     def _derive_verdict(self) -> JudgeVerdict:
+        if (
+            self.core_insured_event in ("narrower_in_a", "narrower_in_b")
+            and _NETWORK_ONLY.search(self.reasoning or "")
+            and not _SCOPE_NARROWING.search(self.reasoning or "")
+        ):
+            # Migdal 2360 (round 2): "narrower" only because service must be
+            # from in-network providers - a provider restriction, not a
+            # narrower insured event (the prompt says so; backstop in code).
+            self.core_insured_event = "same"
+        elif self.core_insured_event == "same" and _CLOSED_ORGAN_OR_SURGERY_LIST.search(self.reasoning or ""):
+            # Menorah 128 (round 2): the judge wrote "Menorah's organ list is
+            # closed" yet answered "same" for 2 of 8 pairs. A closed list of
+            # organs/surgeries against an open one is narrower by the rule in
+            # the prompt (disease lists are exempt - every CI appendix has one).
+            self.core_insured_event = "narrower_in_a"
         event, payment = self.core_insured_event, self.core_payment_mechanism
         if event in ("narrower_in_a", "narrower_in_b", "different") or payment == "different":
             self.verdict = "different_coverage"

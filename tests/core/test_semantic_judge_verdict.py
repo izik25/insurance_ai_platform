@@ -135,3 +135,33 @@ def test_not_explicit_in_summary_becomes_not_mentioned() -> None:
     from core.matching.semantic_judge import drop_negative_asides
 
     assert drop_negative_asides("גיל הסיום (75 באיילון, לא צוין במפורש במגדל)") == "גיל הסיום (75 באיילון, לא מוזכר במגדל)"
+
+
+def test_network_restriction_alone_is_not_a_narrower_event() -> None:
+    from core.matching.semantic_judge import JudgeVerdict
+
+    network = JudgeVerdict(
+        core_insured_event="narrower_in_a", core_payment_mechanism="same",
+        reasoning="אצל מגדל הכיסוי מוגבל לניתוחים אצל נותני שירות שבהסכם, בעוד אצל AIG אין מגבלה כזו.",
+    )
+    assert network.verdict == "same_coverage"
+    closed_list = JudgeVerdict(
+        core_insured_event="narrower_in_a", core_payment_mechanism="same",
+        reasoning="אצל איילון רק ניתוחים מתוך רשימה סגורה, ואצל כלל כל ניתוח אצל נותני שירות שבהסכם.",
+    )
+    assert closed_list.verdict == "different_coverage"
+
+
+def test_closed_organ_list_named_in_reasoning_is_narrower() -> None:
+    from core.matching.semantic_judge import JudgeVerdict
+
+    v = JudgeVerdict(
+        core_insured_event="same", core_payment_mechanism="same",
+        reasoning="ההבדלים העיקריים: במנורה רשימת האיברים להשתלה היא סגורה (לב, ריאות, כבד, כליה).",
+    )
+    assert v.verdict == "different_coverage"
+    ci = JudgeVerdict(
+        core_insured_event="same", core_payment_mechanism="same",
+        reasoning="בשני הנספחים רשימה סגורה של מחלות קשות.",
+    )
+    assert ci.verdict == "same_coverage"

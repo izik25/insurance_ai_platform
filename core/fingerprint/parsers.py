@@ -41,7 +41,8 @@ PERIOD_UNIT_TO_DAYS = {
 # The unit may carry the definite article ("90 הימים הראשונים", "14 הימים
 # הסמוכים" - Phoenix 191 / Direct 220/01 came out as no period at all).
 _PERIOD_PATTERN = re.compile(
-    r"(\d+)\s*ה?(שנתיים|שנים|שנה|שבועות|שבוע|חודשים|חודש|ימים|יום|שעות|שעה)"
+    # "2.5 שנים" (Phoenix 9629, round 2) was read as 5 years: decimals count.
+    r"(?<![\d.])(\d+(?:\.\d+)?)\s*ה?(שנתיים|שנים|שנה|שבועות|שבוע|חודשים|חודש|ימים|יום|שעות|שעה)"
 )
 # "שנתיים וחצי" / "שנה וחצי" - counted in months like the "(30 חודשים)" the
 # same clauses usually spell out (Ayalon 1120 came out as 730 days).
@@ -105,14 +106,17 @@ def parse_period_to_days(text: str | None) -> int | None:
 
     match = _PERIOD_PATTERN.search(text)
     if match:
-        number = int(match.group(1))
+        number = float(match.group(1))
         unit = match.group(2)
         if number == 0:
             days = None
         elif unit in ("שעה", "שעות"):
             days = max(1, round(number / 24))
+        elif not number.is_integer() and unit in ("שנים", "שנה"):
+            # counted in months like "שנתיים וחצי": 2.5 years -> 30 months -> 900 days
+            days = round(number * 12) * 30
         else:
-            days = number * PERIOD_UNIT_TO_DAYS[unit]
+            days = round(number * PERIOD_UNIT_TO_DAYS[unit])
         candidates.append((match.start(), days))
 
     match = _WORD_PERIOD_PATTERN.search(text)
