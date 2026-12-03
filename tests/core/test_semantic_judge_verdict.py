@@ -165,3 +165,82 @@ def test_closed_organ_list_named_in_reasoning_is_narrower() -> None:
         reasoning="בשני הנספחים רשימה סגורה של מחלות קשות.",
     )
     assert ci.verdict == "same_coverage"
+
+
+def test_suicide_exclusion_shown_as_qualifying_period_is_dropped() -> None:
+    from core.matching.semantic_judge import is_vague_difference
+
+    # Direct 62/03 vs Menorah 689 (client review round 3).
+    assert is_vague_difference(
+        "קיימת תקופת אכשרה של שנה אחת לעניין התאבדות בלבד.",
+        "לא מוזכרת תקופת אכשרה.",
+        "תקופת אכשרה",
+    )
+    assert is_vague_difference("שנה", "לא מוזכר", "תקופת אכשרה לחריג התאבדות")
+    # A real qualifying period against "none, only a suicide exclusion" stays.
+    assert not is_vague_difference(
+        "30 חודשים מתחילת הביטוח.", "אין תקופת אכשרה; רק חריג התאבדות בשנה הראשונה.", "תקופת אכשרה"
+    )
+
+
+def test_clause_shared_by_both_sides_is_not_a_difference() -> None:
+    # Direct 62/03 vs Harel 481 (client review round 3): the suicide
+    # exclusion is in both - only Harel's extra exclusion is a difference.
+    v = JudgeVerdict(
+        core_insured_event="same", core_payment_mechanism="same", reasoning="x",
+        material_differences=[
+            {"topic": "חריגים", "document_a": "יש חריג: התאבדות בשנה הראשונה לביטוח.",
+             "document_b": "יש חריג: התאבדות בשנה הראשונה לביטוח, וכן מקרה שבו מוטב גרם במתכוון למוות."},
+            {"topic": "חריגים", "document_a": "התאבדות בשנה הראשונה.", "document_b": "התאבדות בשנה הראשונה."},
+            {"topic": "סרטן מוקדם", "document_a": "15% מסכום הביטוח, ועד 50,000 ₪",
+             "document_b": "15% מסכום הביטוח, בלי תקרה בשקלים"},
+        ],
+    )
+    assert [(d.document_a, d.document_b) for d in v.material_differences] == [
+        ("אין חריג כזה בנספח.", "יש חריג: מקרה שבו מוטב גרם במתכוון למוות."),
+        ("15% מסכום הביטוח, ועד 50,000 ₪", "15% מסכום הביטוח, בלי תקרה בשקלים"),
+    ]
+
+
+def test_limitation_shared_by_both_sides_is_kept() -> None:
+    # Client (round 3): limitations like debt set-off matter even when both
+    # appendices have them - a "סייגים" row keeps its shared items.
+    from core.matching.semantic_judge import drop_shared_clauses, is_near_identical_list_row
+
+    a = "החברה רשאית לנכות חוב לפוליסה מתגמולי הביטוח."
+    b = "החברה רשאית לנכות חוב לפוליסה מתגמולי הביטוח. התיישנות תביעה – 5 שנים."
+    assert drop_shared_clauses(a, b, "סייגים") == (a, b)
+    assert drop_shared_clauses(a, b, "חריגים וסייגים") == (a, b)
+    assert not is_near_identical_list_row(a, a + " ", "סייגים")
+
+
+def test_item_on_both_sides_with_opposite_meaning_is_kept() -> None:
+    from core.matching.semantic_judge import drop_shared_clauses
+
+    a = "מוחרגים: ביקוע גרעיני, נשק לא קונבנציונלי או זיהום רדיואקטיבי; לא הוזכר רשלנות רפואית."
+    b = "מוחרגים: רשלנות רפואית; לא הוזכר ביקוע גרעיני, נשק לא קונבנציונלי או זיהום רדיואקטיבי."
+    assert drop_shared_clauses(a, b, "חריגים") == (a, b)
+
+
+def test_same_exclusion_worded_differently_is_not_a_difference() -> None:
+    from core.matching.semantic_judge import drop_shared_clauses, is_near_identical_list_row
+
+    # Harel 481 vs Menorah 689 (round 3).
+    assert is_near_identical_list_row(
+        "יש חריג: מוות עקב התאבדות, אם התרחש בתוך שנה מיום תחילת הביטוח או מיום חידוש הפוליסה (לפי המאוחר).",
+        "יש חריג: התאבדות תוך שנה מיום תחילת הביטוח או מיום חידוש הפוליסה לאחר שבוטלה, לפי המאוחר.",
+        "חריגים",
+    )
+    # Direct 62/03 vs Migdal: a real difference in the same exclusion stays.
+    assert not is_near_identical_list_row(
+        "החריג הוא התאבדות של המבוטח בשנת הביטוח הראשונה, בין אם היה שפוי בדעתו ובין אם לאו.",
+        "החריג הוא התאבדות בתוך שנה מיום כריתת החוזה או חידוש הפוליסה; בהגדלת סכום ביטוח – שנה מסיום ההגדלה.",
+        "חריג התאבדות",
+    )
+    assert not is_near_identical_list_row("מלחמה, טרור, סמים", "מלחמה, טרור, סמים, ספורט אתגרי", "חריגים")
+    # ", וחריג נוסף - ..." (no "וכן") still splits off the shared clause.
+    assert drop_shared_clauses(
+        "יש חריג: התאבדות בשנה הראשונה לביטוח.",
+        "יש חריג: התאבדות בשנה הראשונה לביטוח, וחריג נוסף – מקרה ביטוח שנגרם במתכוון בידי מוטב.",
+        "חריגים",
+    ) == ("", "יש חריג: מקרה ביטוח שנגרם במתכוון בידי מוטב.")

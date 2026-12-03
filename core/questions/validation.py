@@ -173,6 +173,45 @@ def explicit_no_deductible(document_text: str) -> str | None:
     return " ".join(document_text[start : match.end() + 40].split())
 
 
+# Direct 62/03 vs Harel 481 (client review round 3, 2026-12-02): a "suicide
+# within the first year" exclusion was answered as a one-year qualifying
+# period (on one side only, so it showed as a difference), and Harel's
+# exclusion window ("only within a year") as an exception to the exclusion.
+# Both are the exclusion itself, already in the exclusions answer.
+_SUICIDE = re.compile(r"התאבד")
+# "...unless the policy continues an earlier one" is a real exception.
+_REAL_EXCEPTION = re.compile(r"אלא אם|רציפות|המשך ל?ביטוח|ביטוח קודם|פוליסה קודמת")
+_SUICIDE_CLAUSE_QUESTIONS = {
+    "base.qualifying_period_exists",
+    "base.qualifying_period_details",
+    "base.exceptions_to_exceptions",
+}
+_CLAUSE = re.compile(r"[^.;\n]+[.;]?")
+_LIST_NUMBER_START = re.compile(r"^\s*(?:\d{1,2}[.)]|\(\d{1,2}\)|[-•*])\s*")
+
+
+def drop_suicide_exclusion_clauses(question_id: str, answer_text: str) -> str:
+    """The answer without clauses that only restate a suicide exclusion."""
+    if question_id not in _SUICIDE_CLAUSE_QUESTIONS or not _SUICIDE.search(answer_text or ""):
+        return answer_text
+    lines = []
+    for line in answer_text.split("\n"):
+        kept = [
+            c
+            for c in _CLAUSE.findall(line)
+            if not (_SUICIDE.search(c) and not _REAL_EXCEPTION.search(c))
+        ]
+        line = "".join(kept).strip()
+        if re.search(r"[א-ת]{2,}", _LIST_NUMBER_START.sub("", line)):
+            lines.append(line)
+    # A lone "2. ..." left from a numbered list loses its number; a leftover
+    # bare "כן," / "יש" is not an answer.
+    if len(lines) == 1:
+        lines = [_LIST_NUMBER_START.sub("", lines[0])]
+    text = "\n".join(lines).strip(" ,;\n")
+    return "" if re.fullmatch(r"(?:כן|יש|קיימת?)[\s,.:]*", text) else text
+
+
 def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str, str]:
     """Downgrades unsupported FOUND answers to AMBIGUOUS in place and returns
     {question_id: reason} for each one it changed."""
@@ -245,6 +284,23 @@ def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str
             answer.status = "NOT_FOUND"
             answer.answer_text = None
             continue
+
+        if answer.status in ("FOUND", "AMBIGUOUS") and answer.answer_text:
+            without_suicide = drop_suicide_exclusion_clauses(answer.question_id, answer.answer_text)
+            if without_suicide != answer.answer_text:
+                if without_suicide:
+                    answer.answer_text = without_suicide
+                    reasons[answer.question_id] = "removed a suicide exclusion - it is an exclusion, not this"
+                else:
+                    reasons[answer.question_id] = (
+                        f"changed {answer.status}->NOT_FOUND: the answer only restates a suicide "
+                        "exclusion, which is an exclusion, not this"
+                    )
+                    answer.status = "NOT_FOUND"
+                    answer.answer_text = None
+                    answer.evidence_text = None
+                    answer.evidence_page = None
+                    continue
 
         if answer.question_id == _DEDUCTIBLE_QUESTION and answer.status == "NOT_FOUND":
             quote = explicit_no_deductible(document_text)

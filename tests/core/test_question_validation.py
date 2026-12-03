@@ -383,3 +383,55 @@ def test_real_end_age_is_kept() -> None:
         )
     )
     assert validate_answers(batch, document) == {}
+
+
+def test_suicide_exclusion_is_not_a_qualifying_period() -> None:
+    # Direct 62/03 (client review round 3): the first-year suicide exclusion
+    # came back as a one-year qualifying period.
+    document = "מות המבוטח מכל סיבה שהיא, למעט התאבדות המבוטח בשנת הביטוח הראשונה."
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.qualifying_period_exists",
+            status="FOUND",
+            answer_text="כן, קיימת תקופת אכשרה של שנה אחת לעניין התאבדות בלבד.",
+            evidence_text="למעט התאבדות המבוטח בשנת הביטוח הראשונה",
+        ),
+        QuestionAnswerItem(
+            question_id="base.qualifying_period_details",
+            status="FOUND",
+            answer_text="תקופת אכשרה של 90 יום מתחילת הביטוח; התאבדות מוחרגת בשנה הראשונה.",
+            evidence_text="למעט התאבדות המבוטח בשנת הביטוח הראשונה",
+        ),
+    )
+    validate_answers(batch, document + " 90 יום")
+    assert batch.answers[0].status == "NOT_FOUND"
+    assert batch.answers[0].answer_text is None
+    assert batch.answers[1].answer_text == "תקופת אכשרה של 90 יום מתחילת הביטוח"
+
+
+def test_suicide_window_is_not_an_exception_to_the_exclusion() -> None:
+    # Harel 481 (round 3): "suicide is excluded only within the first year"
+    # is the exclusion itself; a real exception ("unless ...") stays.
+    document = "מות המבוטח עקב התאבדות בתוך שנה. נגרם בידי מוטב במתכוון. פוליסה קודמת."
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.exceptions_to_exceptions",
+            status="FOUND",
+            answer_text=(
+                "1. חריג להתאבדות: החריג חל רק אם ההתאבדות הייתה בתוך שנה מיום תחילת הביטוח.\n"
+                "2. במקרה שמוטב גרם במתכוון למוות, חלקו ישולם למוטבים אחרים."
+            ),
+            evidence_text="מות המבוטח עקב התאבדות בתוך שנה",
+        ),
+    )
+    validate_answers(batch, document)
+    assert batch.answers[0].answer_text == "במקרה שמוטב גרם במתכוון למוות, חלקו ישולם למוטבים אחרים."
+    real = _batch(
+        QuestionAnswerItem(
+            question_id="base.exceptions_to_exceptions",
+            status="FOUND",
+            answer_text="התאבדות מוחרגת בשנה הראשונה, אלא אם הפוליסה היא המשך לפוליסה קודמת.",
+            evidence_text="פוליסה קודמת",
+        ),
+    )
+    assert validate_answers(real, document) == {}

@@ -30,6 +30,7 @@ import json
 import re
 import tempfile
 import time
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Literal
 
@@ -206,6 +207,13 @@ _SYSTEM_PROMPT = """\
 סיום - כתוב "לא נקבע גיל סיום בנספח", ואל תשווה אותו לגיל ההפחתה.
 - אל תרשום הבדל על "הגדרות מיוחדות" או על ניסוח בלבד - רק על מה שמשנה את \
 הכיסוי בפועל.
+- מה שקיים בשני הנספחים אינו הבדל. בכל הבדל כתוב בכל צד רק את מה ששונה בפועל, \
+לא את כל הרשימה: למשל כשבשניהם יש חריג התאבדות בשנה הראשונה וחריג נוסף רק \
+באחד - ההבדל הוא החריג הנוסף ("יש חריג: מוטב שגרם למוות במתכוון" מול "אין \
+חריג כזה"), וחריג ההתאבדות לא נכתב בו. אם אחרי הורדת המשותף לא נשאר הבדל - \
+אל תרשום אותו.
+- חריג התאבדות בשנה הראשונה הוא חריג, לא תקופת אכשרה - אל תציג אותו כהבדל \
+בתקופת אכשרה.
 """
 
 _JUDGE_JSON_SCHEMA = {
@@ -263,8 +271,13 @@ _DEFINITIONS_TOPIC = re.compile(
     # Administrative terms change nothing in the cover, and no question asks
     # about them, so "not mentioned" there is usually false (Clal 2670 does
     # renew every two years - review round 2).
-    r"|חידוש|ביטול הפוליסה|הודעות|כתובת|בית משפט|התיישנות"
+    r"|חידוש|ביטול הפוליסה|הודעות|כתובת|בית משפט|התיישנות|טכני|ערכי פדיון|ערך מסולק"
 )
+# "Qualifying period for the suicide exclusion" (Direct 62/03 vs Menorah 689,
+# review round 3): a suicide exclusion is an exclusion, not a qualifying period.
+_QUALIFYING_TOPIC = re.compile(r"אכשרה")
+_SUICIDE = re.compile(r"התאבד")
+_NONE_STATED = re.compile(r"\s*(?:לא\s+(?:מוזכר|מוזכרת|נקבע|נקבעה|קיימת|קיים|מכוסה)|אין)(?![א-ת])")
 # "No limit on how many times" next to an appendix that says "פיצוי חד פעמי"
 # (one-time compensation) is wrong (Clal 2670 vs Direct 220/1, round 2).
 _NO_FREQUENCY_LIMIT = re.compile(r"(?:לא מוזכרת?|ללא|אין)\s+מגבלה\s+על\s+מספר")
@@ -293,6 +306,94 @@ _CLOSED_ORGAN_OR_SURGERY_LIST = re.compile(
 )
 
 
+# Direct 62/03 vs Harel 481 (client review round 3): "exclusions" showed
+# "suicide in the first year" on both sides, next to the one real extra
+# exclusion - "this is in both, so it is not a difference". The prompt says
+# so, gpt-4.1 still did it on 2 of 6 mortgage pairs; a clause that reads the
+# same on both sides is removed from both.
+# Sentences, or ", וכן ..." / ", וחריג נוסף ..." / ", בנוסף ..." additions -
+# never plain commas.
+_CLAUSE_PIECE = re.compile(r"(?:[^.;\n,]|,(?!\s*(?:ו[א-ת]|בנוסף)))+[.;\n,]*")
+_SIDE_LABEL = re.compile(r"^\s*(?:יש\s+(?:גם\s+)?חריג(?:ים)?|חריג(?:ים)?|קיים(?:ים|ת)?\s+חריג(?:ים)?)\s*:?\s*")
+_COLON_LABEL = re.compile(r"^\s*(?:יש\s+(?:גם\s+)?חריג(?:ים)?|חריג(?:ים)?|קיים(?:ים|ת)?\s+חריג(?:ים)?)\s*:\s*")
+_CLAUSE_JOINER = re.compile(
+    r"^\s*(?:(?:וכן|בנוסף|וגם|ו?כמו כן)\s*,?\s*)?(?:ו?(?:חריג|סייג)\s+נוסף\s*[-–:]?\s*)?"
+)
+# In "מוחרגים: X, Y; לא הוזכר Z" against "מוחרגים: Z; לא הוזכר X, Y" the
+# item Y is on both sides with opposite meanings (Clal 9264 vs Migdal): a
+# side that lists absent items next to present ones is left alone.
+_ABSENT_INSIDE = re.compile(r".\s*(?:לא\s+(?:הוזכר|מוזכר|נזכר)|אין\s+חריג)")
+# Only list rows: in a number row ("15% מסכום הביטוח, ועד 50,000 ₪" against
+# "15% מסכום הביטוח, בלי תקרה") the shared rate is what the cap is a cap of.
+# Not limitations ("סייגים") rows: the client wants the important limitations
+# (debt set-off, prescription...) shown even where both appendices have them.
+_LIST_TOPIC = re.compile(r"^(?!.*סייג).*(?:חריג|הרחב)")
+_NOT_MENTIONED = "לא מוזכר בנספח."
+
+
+def emptied_side_text(topic: str) -> str:
+    """What a side says once its shared clauses are gone: in an exclusions
+    row "not mentioned" would read as "this appendix has no exclusions"."""
+    if "חריג" in (topic or ""):
+        return "אין חריג כזה בנספח."
+    if "סייג" in (topic or ""):
+        return "אין סייג כזה בנספח."
+    if "הרחב" in (topic or ""):
+        return "אין הרחבה כזו בנספח."
+    return _NOT_MENTIONED
+
+
+def _clause_key(piece: str) -> str:
+    text = _CLAUSE_JOINER.sub("", _SIDE_LABEL.sub("", piece))
+    return " ".join(re.sub(r"[^\w%₪]+", " ", text).split())
+
+
+def drop_shared_clauses(document_a: str, document_b: str, topic: str = "") -> tuple[str, str]:
+    """Both sides of a list row without the clauses they state identically;
+    a side left with nothing comes back empty."""
+    if not _LIST_TOPIC.search(topic or ""):
+        return document_a, document_b
+    if _ABSENT_INSIDE.search(document_a or "") or _ABSENT_INSIDE.search(document_b or ""):
+        return document_a, document_b
+    pieces_a, pieces_b = _CLAUSE_PIECE.findall(document_a or ""), _CLAUSE_PIECE.findall(document_b or "")
+    keys_a = {_clause_key(p) for p in pieces_a}
+    shared = {k for k in keys_a & {_clause_key(p) for p in pieces_b} if len(k.split()) >= 2}
+    if not shared:
+        return document_a, document_b
+
+    def rebuild(text: str, pieces: list[str]) -> str:
+        kept = [p for p in pieces if _clause_key(p) not in shared]
+        if not kept:
+            return ""
+        label = _COLON_LABEL.match(text)
+        first = _CLAUSE_JOINER.sub("", _SIDE_LABEL.sub("", kept[0]) if label else kept[0])
+        body = (first + "".join(kept[1:])).strip(" ,;\n")
+        if not re.search(r"[א-ת]{2,}", body):
+            return ""
+        return (label.group(0) if label else "") + body
+
+    return rebuild(document_a, pieces_a), rebuild(document_b, pieces_b)
+
+
+# Harel 481 vs Menorah 689 (round 3): "suicide within a year of start or
+# renewal" on both sides, worded slightly differently - not a difference.
+# Similar length too, so "X, Y, Z" against "X, Y, Z, W" (a real extra item)
+# is kept.
+_NEAR_SAME_RATIO = 0.75
+_NEAR_SAME_LENGTH = 0.8
+
+
+def is_near_identical_list_row(document_a: str, document_b: str, topic: str = "") -> bool:
+    if not _LIST_TOPIC.search(topic or ""):
+        return False
+    a, b = _clause_key(document_a or ""), _clause_key(document_b or "")
+    if not a or not b or _NONE_STATED.match(a) or _NONE_STATED.match(b):
+        return False
+    if min(len(a), len(b)) / max(len(a), len(b)) < _NEAR_SAME_LENGTH:
+        return False
+    return SequenceMatcher(None, a, b).ratio() >= _NEAR_SAME_RATIO
+
+
 def strip_guess_asides(text: str) -> str:
     return _GUESS_ASIDE.sub("", text or "")
 
@@ -301,6 +402,13 @@ def is_vague_difference(document_a: str, document_b: str, topic: str = "") -> bo
     a, b = strip_guess_asides(document_a), strip_guess_asides(document_b)
     if _DEFINITIONS_TOPIC.search(topic or ""):
         return True
+    if _QUALIFYING_TOPIC.search(topic or ""):
+        # Dropped when its only real content is a suicide exclusion; a real
+        # 30-month qualifying period against "none, only a suicide
+        # exclusion" stays.
+        stated = [s for s in (a, b) if s.strip() and not _NONE_STATED.match(s)]
+        if _SUICIDE.search(topic) or (stated and all(_SUICIDE.search(s) for s in stated)):
+            return True
     if _GUESS.search(a) or _GUESS.search(b):
         return True
     if _VAGUE_DIFFERENCE.search(a) or _VAGUE_DIFFERENCE.search(b):
@@ -355,13 +463,16 @@ class JudgeVerdict(BaseModel):
             self.verdict = "same_coverage"
         else:
             self.verdict = "uncertain"
-        self.material_differences = [
-            d.model_copy(
-                update={"document_a": strip_guess_asides(d.document_a), "document_b": strip_guess_asides(d.document_b)}
-            )
-            for d in self.material_differences
-            if not is_vague_difference(d.document_a, d.document_b, d.topic)
-        ]
+        kept: list[MaterialDifference] = []
+        for d in self.material_differences:
+            if is_vague_difference(d.document_a, d.document_b, d.topic):
+                continue
+            a, b = drop_shared_clauses(strip_guess_asides(d.document_a), strip_guess_asides(d.document_b), d.topic)
+            if (not a and not b) or is_near_identical_list_row(a, b, d.topic):
+                continue
+            empty = emptied_side_text(d.topic)
+            kept.append(d.model_copy(update={"document_a": a or empty, "document_b": b or empty}))
+        self.material_differences = kept
         return self
 
 
