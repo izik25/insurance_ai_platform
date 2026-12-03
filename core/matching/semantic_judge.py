@@ -250,6 +250,11 @@ _JUDGE_JSON_SCHEMA = {
 _VAGUE_DIFFERENCE = re.compile(
     r"ייתכנו הבדלים|ייתכן שקיימים הבדלים|ייתכן שיש הבדלים|הבדלים דקים|הבדלים קלים|ייתכנו שינויים"
 )
+# A side that itself says the other has the same provision ("קיימת הוראה
+# דומה – מעבר לפוליסת המשך...", Clal 4154 vs Ayalon 1331) is not a difference.
+_SAME_PROVISION = re.compile(
+    r"(?:קיימ(?:ת|ים|ות)?|יש)\s+(?:גם\s+)?(?:הוראה|הוראות|אפשרות|כיסוי|מנגנון|תנאי|סעיף)\s+(?:דומה|דומים|דומות|זהה|זהים|זהות)"
+)
 
 
 # "Not stated explicitly that the doctor must be Israeli" is a hedge about
@@ -412,6 +417,8 @@ def is_vague_difference(document_a: str, document_b: str, topic: str = "") -> bo
     if _GUESS.search(a) or _GUESS.search(b):
         return True
     if _VAGUE_DIFFERENCE.search(a) or _VAGUE_DIFFERENCE.search(b):
+        return True
+    if _SAME_PROVISION.search(a) or _SAME_PROVISION.search(b):
         return True
     if _NOT_EXPLICIT.search(a) or _NOT_EXPLICIT.search(b):
         return True

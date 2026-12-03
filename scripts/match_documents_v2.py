@@ -73,7 +73,7 @@ from core.database.session import init_db, session_scope  # noqa: E402
 from core.exceptions import ConfigurationError  # noqa: E402
 from core.knowledge_base.registry import get_questions_for_category  # noqa: E402
 from core.matching.candidate_index import CandidateIndex, CandidateIndexEntry  # noqa: E402
-from core.matching.hard_constraints import FingerprintFeatures  # noqa: E402
+from core.matching.hard_constraints import FingerprintFeatures, detect_shaban_mode  # noqa: E402
 from core.matching.mutual_validation import (  # noqa: E402
     compute_group_validation,
     compute_mutual_matches,
@@ -99,6 +99,9 @@ logger = get_logger(__name__)
 
 _HUMAN_REVIEWED_STATUSES = (MatchStatus.CONFIRMED.value, MatchStatus.REJECTED.value)
 _JUDGE_CONCURRENCY = 100
+
+
+_SHABAN_MODE_QUESTIONS = ("base.covered_scope", "base.benefit_calculation", "base.eligibility_conditions")
 
 
 def _load_features_and_index(
@@ -133,6 +136,19 @@ def _load_features_and_index(
         for document_id, code_category, code in code_rows:
             codes_by_doc[document_id][code_category].add(code)
 
+    # Answers that say whether a surgery policy pays after the HMO's
+    # supplementary plan or from the first shekel (detect_shaban_mode).
+    shaban_texts: dict[str, list[str]] = defaultdict(list)
+    if document_ids:
+        for document_id, answer_text in session.execute(
+            select(DocumentQuestionAnswer.document_id, DocumentQuestionAnswer.answer_text).where(
+                DocumentQuestionAnswer.document_id.in_(document_ids),
+                DocumentQuestionAnswer.question_id.in_(_SHABAN_MODE_QUESTIONS),
+            )
+        ):
+            if answer_text:
+                shaban_texts[document_id].append(answer_text)
+
     features_by_id: dict[str, FingerprintFeatures] = {}
     index_entries: list[CandidateIndexEntry] = []
     for document, classification, fingerprint in rows:
@@ -156,6 +172,7 @@ def _load_features_and_index(
             benefit_amount_max=fingerprint.benefit_amount_max,
             maximum_benefit=fingerprint.maximum_benefit,
             deductible_amount=fingerprint.deductible_amount,
+            shaban_mode=detect_shaban_mode(document.appendix_name, shaban_texts.get(document.id, [])),
             codes=dict(codes_by_doc.get(document.id, {})),
         )
         index_entries.append(

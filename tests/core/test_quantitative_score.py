@@ -191,3 +191,35 @@ def test_incompatible_benefit_type_lowers_benefit_dimension() -> None:
     benefit_dim = next(d for d in result.dimensions if d.dimension == "benefit")
     # type differs (0.0) but amount is identical (1.0) -> averages to 0.5
     assert benefit_dim.score == pytest.approx(0.5, abs=1e-6)
+
+
+def test_same_edition_outranks_other_edition_of_the_same_product() -> None:
+    # Clal 4154 (HMO supplement, 5,000 deductible) against Ayalon's uniform
+    # 1329 (first shekel) / 1330 (supplement, no deductible) / 1331 (its twin).
+    profile = _profile()
+    profile.feature_weights.append(FeatureWeight(dimension="edition", weight=0.13, importance="HIGH"))
+    clal = _features(document_id="clal", deductible_amount=5000.0, shaban_mode="SHABAN_SUPPLEMENT")
+    twin = _features(document_id="1331", deductible_amount=5000.0, shaban_mode="SHABAN_SUPPLEMENT")
+    no_deductible = _features(document_id="1330", shaban_mode="SHABAN_SUPPLEMENT")
+    first_shekel = _features(document_id="1329", shaban_mode="FIRST_SHEKEL")
+    scores = {d.document_id: compute_quantitative_score(clal, d, profile).final_score for d in (twin, no_deductible, first_shekel)}
+    assert scores["1331"] > scores["1330"] > scores["1329"]
+
+
+def test_edition_left_out_when_neither_side_states_it() -> None:
+    profile = _profile()
+    profile.feature_weights.append(FeatureWeight(dimension="edition", weight=0.13, importance="HIGH"))
+    result = compute_quantitative_score(_features(document_id="a"), _features(document_id="b"), profile)
+    assert result.final_score == pytest.approx(1.0, abs=1e-6)
+    assert "edition" in result.missing_features
+
+
+def test_detect_shaban_mode() -> None:
+    from core.matching.hard_constraints import detect_shaban_mode
+
+    assert detect_shaban_mode('ניתוחים משלים שב"ן עם השתתפות עצמית') == "SHABAN_SUPPLEMENT"
+    assert detect_shaban_mode("ניתוחים בישראל מהשקל הראשון") == "FIRST_SHEKEL"
+    # The title wins over a supplement policy's "continuation to first shekel" clause.
+    assert detect_shaban_mode('משלים שב"ן', ["מעבר לפוליסת המשך מהשקל הראשון"]) == "SHABAN_SUPPLEMENT"
+    assert detect_shaban_mode("אפגרייד אקסטרה", ["החזר לאחר מיצוי זכויות בשב\"ן"]) == "SHABAN_SUPPLEMENT"
+    assert detect_shaban_mode("ניתוחים בישראל") is None

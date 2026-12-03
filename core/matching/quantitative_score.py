@@ -188,6 +188,29 @@ def compute_quantitative_score(
         )
     )
 
+    # Same product, different edition: with/without a deductible and
+    # first-shekel vs HMO supplement. Clal 4154 (5,000 deductible) was ranked
+    # to Ayalon's no-deductible 1330 over its twin 1331 (1.0 vs 0.98) on
+    # code-overlap noise. A deductible stated on one side only is read as
+    # "none" on the other; with neither signal the dimension is left out.
+    deductible_dim = (
+        _numeric_closeness(
+            "edition.deductible", source.deductible_amount or 0.0, candidate.deductible_amount or 0.0, 5_000.0
+        )
+        if (source.deductible_amount or candidate.deductible_amount)
+        else DimensionResult("edition.deductible", MISSING_BOTH, None)
+    )
+    shaban_dim = _enum_match("edition.shaban_mode", source.shaban_mode, candidate.shaban_mode)
+    edition_avg = _average_present([deductible_dim, shaban_dim])
+    dims.append(
+        DimensionResult(
+            "edition",
+            MISSING_BOTH if edition_avg is None else DIFFERENT,
+            edition_avg,
+            detail=f"deductible={deductible_dim.status}; shaban_mode={shaban_dim.status}",
+        )
+    )
+
     weight_by_dim = {fw.dimension: fw.weight for fw in profile.feature_weights}
     importance_by_dim = {fw.dimension: fw.importance for fw in profile.feature_weights}
 

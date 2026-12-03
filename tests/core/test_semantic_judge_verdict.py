@@ -244,3 +244,14 @@ def test_same_exclusion_worded_differently_is_not_a_difference() -> None:
         "יש חריג: התאבדות בשנה הראשונה לביטוח, וחריג נוסף – מקרה ביטוח שנגרם במתכוון בידי מוטב.",
         "חריגים",
     ) == ("", "יש חריג: מקרה ביטוח שנגרם במתכוון בידי מוטב.")
+
+
+def test_side_saying_same_provision_is_not_a_difference() -> None:
+    from core.matching.semantic_judge import is_vague_difference
+
+    assert is_vague_difference(
+        "קיימת הוראה דומה – מעבר לפוליסת המשך במקרה ביטול שב\"ן, כולל רצף ביטוחי.",
+        "קיימת אפשרות מעבר לפוליסת המשך תוך 60 יום מביטול החברות בשב\"ן.",
+        "פוליסת המשך",
+    )
+    assert not is_vague_difference("קיימת אפשרות מעבר לפוליסת המשך.", "לא מוזכר בנספח.", "פוליסת המשך")

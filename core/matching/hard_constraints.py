@@ -12,6 +12,7 @@ database.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from core.matching.profiles.schema import HardConstraintRule
@@ -39,9 +40,33 @@ class FingerprintFeatures:
     benefit_amount_max: float | None = None
     maximum_benefit: float | None = None
     deductible_amount: float | None = None
+    # Surgeries/transplants: "SHABAN_SUPPLEMENT" (pays after the HMO's
+    # supplementary plan) or "FIRST_SHEKEL"; None when not stated. See
+    # detect_shaban_mode().
+    shaban_mode: str | None = None
 
     # code_category -> set of canonical codes (document_canonical_codes)
     codes: dict[str, set[str]] = field(default_factory=dict)
+
+
+_FIRST_SHEKEL = re.compile(r"שקל\s*ה?ראשון")
+_SHABAN_SUPPLEMENT = re.compile(r"משלים\s*(?:ל)?שב[\"״']?ן|לאחר\s+מיצוי|מיצוי\s+(?:ה)?(?:זכאות|זכויות)")
+
+
+def detect_shaban_mode(title: str | None, texts: list[str | None] = ()) -> str | None:
+    """The uniform surgery policies come in a first-shekel and an HMO-
+    supplement (משלים שב"ן) edition of the same text (Ayalon 1329 vs
+    1330/1331): only this tells them apart. The title decides when it names
+    one edition; the answer texts are a fallback (a supplement policy's
+    continuation clause mentions "first shekel" too, so they never override
+    the title)."""
+    for source in [title, " ".join(t for t in texts if t)]:
+        if not source:
+            continue
+        first, supplement = bool(_FIRST_SHEKEL.search(source)), bool(_SHABAN_SUPPLEMENT.search(source))
+        if first != supplement:
+            return "FIRST_SHEKEL" if first else "SHABAN_SUPPLEMENT"
+    return None
 
 
 # Pairs of benefit_model/target_population values that are flatly

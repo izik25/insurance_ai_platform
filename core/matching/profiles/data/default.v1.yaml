@@ -14,33 +14,39 @@ version: v1
 category_id: default
 
 feature_weights:
+  # 2026-12-03: scaled down ~1/1.15 to make room for `edition` (sum stays 1.0).
   - dimension: category
-    weight: 0.20
+    weight: 0.18
     importance: CRITICAL
   - dimension: coverage
-    weight: 0.10
+    weight: 0.09
     importance: HIGH
   - dimension: insured_event
-    weight: 0.20
+    weight: 0.18
     importance: CRITICAL
   - dimension: covered_events
-    weight: 0.15
+    weight: 0.13
     importance: HIGH
   - dimension: exclusions
-    weight: 0.10
+    weight: 0.08
     importance: MEDIUM
   - dimension: eligibility
-    weight: 0.05
+    weight: 0.04
     importance: MEDIUM
   - dimension: periods
-    weight: 0.05
+    weight: 0.04
     importance: MEDIUM
   - dimension: benefit
-    weight: 0.10
+    weight: 0.09
     importance: HIGH
   - dimension: definitions
-    weight: 0.05
+    weight: 0.04
     importance: LOW
+  # Deductible / first-shekel vs HMO-supplement edition of the same product
+  # (left out of the average when neither side states either).
+  - dimension: edition
+    weight: 0.13
+    importance: HIGH
 
 hard_constraints:
   - id: main_category_mismatch
