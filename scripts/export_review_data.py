@@ -54,6 +54,28 @@ def _num(v):
     return round(v, 3) if isinstance(v, float) else v
 
 
+def _ranking_scores(session, ids: list[str], pairs: list[tuple[int, int]], index_ids: list[str]) -> dict:
+    import importlib.util
+
+    from core.matching.profiles.registry import get_profile_for_category
+    from core.matching.quantitative_score import compute_quantitative_score
+
+    spec = importlib.util.spec_from_file_location(
+        "match_documents_v2", Path(__file__).resolve().parent / "match_documents_v2.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)  # type: ignore[union-attr]
+    features, _index = module._load_features_and_index(session, None, None, set(ids))
+    scores = {}
+    for f, t in pairs:
+        a, b = features.get(index_ids[f]), features.get(index_ids[t])
+        if a is not None and b is not None:
+            result = compute_quantitative_score(a, b, get_profile_for_category(a.category_id))
+            edition = next((d.score for d in result.dimensions if d.dimension == "edition"), None)
+            scores[(f, t)] = (0.5 if edition is None else edition, result.final_score)
+    return scores
+
+
 def rebuild(data: dict) -> dict:
     docs = data["docs"]
     ids = [d["id"] for d in docs]
@@ -93,6 +115,20 @@ def rebuild(data: dict) -> dict:
                 "diffs": m.material_differences or [],
                 "ev": judge.get("core_insured_event"), "pay": judge.get("core_payment_mechanism"),
             })
+        # Several saved outcomes can point from one listed appendix to the
+        # same company (the originally listed appendix and the exact-edition
+        # twins added beside it); the page shows the first forward one, so
+        # order them: confirmed first, then the same edition (deductible,
+        # first-shekel vs HMO supplement), then fewer material differences,
+        # then the ranking score. The score alone is code-overlap noise:
+        # Harel 512 got Phoenix's 1992 appendix 191 (5 differences) over the
+        # current twin 6788 (2 differences).
+        rank = _ranking_scores(s, ids, [(o["f"], o["t"]) for o in outcomes], ids)
+        outcomes.sort(key=lambda o: (
+            o["f"], docs[o["t"]]["coId"], o["st"] != "auto_confirmed",
+            -rank.get((o["f"], o["t"]), (0.5, 0.0))[0], len(o["diffs"]),
+            -rank.get((o["f"], o["t"]), (0.5, 0.0))[1], o["t"],
+        ))
         # Pairs the judge dropped are never saved to document_matches (the API
         # would serve them as matches). For appendices the client already
         # checked, their verdicts live in a side file so the page can show

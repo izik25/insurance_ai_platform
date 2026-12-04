@@ -255,3 +255,43 @@ def test_side_saying_same_provision_is_not_a_difference() -> None:
         "פוליסת המשך",
     )
     assert not is_vague_difference("קיימת אפשרות מעבר לפוליסת המשך.", "לא מוזכר בנספח.", "פוליסת המשך")
+
+
+def test_terminal_illness_advance_is_not_a_broader_core_event() -> None:
+    v = JudgeVerdict(
+        core_insured_event="narrower_in_b", core_payment_mechanism="same",
+        reasoning="האירוע העיקרי בשניהם הוא מות המבוטח. ב-AIG יש גם הקדמת מחצית מהתגמול באבחון מחלה סופנית, ולכן האירוע בהראל צר יותר.",
+    )
+    assert v.verdict == "same_coverage"
+    v = JudgeVerdict(
+        core_insured_event="narrower_in_b", core_payment_mechanism="same",
+        reasoning="בשניהם מוות; אצל מגדל הכיסוי מוגבל לאנשים עם מוגבלות מקצרת חיים. ב-AIG יש הקדמה במחלה סופנית.",
+    )
+    assert v.verdict == "different_coverage"
+
+
+def test_suicide_exclusion_worded_differently_on_both_sides_is_shared() -> None:
+    from core.matching.semantic_judge import drop_shared_clauses
+
+    a = "יש חריג: מוות עקב התאבדות בתוך שנה מתחילת הביטוח או מחידוש הפוליסה, וכן חריג נוסף – מקרה ביטוח שנגרם במתכוון בידי מוטב."
+    b = "יש חריג: מוות עקב התאבדות בתוך 12 חודשים מתחילת הכיסוי או מחידושו."
+    new_a, new_b = drop_shared_clauses(a, b, "חריגים")
+    assert "התאבד" not in new_a and "במתכוון בידי מוטב" in new_a
+    assert new_b == ""
+
+
+def test_absent_suicide_exclusion_is_a_real_difference() -> None:
+    from core.matching.semantic_judge import drop_shared_clauses
+
+    a = "לא מוזכר חריג התאבדות בנספח."
+    b = "יש חריג: החברה פטורה מתשלום אם המבוטח התאבד בתוך שנה ממועד תחילת הביטוח."
+    assert drop_shared_clauses(a, b, "חריג התאבדות") == (a, b)
+
+
+def test_item_inside_the_other_sides_suicide_clause_is_shared() -> None:
+    from core.matching.semantic_judge import drop_shared_clauses
+
+    a = "חריג התאבדות בשנה הראשונה, ופטירה בתקופת האכשרה."
+    b = "חריג התאבדות בשנה הראשונה, פטירה בתקופת האכשרה, וחריג נוסף: מות המבוטח שנגרם בידי מוטב."
+    new_a, new_b = drop_shared_clauses(a, b, "חריגים")
+    assert new_a == "" and "פטירה" not in new_b and "בידי מוטב" in new_b

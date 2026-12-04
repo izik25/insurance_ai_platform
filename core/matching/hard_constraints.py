@@ -69,6 +69,22 @@ def detect_shaban_mode(title: str | None, texts: list[str | None] = ()) -> str |
     return None
 
 
+# Claim forms, underwriting questionnaires, health declarations and similar
+# paperwork the crawlers picked up next to the appendices. Classified into a
+# coverage category with almost nothing FOUND, they scored 1.0 against any
+# appendix (empty-vs-empty dimensions drop out of the average) - e.g. "שאלון
+# 28 - ניתוחים" and "טופס הגשת תביעה- ניתוח" topped Ayalon 1329's candidates.
+# "טופס גילוי נאות" (a disclosure summary) and "עם טופס 17" are real coverage.
+_NON_COVERAGE_TITLE = re.compile(
+    r"^\W*(?:שאלון|טופס\s+(?:הגשת|בקשה|תביעה|שינוי|הצטרפות|ביטול|הודעה|מינוי|הרשאה|ויתור|הצהרת|הוראת|קבלת|עדכון)"
+    r"|בקשה\s+ל|ביטול\s+פוליסת|הצהרת\s+(?:בריאות|המבוטח)|דף\s+נלווה|עדכון\s+כיסוי|הודעה\s+על|כתב\s+ויתור|ייפוי\s+כוח)"
+)
+
+
+def is_non_coverage_title(title: str | None) -> bool:
+    return bool(title and _NON_COVERAGE_TITLE.search(title))
+
+
 # Pairs of benefit_model/target_population values that are flatly
 # incompatible (not just "different") - a lump-sum critical-illness payout
 # can never be the same product as an in-kind service certificate, no

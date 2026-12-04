@@ -10,6 +10,13 @@ the 1:many tables (question answers, canonical codes, additional findings,
 cross-company matches) serialized as JSON in a single cell each, so the whole
 "everything about this appendix" picture is one row.
 
+cross_company_matches carries every match of the appendix exactly once per
+other document (a pair may be stored A->B, B->A or both - both are read and
+deduplicated), oriented from this appendix's side, with the full explanation
+fields of the v2 engine (score_breakdown, material_differences,
+auditor_reasoning, ...) and a match_generation flag separating them from
+legacy v1 rows whose similarity_score is a bare embedding cosine.
+
 Excludes the leftover test_company_* rows left behind by the test suite.
 
 Usage: python scripts/export_deployment_csv.py [--out-dir DIR] [--company migdal,phoenix]
@@ -41,11 +48,16 @@ from core.database.models import (  # noqa: E402
     DocumentQuestionAnswer,
 )
 from core.database.session import session_scope  # noqa: E402
+from core.knowledge_base.registry import get_question_bank  # noqa: E402
 from core.utils.logging import configure_logging, get_logger  # noqa: E402
 
 logger = get_logger(__name__)
 
 TEST_COMPANY_PREFIX = "test_company"
+
+# Human-reviewed statuses win over auto-generated ones when the same pair is
+# stored in both directions with different rows.
+_HUMAN_REVIEWED_STATUSES = ("confirmed", "rejected")
 
 
 def _real_companies(session: Session, companies: list[str] | None) -> list[str]:
@@ -69,19 +81,37 @@ def _json_cell(value) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def _question_answers_json(session: Session, document_id: str) -> str:
+def _question_texts() -> dict[str, str]:
+    """question_id -> Hebrew question text, across every question-bank version
+    the DB may reference (only v1 exists today)."""
+    bank = get_question_bank()
+    texts = {q.question_id: q.text_he for q in bank.base_questions}
+    for questions in bank.category_questions.values():
+        for q in questions:
+            texts.setdefault(q.question_id, q.text_he)
+    return texts
+
+
+def _question_answers_json(
+    session: Session, document_id: str, question_texts: dict[str, str]
+) -> str:
     rows = session.scalars(
-        select(DocumentQuestionAnswer).where(DocumentQuestionAnswer.document_id == document_id)
+        select(DocumentQuestionAnswer)
+        .where(DocumentQuestionAnswer.document_id == document_id)
+        .order_by(DocumentQuestionAnswer.question_scope, DocumentQuestionAnswer.question_id)
     )
     return _json_cell(
         [
             {
                 "question_id": r.question_id,
+                "question_text_he": question_texts.get(r.question_id),
                 "question_scope": r.question_scope,
+                "question_bank_version": r.question_bank_version,
                 "status": r.status,
                 "answer_text": r.answer_text,
                 "evidence_text": r.evidence_text,
                 "evidence_page": r.evidence_page,
+                "evidence_section": r.evidence_section,
                 "confidence": r.confidence,
             }
             for r in rows
@@ -94,7 +124,15 @@ def _canonical_codes_json(session: Session, document_id: str) -> str:
         select(DocumentCanonicalCode).where(DocumentCanonicalCode.document_id == document_id)
     )
     return _json_cell(
-        [{"code_category": r.code_category, "code": r.code, "raw_phrase": r.raw_phrase} for r in rows]
+        [
+            {
+                "code_category": r.code_category,
+                "code": r.code,
+                "raw_phrase": r.raw_phrase,
+                "source_field": r.source_field,
+            }
+            for r in rows
+        ]
     )
 
 
@@ -103,25 +141,120 @@ def _additional_findings_json(session: Session, document_id: str) -> str:
         select(DocumentAdditionalFinding).where(DocumentAdditionalFinding.document_id == document_id)
     )
     return _json_cell(
-        [{"finding_text": r.finding_text, "related_field": r.related_field} for r in rows]
-    )
-
-
-def _matches_json(session: Session, document_id: str) -> str:
-    rows = session.scalars(
-        select(DocumentMatch).where(DocumentMatch.document_id == document_id)
-    )
-    return _json_cell(
         [
             {
-                "matched_document_id": r.matched_document_id,
-                "similarity_score": r.similarity_score,
-                "status": r.status,
-                "final_score": r.final_score,
+                "finding_text": r.finding_text,
+                "related_field": r.related_field,
+                "evidence_page": r.evidence_page,
             }
             for r in rows
         ]
     )
+
+
+def _doc_lookup(session: Session) -> dict[str, tuple[str, list[str], str | None]]:
+    """document_id -> (company_id, appendix_number, appendix_name), so each
+    match can name the other appendix without a second lookup by the reader."""
+    return {
+        doc_id: (company_id, appendix_number or [], appendix_name)
+        for doc_id, company_id, appendix_number, appendix_name in session.execute(
+            select(
+                Document.id, Document.company_id, Document.appendix_number, Document.appendix_name
+            )
+        )
+    }
+
+
+def _swap_differences(differences: list | None) -> list | None:
+    if not differences:
+        return differences
+    return [
+        {**d, "document_a": d.get("document_b"), "document_b": d.get("document_a")}
+        for d in differences
+    ]
+
+
+def _row_rank(row: DocumentMatch, outgoing: bool) -> tuple:
+    """Which of a pair's stored rows to export: a human decision first, then
+    the explainable v2 engine over legacy v1, then this document's own
+    (outgoing) row, whose fields are already oriented from its side."""
+    return (
+        row.status in _HUMAN_REVIEWED_STATUSES,
+        row.final_score is not None,
+        outgoing,
+    )
+
+
+def _matches_json(
+    session: Session,
+    document_id: str,
+    doc_lookup: dict[str, tuple[str, list[str], str | None]],
+) -> str:
+    """Every cross-company match of this document, one entry per other
+    document. A pair can be stored as A->B, B->A or both, so both directions
+    are read and deduplicated; fields are always oriented from THIS document's
+    side (material_differences.document_a = this document)."""
+    best: dict[str, tuple[tuple, DocumentMatch, bool]] = {}
+    outgoing_rows = session.scalars(
+        select(DocumentMatch).where(DocumentMatch.document_id == document_id)
+    )
+    incoming_rows = session.scalars(
+        select(DocumentMatch).where(DocumentMatch.matched_document_id == document_id)
+    )
+    for rows, outgoing in ((outgoing_rows, True), (incoming_rows, False)):
+        for r in rows:
+            other_id = r.matched_document_id if outgoing else r.document_id
+            rank = _row_rank(r, outgoing)
+            if other_id not in best or rank > best[other_id][0]:
+                best[other_id] = (rank, r, outgoing)
+
+    entries = []
+    for other_id, (_rank, r, outgoing) in best.items():
+        other_company, other_numbers, other_name = doc_lookup.get(other_id, (None, [], None))
+        entries.append(
+            {
+                "match_id": r.id,
+                "matched_document_id": other_id,
+                "matched_company_id": other_company,
+                "matched_appendix_number": other_numbers,
+                "matched_appendix_name": other_name,
+                # "v2" = explainable engine (match_documents_v2.py): final_score and
+                # every explanation field below are populated. "v1" = legacy
+                # judge_matches.py row: similarity_score is the raw embedding cosine
+                # and there is no explanation.
+                "match_generation": "v2" if r.final_score is not None else "v1",
+                "stored_direction": "outgoing" if outgoing else "incoming",
+                "status": r.status,
+                "similarity_score": r.similarity_score,
+                "final_score": r.final_score,
+                "match_stage": r.match_stage,
+                "auditor_verdict": r.auditor_verdict,
+                "auditor_reasoning": r.auditor_reasoning,
+                "material_differences": (
+                    r.material_differences
+                    if outgoing
+                    else _swap_differences(r.material_differences)
+                ),
+                "score_breakdown": r.score_breakdown,
+                "critical_mismatches": r.critical_mismatches,
+                "missing_features": r.missing_features,
+                "hard_constraint_failures": r.hard_constraint_failures,
+                "best_candidate_score": r.best_candidate_score,
+                "second_candidate_score": r.second_candidate_score,
+                "candidate_margin": r.candidate_margin,
+                "mutual_match": r.mutual_match,
+                "group_validation_status": r.group_validation_status,
+                "matching_profile_version": r.matching_profile_version,
+                "created_date": r.created_date.isoformat() if r.created_date else None,
+            }
+        )
+    entries.sort(
+        key=lambda e: (
+            e["match_generation"] != "v2",
+            -(e["final_score"] if e["final_score"] is not None else e["similarity_score"] or 0),
+        )
+    )
+    return _json_cell(entries)
 
 
 def _write_full_csv(session: Session, companies: list[str], out_path: Path) -> int:
@@ -222,8 +355,15 @@ def _write_full_csv(session: Session, companies: list[str], out_path: Path) -> i
         "canonical_codes",
         "additional_findings",
         "cross_company_matches",
+        # appended at the end so existing column positions don't shift
+        "profile_version",
+        "fingerprint_version",
+        "match_count",
+        "match_count_v2",
     ]
 
+    question_texts = _question_texts()
+    doc_lookup = _doc_lookup(session)
     row_count = 0
     with out_path.open("w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -246,6 +386,8 @@ def _write_full_csv(session: Session, companies: list[str], out_path: Path) -> i
         )
 
         for document, extraction, classification, profile, fingerprint in session.execute(query):
+            matches_cell = _matches_json(session, document.id, doc_lookup)
+            matches = json.loads(matches_cell) if matches_cell else []
             row = {
                 "document_id": document.id,
                 "company_id": document.company_id,
@@ -261,10 +403,16 @@ def _write_full_csv(session: Session, companies: list[str], out_path: Path) -> i
                 "pages_count": document.pages_count,
                 "extraction_method": document.extraction_method,
                 "created_date": document.created_date,
-                "question_answers": _question_answers_json(session, document.id),
+                "question_answers": _question_answers_json(session, document.id, question_texts),
                 "canonical_codes": _canonical_codes_json(session, document.id),
                 "additional_findings": _additional_findings_json(session, document.id),
-                "cross_company_matches": _matches_json(session, document.id),
+                "cross_company_matches": matches_cell,
+                "profile_version": profile.profile_version if profile is not None else None,
+                "fingerprint_version": (
+                    fingerprint.fingerprint_version if fingerprint is not None else None
+                ),
+                "match_count": len(matches),
+                "match_count_v2": sum(1 for m in matches if m["match_generation"] == "v2"),
             }
 
             if extraction is not None:

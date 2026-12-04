@@ -73,7 +73,11 @@ from core.database.session import init_db, session_scope  # noqa: E402
 from core.exceptions import ConfigurationError  # noqa: E402
 from core.knowledge_base.registry import get_questions_for_category  # noqa: E402
 from core.matching.candidate_index import CandidateIndex, CandidateIndexEntry  # noqa: E402
-from core.matching.hard_constraints import FingerprintFeatures, detect_shaban_mode  # noqa: E402
+from core.matching.hard_constraints import (  # noqa: E402
+    FingerprintFeatures,
+    detect_shaban_mode,
+    is_non_coverage_title,
+)
 from core.matching.mutual_validation import (  # noqa: E402
     compute_group_validation,
     compute_mutual_matches,
@@ -121,7 +125,14 @@ def _load_features_and_index(
         query = query.where(DocumentClassification.category_id.like(f"{category_prefix}%"))
     if document_ids is not None:
         query = query.where(Document.id.in_(document_ids))
-    rows = session.execute(query).all()
+    # Paperwork (claim forms, questionnaires) and documents the fingerprint
+    # builder found no coverage in are never match sources or candidates.
+    rows = [
+        (document, classification, fingerprint)
+        for document, classification, fingerprint in session.execute(query).all()
+        if not is_non_coverage_title(document.appendix_name)
+        and (fingerprint.raw_features or {}).get("is_coverage_document", True) is not False
+    ]
     document_ids = [document.id for document, _c, _f in rows]
 
     codes_by_doc: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))

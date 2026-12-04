@@ -91,3 +91,14 @@ def test_unknown_rule_id_is_skipped_not_raised() -> None:
     b = _features(document_id="b")
     weird_rule = HardConstraintRule(id="mystery", description_he="x", rule="something_undefined")
     assert evaluate_hard_constraints(a, b, [weird_rule]) == []
+
+
+def test_paperwork_titles_are_not_coverage() -> None:
+    from core.matching.hard_constraints import is_non_coverage_title
+
+    for title in ("שאלון 28 - ניתוחים", "טופס הגשת תביעה- ניתוח", "(שאלון 7 - יתר שומנים בדם", "הצהרת בריאות מלאה",
+                  "בקשה לשינויים בפוליסת משכנתא", "דף נלווה לזכאות הטבת בדיקות סקר", "טופס הוראת קבע"):
+        assert is_non_coverage_title(title), title
+    for title in ("טופס גילוי נאות – תאונות אישיות מהדורה 2016", "אחריות שר\"פ הדסה עם טופס 17 - נוסח פוליסה",
+                  "נספח 1331 - תנאי ביטוח - ניתוחים", None):
+        assert not is_non_coverage_title(title), title

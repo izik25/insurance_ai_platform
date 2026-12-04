@@ -137,7 +137,7 @@ _SYSTEM_PROMPT = """\
 
 1. core_insured_event - האירוע הביטוחי העיקרי, זה שמזכה בתגמול העיקרי של \
 הנספח (למשל "גילוי מחלת סרטן לראשונה"). התעלם מכיסויים משניים ומהרחבות \
-(הישנות המחלה, סרטן מוקדם בתשלום חלקי, חוות דעת שניה, ליווי, שיפוי נוסף):
+(הישנות המחלה, סרטן מוקדם בתשלום חלקי, חוות דעת שניה, ליווי, שיפוי נוסף, הקדמת חלק מתגמולי המוות בחיי המבוטח באבחון מחלה סופנית):
    * "same" - אותו אירוע עיקרי באותו היקף (גם אם הניסוח שונה).
    * "narrower_in_a" / "narrower_in_b" - האירוע העיקרי באותו נספח מוגבל רק \
 לחלק מהמקרים שהשני מכסה (למשל רק סרטן השד והרחם מול כל סוגי הסרטן, או רק \
@@ -303,6 +303,11 @@ def drop_false_frequency_claims(
 
 
 _NETWORK_ONLY = re.compile(r"נותני? (?:ה)?שירות (?:ש)?ב(?:הסכם|הסדר)|ספקים? (?:ש)?ב(?:הסכם|הסדר)|רשת (?:ה)?הסכמים")
+# AIG MAX mortgage (2026-12-03): "AIG also pays half the death benefit in
+# advance on a terminal illness" was read as a broader core event against
+# Harel 481 / Migdal 20444 but as a secondary benefit against five others.
+# An accelerated death benefit is secondary (the prompt says so).
+_ACCELERATED_DEATH_BENEFIT = re.compile(r"מחלה סופנית")
 _SCOPE_NARROWING = re.compile(r"רשימה סגורה|רשימת (?:ה)?ניתוחים|איברים מסוימים|ילדים|קטינים|מוגבלות|אוכלוסי|רק סרטן|סוגי סרטן מסוימים")
 
 
@@ -350,7 +355,13 @@ def emptied_side_text(topic: str) -> str:
 
 def _clause_key(piece: str) -> str:
     text = _CLAUSE_JOINER.sub("", _SIDE_LABEL.sub("", piece))
+    # ", ופטירה בתקופת האכשרה" (a piece split off at ", ו") keys like
+    # "פטירה בתקופת האכשרה" written without the "ו" on the other side.
+    text = re.sub(r"^\W*ו(?=[א-ת]{3})", "", text)
     return " ".join(re.sub(r"[^\w%₪]+", " ", text).split())
+
+
+_STATES_ABSENCE = re.compile(r"לא\s+(?:מוזכר|הוזכר|נזכר|קיים|צוין|פורט)|אין\s")
 
 
 def drop_shared_clauses(document_a: str, document_b: str, topic: str = "") -> tuple[str, str]:
@@ -363,6 +374,22 @@ def drop_shared_clauses(document_a: str, document_b: str, topic: str = "") -> tu
     pieces_a, pieces_b = _CLAUSE_PIECE.findall(document_a or ""), _CLAUSE_PIECE.findall(document_b or "")
     keys_a = {_clause_key(p) for p in pieces_a}
     shared = {k for k in keys_a & {_clause_key(p) for p in pieces_b} if len(k.split()) >= 2}
+    # A suicide exclusion on both sides, however worded ("התאבדות תוך 12
+    # חודשים" vs "בתוך שנה מתחילת הביטוח"), is shared - the client's round-3
+    # note, which reappeared on Harel 481 vs Clal 1394 / AIG MAX.
+    suicide_a = {_clause_key(p) for p in pieces_a if _SUICIDE.search(p) and not _STATES_ABSENCE.search(p)}
+    suicide_b = {_clause_key(p) for p in pieces_b if _SUICIDE.search(p) and not _STATES_ABSENCE.search(p)}
+    if suicide_a and suicide_b:
+        shared |= suicide_a | suicide_b
+        # An item that one side lists inside its suicide clause ("התאבדות
+        # בשנה הראשונה, פטירה בתקופת האכשרה") and the other on its own.
+        whole_a, whole_b = _clause_key(document_a or ""), _clause_key(document_b or "")
+        for key in {_clause_key(p) for p in pieces_a} - shared:
+            if len(key.split()) >= 2 and key in whole_b:
+                shared.add(key)
+        for key in {_clause_key(p) for p in pieces_b} - shared:
+            if len(key.split()) >= 2 and key in whole_a:
+                shared.add(key)
     if not shared:
         return document_a, document_b
 
@@ -456,6 +483,12 @@ class JudgeVerdict(BaseModel):
             # Migdal 2360 (round 2): "narrower" only because service must be
             # from in-network providers - a provider restriction, not a
             # narrower insured event (the prompt says so; backstop in code).
+            self.core_insured_event = "same"
+        elif (
+            self.core_insured_event in ("narrower_in_a", "narrower_in_b")
+            and _ACCELERATED_DEATH_BENEFIT.search(self.reasoning or "")
+            and not _SCOPE_NARROWING.search(self.reasoning or "")
+        ):
             self.core_insured_event = "same"
         elif self.core_insured_event == "same" and _CLOSED_ORGAN_OR_SURGERY_LIST.search(self.reasoning or ""):
             # Menorah 128 (round 2): the judge wrote "Menorah's organ list is
