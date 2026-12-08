@@ -367,10 +367,53 @@ _STATES_ABSENCE = re.compile(r"לא\s+(?:מוזכר|הוזכר|נזכר|קיים
 def drop_shared_clauses(document_a: str, document_b: str, topic: str = "") -> tuple[str, str]:
     """Both sides of a list row without the clauses they state identically;
     a side left with nothing comes back empty."""
+    a, b, _, _ = split_shared_clauses(document_a, document_b, topic)
+    return a, b
+
+
+# Client round 4 (Direct 62/03 vs Harel 481): with the shared suicide
+# exclusion silently removed, Direct's side read "אין חריג כזה בנספח" -
+# "Direct has no exclusion" - and the suicide exclusion was not mentioned
+# at all. A shared clause is therefore named on each side as shared, in that
+# side's own wording, instead of disappearing.
+def shared_note(topic: str, shared: str) -> str:
+    if not shared:
+        return ""
+    if "הרחב" in (topic or ""):
+        return f"הרחבה משותפת לשני הנספחים: {shared}"
+    if "חריג" in (topic or ""):
+        return f"חריג משותף לשני הנספחים: {shared}"
+    return f"משותף לשני הנספחים: {shared}"
+
+
+def no_other_side_text(topic: str) -> str:
+    """A side whose every clause is shared: nothing beyond the shared note."""
+    if "הרחב" in (topic or ""):
+        return "אין הרחבה נוספת בנספח."
+    if "חריג" in (topic or ""):
+        return "אין חריג נוסף בנספח."
+    return "אין הוראה נוספת בנספח."
+
+
+def with_shared_note(kept: str, shared: str, topic: str) -> str:
+    note = shared_note(topic, shared)
+    if not note:
+        return kept
+    body = (kept or no_other_side_text(topic)).rstrip()
+    if not body.endswith((".", ";", ":")):
+        body += "."
+    return f"{body} {note}"
+
+
+def split_shared_clauses(
+    document_a: str, document_b: str, topic: str = ""
+) -> tuple[str, str, str, str]:
+    """(a without shared clauses, b without them, a's shared clauses, b's
+    shared clauses) - each side's shared text in its own wording."""
     if not _LIST_TOPIC.search(topic or ""):
-        return document_a, document_b
+        return document_a, document_b, "", ""
     if _ABSENT_INSIDE.search(document_a or "") or _ABSENT_INSIDE.search(document_b or ""):
-        return document_a, document_b
+        return document_a, document_b, "", ""
     pieces_a, pieces_b = _CLAUSE_PIECE.findall(document_a or ""), _CLAUSE_PIECE.findall(document_b or "")
     keys_a = {_clause_key(p) for p in pieces_a}
     shared = {k for k in keys_a & {_clause_key(p) for p in pieces_b} if len(k.split()) >= 2}
@@ -391,7 +434,14 @@ def drop_shared_clauses(document_a: str, document_b: str, topic: str = "") -> tu
             if len(key.split()) >= 2 and key in whole_a:
                 shared.add(key)
     if not shared:
-        return document_a, document_b
+        return document_a, document_b, "", ""
+
+    def shared_text(pieces: list[str]) -> str:
+        parts = [
+            _CLAUSE_JOINER.sub("", _SIDE_LABEL.sub("", p)).strip(" ,;\n.")
+            for p in pieces if _clause_key(p) in shared
+        ]
+        return "; ".join(p for p in parts if re.search(r"[א-ת]{2,}", p)) + ("." if parts else "")
 
     def rebuild(text: str, pieces: list[str]) -> str:
         kept = [p for p in pieces if _clause_key(p) not in shared]
@@ -404,7 +454,10 @@ def drop_shared_clauses(document_a: str, document_b: str, topic: str = "") -> tu
             return ""
         return (label.group(0) if label else "") + body
 
-    return rebuild(document_a, pieces_a), rebuild(document_b, pieces_b)
+    return (
+        rebuild(document_a, pieces_a), rebuild(document_b, pieces_b),
+        shared_text(pieces_a), shared_text(pieces_b),
+    )
 
 
 # Harel 481 vs Menorah 689 (round 3): "suicide within a year of start or
@@ -507,11 +560,18 @@ class JudgeVerdict(BaseModel):
         for d in self.material_differences:
             if is_vague_difference(d.document_a, d.document_b, d.topic):
                 continue
-            a, b = drop_shared_clauses(strip_guess_asides(d.document_a), strip_guess_asides(d.document_b), d.topic)
+            a, b, shared_a, shared_b = split_shared_clauses(
+                strip_guess_asides(d.document_a), strip_guess_asides(d.document_b), d.topic
+            )
             if (not a and not b) or is_near_identical_list_row(a, b, d.topic):
                 continue
-            empty = emptied_side_text(d.topic)
-            kept.append(d.model_copy(update={"document_a": a or empty, "document_b": b or empty}))
+            if shared_a or shared_b:
+                a = with_shared_note(a, shared_a, d.topic)
+                b = with_shared_note(b, shared_b, d.topic)
+            else:
+                empty = emptied_side_text(d.topic)
+                a, b = a or empty, b or empty
+            kept.append(d.model_copy(update={"document_a": a, "document_b": b}))
         self.material_differences = kept
         return self
 

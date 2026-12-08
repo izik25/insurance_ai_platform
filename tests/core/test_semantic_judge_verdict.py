@@ -185,7 +185,8 @@ def test_suicide_exclusion_shown_as_qualifying_period_is_dropped() -> None:
 
 def test_clause_shared_by_both_sides_is_not_a_difference() -> None:
     # Direct 62/03 vs Harel 481 (client review round 3): the suicide
-    # exclusion is in both - only Harel's extra exclusion is a difference.
+    # exclusion is in both - only Harel's extra exclusion is a difference;
+    # round 4: the shared one is still named, as shared, on each side.
     v = JudgeVerdict(
         core_insured_event="same", core_payment_mechanism="same", reasoning="x",
         material_differences=[
@@ -197,7 +198,8 @@ def test_clause_shared_by_both_sides_is_not_a_difference() -> None:
         ],
     )
     assert [(d.document_a, d.document_b) for d in v.material_differences] == [
-        ("אין חריג כזה בנספח.", "יש חריג: מקרה שבו מוטב גרם במתכוון למוות."),
+        ("אין חריג נוסף בנספח. חריג משותף לשני הנספחים: התאבדות בשנה הראשונה לביטוח.",
+         "יש חריג: מקרה שבו מוטב גרם במתכוון למוות. חריג משותף לשני הנספחים: התאבדות בשנה הראשונה לביטוח."),
         ("15% מסכום הביטוח, ועד 50,000 ₪", "15% מסכום הביטוח, בלי תקרה בשקלים"),
     ]
 
@@ -295,3 +297,23 @@ def test_item_inside_the_other_sides_suicide_clause_is_shared() -> None:
     b = "חריג התאבדות בשנה הראשונה, פטירה בתקופת האכשרה, וחריג נוסף: מות המבוטח שנגרם בידי מוטב."
     new_a, new_b = drop_shared_clauses(a, b, "חריגים")
     assert new_a == "" and "פטירה" not in new_b and "בידי מוטב" in new_b
+
+
+def test_shared_suicide_exclusion_is_named_not_hidden() -> None:
+    # Client round 4 (Direct 62/03 vs Harel 481): Direct's side said
+    # "אין חריג כזה בנספח" and the shared suicide exclusion vanished.
+    v = JudgeVerdict(
+        core_insured_event="same", core_payment_mechanism="same", reasoning="מוות מכל סיבה.",
+        material_differences=[{
+            "topic": "חריגים",
+            "document_a": "יש חריג: התאבדות המבוטח בשנת הביטוח הראשונה.",
+            "document_b": "יש חריג: התאבדות בתוך שנה מיום תחילת הביטוח או מיום חידוש הפוליסה, "
+                          "וחריג נוסף – מקרה ביטוח שנגרם במתכוון בידי מוטב.",
+        }],
+    )
+    (row,) = v.material_differences
+    assert "אין חריג כזה" not in row.document_a
+    assert row.document_a.startswith("אין חריג נוסף בנספח.")
+    assert "חריג משותף לשני הנספחים: התאבדות המבוטח בשנת הביטוח הראשונה" in row.document_a
+    assert row.document_b.startswith("יש חריג: מקרה ביטוח שנגרם במתכוון בידי מוטב.")
+    assert "חריג משותף לשני הנספחים: התאבדות בתוך שנה מיום תחילת הביטוח" in row.document_b
