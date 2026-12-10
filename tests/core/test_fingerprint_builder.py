@@ -40,7 +40,9 @@ def test_build_fingerprint_derives_periods_and_amounts() -> None:
     assert result.survival_period_days == 30
     assert result.benefit_amount_min == 500000.0
     assert result.benefit_amount_currency == "ILS"
-    assert result.maximum_benefit == 15000.0
+    # a 15,000 sub-cap is not the most this appendix pays (sum insured 500,000);
+    # quantitative_score reads maximum_benefit as the payout size (review round 5)
+    assert result.maximum_benefit == 500000.0
     assert result.deductible_amount == 25000.0
     assert result.benefit_percentage == 20.0
     assert result.benefit_type == "LUMP_SUM"

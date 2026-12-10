@@ -225,12 +225,18 @@ def normalize_number(raw: str) -> str:
     return value
 
 
+_GLUED_YEAR = re.compile(r"(?<!\d)\d(?:19|20)\d\d(?!\d)")
+
+
 def numbers_mentioned(text: str) -> set[str]:
     """Every number mentioned in `text`, plus the day-counts its periods
     convert to (so "3 חודשים" also supports "90 יום") and the values of
     spelled-out numbers ("שלושה חודשים") - normalized via normalize_number.
     Used to check one text's numbers against another's."""
     numbers = {normalize_number(m) for m in _ANY_NUMBER.findall(text)}
+    # A footnote mark glued to a year ("התשס"ד-2004" printed with footnote 2
+    # reads "22004"): the year is still in the text (Harel 512, review round 5).
+    numbers |= {m[-4:] for m in _GLUED_YEAR.findall(text)}
     for raw, unit in _NUMBER_WITH_UNIT.findall(text):
         value = int(raw.replace(",", ""))
         numbers.add(str(value * PERIOD_UNIT_TO_DAYS.get(unit, 1)))

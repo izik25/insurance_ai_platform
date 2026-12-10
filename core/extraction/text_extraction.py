@@ -14,6 +14,7 @@ from pathlib import Path
 from core.models.enums import ExtractionMethod
 from core.ocr.engine import TesseractEngine
 from core.pdf_processing.document import PdfDocument
+from core.pdf_processing.rtl_repair import repair_page_text
 from core.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -43,6 +44,8 @@ def get_document_text(
     layer are read directly (fast, exact); pages without one (scans) are
     rendered to an image and OCR'd. The reported method reflects whichever
     path did the heavier lifting - OCR if any page needed it, else TEXT.
+    A text-layer page whose Hebrew comes out spelled backwards is re-read
+    with pdftotext (core/pdf_processing/rtl_repair.py).
     """
     pages: list[str] = []
     used_ocr = False
@@ -50,7 +53,7 @@ def get_document_text(
     with PdfDocument(pdf_path) as doc:
         for page_index in range(doc.page_count):
             if doc.has_text_layer(page_index):
-                pages.append(doc.extract_text(page_index))
+                pages.append(repair_page_text(pdf_path, page_index, doc.extract_text(page_index)))
                 continue
 
             used_ocr = True

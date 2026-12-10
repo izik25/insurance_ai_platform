@@ -44,6 +44,7 @@ from core.extraction.text_extraction import get_document_text  # noqa: E402
 from core.knowledge_base.registry import DEFAULT_VERSION as QUESTION_BANK_VERSION  # noqa: E402
 from core.knowledge_base.registry import get_questions_for_category  # noqa: E402
 from core.knowledge_base.schema import QuestionDef  # noqa: E402
+from core.taxonomy.registry import get_category  # noqa: E402
 from core.ocr.engine import TesseractEngine  # noqa: E402
 from core.questions.llm_answer import (  # noqa: E402
     collect_question_results,
@@ -96,6 +97,17 @@ def _pending_documents(
     return pending
 
 
+def _category_header(category_id: str) -> str:
+    """One line naming the coverage the document was classified as, so a
+    booklet of several coverages is answered for that one (AIG Medicare's
+    transplant appendix mixed drugs and surgery amounts, review round 5)."""
+    try:
+        name = get_category(category_id).display_name_he
+    except ConfigurationError:
+        return ""
+    return f"[סוג הכיסוי שהמסמך סווג אליו: {name}]\n\n"
+
+
 def _read_texts(
     chunk: list[tuple[str, str, str]], settings: Settings, ocr_engine: TesseractEngine
 ) -> dict[str, tuple[str, list[QuestionDef]]]:
@@ -107,7 +119,7 @@ def _read_texts(
             text, _method = get_document_text(absolute_path, ocr_engine)
             if text.strip():
                 questions = get_questions_for_category(category_id)
-                documents[document_id] = (text, questions)
+                documents[document_id] = (_category_header(category_id) + text, questions)
             else:
                 logger.warning("No text extracted for %s; skipping", document_id)
         except (PdfProcessingError, OcrError) as exc:

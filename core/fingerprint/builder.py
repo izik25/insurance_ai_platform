@@ -242,6 +242,14 @@ def build_fingerprint(
     caps = _main_coverage_amounts(profile.caps, "cap", deductible_amount, adjustments)
     cap_matches = [m for m in (parse_amount(c) for c in caps) if m]
     maximum_benefit = max((v for v, _c in cap_matches), default=None)
+    # The most the appendix pays is never below its largest sum insured. When
+    # the cap answer says "the sums insured are the caps" and lists only
+    # sub-caps, the max of those sub-caps (350,000) is not the maximum benefit
+    # (Harel 512 got 350,000 vs Ayalon 1326's 5,000,000 for the same wording,
+    # review round 5).
+    if amount_max is not None and maximum_benefit is not None and maximum_benefit < amount_max:
+        adjustments.append(f"maximum benefit raised to the largest sum insured ({amount_max:g})")
+        maximum_benefit = amount_max
 
     benefit_percentage = parse_percentage(profile.benefit_calculation)
 

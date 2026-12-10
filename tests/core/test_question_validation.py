@@ -435,3 +435,58 @@ def test_suicide_window_is_not_an_exception_to_the_exclusion() -> None:
         ),
     )
     assert validate_answers(real, document) == {}
+
+
+def test_tidy_answer_makes_same_wording_read_the_same():
+    from core.questions.validation import tidy_answer
+
+    # client review round 5: Ayalon 1326 / Harel 512 print the same definition
+    assert tidy_answer("base.insured_event", "מקרה הביטוח הוא מצבו הרפואי של המבוטח.") == "מצבו הרפואי של המבוטח."
+    assert (
+        tidy_answer(
+            "base.covered_scope",
+            "השתלה אצל נותן שירות שבהסכם: כיסוי מלא להוצאות המפורטות בסעיף 4.1, שיפוי מוגבל להוצאות "
+            "בסעיפים 4.2.2 עד 4.2.7, פיצוי כמפורט בסעיף 4.3, עד 1,000,000 ש\"ח.",
+        )
+        == "השתלה אצל נותן שירות שבהסכם: כיסוי מלא, שיפוי מוגבל, פיצוי, עד 1,000,000 ש\"ח."
+    )
+    assert tidy_answer("base.covered_scope", "כיסוי לניתוחים לפי סעיף 3 בפוליסה") == "כיסוי לניתוחים בפוליסה"
+    assert (
+        tidy_answer("base.insurance_amount_details", "עד 150,000 ש\"ח.\nצמוד למדד (מדד בסיס 13396, פברואר 2023).")
+        == "עד 150,000 ש\"ח.\nהסכומים צמודים למדד."
+    )
+    # other questions keep section numbers
+    assert tidy_answer("base.exclusions", "כמפורט בסעיף 4.1") == "כמפורט בסעיף 4.1"
+
+
+def test_side_payments_of_a_reimbursement_appendix_are_extensions():
+    from core.questions.schema import QuestionAnswerBatch, QuestionAnswerItem
+    from core.questions.validation import validate_answers
+
+    calc = (
+        "שיפוי: החזר הוצאות בפועל עד התקרות.\n"
+        "פיצוי חד-פעמי: 350,000 ש\"ח להשתלה ללא השתתפות המבטח.\n"
+        "קצבה חודשית: 4,500 ש\"ח למועמד להשתלה."
+    )
+    batch = QuestionAnswerBatch(
+        answers=[
+            QuestionAnswerItem(question_id="base.benefit_calculation", status="FOUND", answer_text=calc, evidence_page=2),
+            QuestionAnswerItem(question_id="base.extensions_exist", status="NOT_FOUND"),
+        ],
+        additional_findings=[],
+    )
+    notes = validate_answers(batch, "שיפוי 350,000 4,500 קצבה חודשית")
+    ext = batch.answers[1]
+    assert ext.status == "FOUND" and "base.extensions_exist" in notes
+    assert ext.answer_text.splitlines() == calc.splitlines()[1:]
+    # a lump-sum appendix (no reimbursement first) is left alone
+    batch.answers[0].answer_text = "פיצוי חד-פעמי: 100% מסכום הביטוח.\nקצבה חודשית: 1,000 ש\"ח."
+    batch.answers[1].status, batch.answers[1].answer_text = "NOT_FOUND", None
+    validate_answers(batch, "100% 1,000")
+    assert batch.answers[1].status == "NOT_FOUND"
+
+
+def test_year_with_glued_footnote_mark_counts_as_mentioned():
+    from core.fingerprint.parsers import numbers_mentioned
+
+    assert "2004" in numbers_mentioned('מצב רפואי קודם), התשס"ד;22004-')

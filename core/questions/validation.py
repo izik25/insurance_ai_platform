@@ -212,6 +212,66 @@ def drop_suicide_exclusion_clauses(question_id: str, answer_text: str) -> str:
     return "" if re.fullmatch(r"(?:כן|יש|קיימת?)[\s,.:]*", text) else text
 
 
+# Client review round 5 (Ayalon 1326 vs Harel 512, 2026-12-10): two appendices
+# in the same uniform wording showed different texts. These trims make the
+# same content read the same: the insured event without its "מקרה הביטוח
+# הוא" lead-in; the coverage summary without section numbers (the client
+# found them cumbersome, and RTL extraction can attach a number to the wrong
+# clause - Ayalon's 4.1/4.2 came out swapped); an index-linkage note without
+# the base index value.
+_INSURED_EVENT_LEAD = re.compile(r"^\s*מקרה\s+ה?ביטוח\s+(?:הוא|הינו)\s*[:\-–]?\s*")
+_SECTION_REF = re.compile(
+    r"\s*(?:(?:לפי|על\s+פי|כאמור|כקבוע)\s+)?(?:(?:ל|עבור\s+)?ה?הוצאות\s+)?(?:ה?מפורטות\s+|כמפורט\s+)?"
+    r"ב?סעי(?:פים|פי|ף)\s*(?:קטנים?\s*|קטן\s*)?\d+(?:\.\d+)*"
+    r"(?:\s*(?:[-–]|עד|ו-?)\s*\d+(?:\.\d+)*)*"
+)
+_BASE_INDEX_CLAUSE = re.compile(r"[^.;\n]*מדד\s+ה?בסיס[^.;\n]*\d[^.;\n]*[.;]?")
+_AMOUNT_QUESTIONS = {"base.insurance_amount_details", "base.cap_exists", "base.benefit_calculation"}
+
+
+def tidy_answer(question_id: str, answer_text: str) -> str:
+    """Wording trims that keep the content (see the comment above)."""
+    text = answer_text
+    if question_id == "base.insured_event":
+        text = _INSURED_EVENT_LEAD.sub("", text)
+    if question_id == "base.covered_scope":
+        text = _SECTION_REF.sub("", text)
+        text = re.sub(r"\s+([,.;:])", r"\1", text)
+        text = re.sub(r",\s*,", ",", text)
+    if question_id in _AMOUNT_QUESTIONS and _BASE_INDEX_CLAUSE.search(text):
+        text = _BASE_INDEX_CLAUSE.sub(" הסכומים צמודים למדד.", text, count=1)
+        text = _BASE_INDEX_CLAUSE.sub("", text)
+        text = re.sub(r"(?:\s*הסכומים צמודים למדד\.){2,}", " הסכומים צמודים למדד.", text)
+    return "\n".join(re.sub(r"[ \t]{2,}", " ", line).strip() for line in text.split("\n")).strip()
+
+
+# A reimbursement appendix that also pays a monthly allowance, a recovery
+# benefit or a one-time sum in place of reimbursement has extensions. At
+# temperature 0 the model answered "no extensions" for 5 of 12 uniform
+# transplant appendices whose benefit_calculation listed exactly these
+# payments, while it said "yes" for the other 7 with the same wording
+# (client review round 5) - so the page showed a difference between
+# identical appendices. Taken from benefit_calculation, which has the amounts.
+_SIDE_PAYMENT_LINE = re.compile(r"^\s*(?:[-•*]\s*)?(?:פיצוי\s+חד[-\s]?פעמי|קצבה\s+חודשית|גמלת\s+החלמה|פיצוי\s+חודשי)")
+_REIMBURSEMENT_LINE = re.compile(r"^\s*(?:[-•*]\s*)?שיפוי")
+
+
+def extensions_from_side_payments(batch: QuestionAnswerBatch) -> str | None:
+    """The extensions answer implied by benefit_calculation, or None."""
+    by_id = {a.question_id: a for a in batch.answers}
+    extensions = by_id.get("base.extensions_exist")
+    calculation = by_id.get("base.benefit_calculation")
+    if extensions is None or extensions.status != "NOT_FOUND" or calculation is None:
+        return None
+    if calculation.status != "FOUND" or not calculation.answer_text:
+        return None
+    lines = [line.strip() for line in calculation.answer_text.split("\n") if line.strip()]
+    if not lines or not _REIMBURSEMENT_LINE.match(lines[0]):
+        return None
+    side = [line for line in lines[1:] if _SIDE_PAYMENT_LINE.match(line)]
+    return "\n".join(side) if side else None
+
+
 def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str, str]:
     """Downgrades unsupported FOUND answers to AMBIGUOUS in place and returns
     {question_id: reason} for each one it changed."""
@@ -284,6 +344,12 @@ def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str
             answer.status = "NOT_FOUND"
             answer.answer_text = None
             continue
+
+        if answer.status in ("FOUND", "AMBIGUOUS") and answer.answer_text:
+            tidied = tidy_answer(answer.question_id, answer.answer_text)
+            if tidied and tidied != answer.answer_text:
+                answer.answer_text = tidied
+                reasons.setdefault(answer.question_id, "trimmed wording (lead-in / section numbers / base index)")
 
         if answer.status in ("FOUND", "AMBIGUOUS") and answer.answer_text:
             without_suicide = drop_suicide_exclusion_clauses(answer.question_id, answer.answer_text)
@@ -362,6 +428,19 @@ def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str
                     f"(word overlap {overlap:.0%})"
                 )
                 answer.status = "AMBIGUOUS"
+
+    derived = extensions_from_side_payments(batch)
+    if derived:
+        by_id = {a.question_id: a for a in batch.answers}
+        extensions, calculation = by_id["base.extensions_exist"], by_id["base.benefit_calculation"]
+        extensions.status = "FOUND"
+        extensions.answer_text = derived
+        extensions.evidence_text = calculation.evidence_text
+        extensions.evidence_page = calculation.evidence_page
+        extensions.evidence_section = calculation.evidence_section
+        reasons["base.extensions_exist"] = (
+            "changed NOT_FOUND->FOUND: benefit_calculation lists payments beside the reimbursement"
+        )
 
     return reasons
 
