@@ -791,6 +791,57 @@ def judge_request_key(model: str, doc_a: DocumentJudgeInfo, doc_b: DocumentJudge
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+_EXCLUSIONS_QUESTION = "מהם החריגים"
+_NO_SUCH_EXCLUSION = re.compile(
+    r"^\s*(?:אין חריג כזה|לא (?:מוזכר|הוזכר|צוין)(?: חריג כזה)?)(?: בנספח)?\.?\s*$"
+)
+
+
+def suicide_exclusion_clause(info: DocumentJudgeInfo) -> str:
+    """The suicide clause of a document's own exclusions answer, or ""."""
+    for answer in info.answers:
+        if not answer.question.startswith(_EXCLUSIONS_QUESTION) or answer.status != "FOUND":
+            continue
+        for piece in re.split(r"[;\n]|(?:^|\s)\d{1,2}[.)]\s", answer.answer or ""):
+            piece = re.sub(r"^\s*\d{1,2}[.)]\s*", "", piece)
+            piece = re.split(r"\s\((?:חריגים|ראה|סייג)", piece)[0].strip(" ,;.")
+            if _SUICIDE.search(piece) and not _STATES_ABSENCE.search(piece):
+                return piece[:220].rstrip(" ,") + "."
+    return ""
+
+
+def name_unmentioned_shared_suicide(
+    differences: list[MaterialDifference], doc_a: DocumentJudgeInfo, doc_b: DocumentJudgeInfo
+) -> list[MaterialDifference]:
+    """Client round 4 again (2026-12-11, Harel 481 vs Menorah 689, Migdal
+    541108103 vs Hachshara 1): the judge listed only the one differing
+    exclusion (beneficiary-caused death) and the other side read "אין חריג
+    כזה" with the suicide exclusion both have never mentioned. When both
+    documents' own exclusions answers have a suicide clause and an exclusions
+    row names it on neither side, each side gets it as a shared exclusion."""
+    clause_a, clause_b = suicide_exclusion_clause(doc_a), suicide_exclusion_clause(doc_b)
+    if not (clause_a and clause_b):
+        return differences
+    out: list[MaterialDifference] = []
+    for d in differences:
+        topic = d.topic or ""
+        if (
+            "חריג" in topic
+            and not re.search(r"סייג|לחריג|לא חל", topic)
+            and not _SUICIDE.search(f"{d.document_a} {d.document_b}")
+        ):
+            a = "" if _NO_SUCH_EXCLUSION.match(d.document_a or "") else d.document_a
+            b = "" if _NO_SUCH_EXCLUSION.match(d.document_b or "") else d.document_b
+            d = d.model_copy(
+                update={
+                    "document_a": with_shared_note(a, clause_a, topic),
+                    "document_b": with_shared_note(b, clause_b, topic),
+                }
+            )
+        out.append(d)
+    return out
+
+
 def parse_judge_response(message_text: str, doc_a: DocumentJudgeInfo, doc_b: DocumentJudgeInfo) -> JudgeVerdict:
     """The model's raw JSON -> JudgeVerdict, with the code backstops applied
     (used for fresh and for cached replies alike). Raises ValidationError."""
@@ -800,6 +851,7 @@ def parse_judge_response(message_text: str, doc_a: DocumentJudgeInfo, doc_b: Doc
         " ".join(a.answer or "" for a in doc_a.answers),
         " ".join(a.answer or "" for a in doc_b.answers),
     )
+    verdict.material_differences = name_unmentioned_shared_suicide(verdict.material_differences, doc_a, doc_b)
     return apply_side_names(verdict, *side_names(doc_a, doc_b))
 
 

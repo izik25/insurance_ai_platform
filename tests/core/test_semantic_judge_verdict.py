@@ -356,3 +356,33 @@ def test_shared_suicide_exclusion_is_named_not_hidden() -> None:
     assert "חריג משותף לשני הנספחים: התאבדות המבוטח בשנת הביטוח הראשונה" in row.document_a
     assert row.document_b.startswith("יש חריג: מקרה ביטוח שנגרם במתכוון בידי מוטב.")
     assert "חריג משותף לשני הנספחים: התאבדות בתוך שנה מיום תחילת הביטוח" in row.document_b
+
+
+def test_shared_suicide_exclusion_named_when_the_judge_left_it_out() -> None:
+    """Round-4 note again on Harel 481 vs Menorah 689 (2026-12-11)."""
+    from core.matching.semantic_judge import (
+        DocumentJudgeInfo,
+        JudgeAnswer,
+        MaterialDifference,
+        name_unmentioned_shared_suicide,
+    )
+
+    def info(company: str, exclusions: str) -> DocumentJudgeInfo:
+        return DocumentJudgeInfo(
+            company_id=company, answers=[JudgeAnswer(question="מהם החריגים?", status="FOUND", answer=exclusions)]
+        )
+
+    harel = info("harel", "1. התאבדות בתוך שנה מיום תחילת הביטוח. 2. מקרה שנגרם במתכוון על ידי מוטב.")
+    menorah = info("menorah", "החברה תהיה פטורה אם נגרם מות המבוטח עקב התאבדות תוך שנה מיום תחילת הביטוח")
+    row = MaterialDifference(topic="חריגים", document_a="יש חריג: מקרה שנגרם במתכוון על ידי מוטב", document_b="אין חריג כזה")
+    (out,) = name_unmentioned_shared_suicide([row], harel, menorah)
+    assert "חריג משותף לשני הנספחים: התאבדות בתוך שנה" in out.document_a
+    assert out.document_b.startswith("אין חריג נוסף בנספח.") and "התאבדות תוך שנה" in out.document_b
+    aig = info("aig", "3. התאבדות תוך 12 חודשים ממועד כריתת החוזה (חריגים נוספים – מלחמה, טרור)")
+    row2 = MaterialDifference(topic="חריגים", document_a="יש חריג: מקרה שנגרם במתכוון על ידי מוטב", document_b="לא מוזכר בנספח.")
+    (out2,) = name_unmentioned_shared_suicide([row2], harel, aig)
+    assert out2.document_b == "אין חריג נוסף בנספח. חריג משותף לשני הנספחים: התאבדות תוך 12 חודשים ממועד כריתת החוזה."
+    # One side without a suicide exclusion (Direct 189/01): row untouched.
+    direct = info("directinsurance", "מות המבוטח בתקופת האכשרה")
+    (same,) = name_unmentioned_shared_suicide([row], harel, direct)
+    assert same.document_b == "אין חריג כזה"
