@@ -329,8 +329,17 @@ _ACCELERATED_DEATH_BENEFIT = re.compile(r"מחלה סופנית")
 _WIDER_GEOGRAPHY_ONLY = re.compile(
     r'(?:מכסה|כולל|יש) גם (?:כיסוי ל)?(?:השתלות|ניתוחים|השתלה) ב(?:ישראל|חו"ל)'
     r'|השתלה \(?בישראל או בחו"ל|(?:או )?גם בישראל'
+    # AIG Medicare vs Menorah 704 (2026-12-11): "narrower" only because the
+    # uniform policy also covers special treatment abroad; the same pair
+    # against the 7 identical uniform policies was "same" with that as a
+    # difference. Same rule as the geography decision: show it, don't drop.
+    r'|(?:מכסה|כולל|יש) גם (?:כיסוי ל)?טיפול(?:ים)? (?:רפואי(?:ים)? )?מיוחד(?:ים)? (?:מחוץ לישראל|בחו"ל)'
 )
-_SCOPE_NARROWING = re.compile(r"רשימה סגורה|רשימת (?:ה)?ניתוחים|איברים מסוימים|ילדים|קטינים|מוגבלות|אוכלוסי|רק סרטן|סוגי סרטן מסוימים")
+# "מוגבלות" only as a population ("אנשים עם מוגבלות"): "התייעצויות מוגבלות
+# בתקרה" blocked the in-network backstop for Harel 462 vs Direct 200/01.
+_SCOPE_NARROWING = re.compile(
+    r"רשימה סגורה|רשימת (?:ה)?ניתוחים|איברים מסוימים|ילדים|קטינים|(?:עם|בעלי) מוגבלות|אוכלוסי|רק סרטן|סוגי סרטן מסוימים"
+)
 
 
 _CLOSED_ORGAN_OR_SURGERY_LIST = re.compile(
@@ -842,10 +851,50 @@ def name_unmentioned_shared_suicide(
     return out
 
 
+# Ayalon "מימונית" (א"ל1) covers only surgeries "הכלול ברשימת הניתוחים";
+# the judge caught it against 20 surgery appendices but answered "same"
+# against Direct 92/01 (any surgery) without mentioning the list. Read the
+# limit from the documents' own answers, not from the judge's wording.
+_COVERED_ONLY_FROM_LIST = re.compile(
+    r"(?:ו?ה?כלול|ה?מופיע|ה?מפורט)(?:ים|ה|ות)?\s+ברשימת\s+(?:ה)?ניתוחים"
+    r"|רשימה סגורה של (?:איברים|ניתוחים)|מתוך רשימה סגורה"
+)
+_EVENT_QUESTIONS = ("מהו מקרה הביטוח", "מהם האירועים המכוסים")
+
+
+def covers_only_a_closed_list(info: DocumentJudgeInfo) -> bool:
+    return any(
+        a.status == "FOUND" and a.question.startswith(_EVENT_QUESTIONS) and _COVERED_ONLY_FROM_LIST.search(a.answer or "")
+        for a in info.answers
+    )
+
+
+# The reasoning is shown on the page card. Client notes: no guesses
+# ("(לפי הניסוח, ייתכן שאינו מכוסה כלל...)", Menorah 709 vs Direct 202/01)
+# and no "וכו'" (round 5).
+_GUESS_ASIDE_NESTED = re.compile(r"\s*\((?:[^()]|\([^()]*\))*?(?:ייתכן|יתכן|ייתכנו)(?:[^()]|\([^()]*\))*\)")
+_ETC = re.compile(r",?\s*וכו['׳]?(?![א-ת])")
+
+
+def tidy_summary(text: str) -> str:
+    text = _ETC.sub("", _GUESS_ASIDE_NESTED.sub("", text or ""))
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    return " ".join(x for x in sentences if not _GUESS.search(x)).strip()
+
+
 def parse_judge_response(message_text: str, doc_a: DocumentJudgeInfo, doc_b: DocumentJudgeInfo) -> JudgeVerdict:
     """The model's raw JSON -> JudgeVerdict, with the code backstops applied
     (used for fresh and for cached replies alike). Raises ValidationError."""
     verdict = JudgeVerdict.model_validate_json(message_text)
+    verdict.reasoning = tidy_summary(verdict.reasoning)
+    for difference in verdict.material_differences:
+        difference.topic = _ETC.sub("", difference.topic)
+    closed_a, closed_b = covers_only_a_closed_list(doc_a), covers_only_a_closed_list(doc_b)
+    if verdict.core_insured_event == "same" and closed_a != closed_b:
+        # Set directly: re-validating would let the in-network / geography
+        # backstops turn it back into "same".
+        verdict.core_insured_event = "narrower_in_a" if closed_a else "narrower_in_b"
+        verdict.verdict = "different_coverage"
     verdict.material_differences = drop_false_frequency_claims(
         verdict.material_differences,
         " ".join(a.answer or "" for a in doc_a.answers),

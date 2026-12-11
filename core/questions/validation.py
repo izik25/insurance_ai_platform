@@ -21,6 +21,7 @@ from __future__ import annotations
 import re
 
 from core.fingerprint.parsers import normalize_number, numbers_mentioned
+from core.questions.answer_scope import apply_scope_backstops
 from core.questions.schema import QuestionAnswerBatch
 
 _NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
@@ -494,6 +495,19 @@ def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str
         reasons["base.extensions_exist"] = (
             "changed NOT_FOUND->FOUND: benefit_calculation lists payments beside the reimbursement"
         )
+
+    # Review round 5 (Ayalon 1326 vs Harel 512): exclusions answered as
+    # termination conditions, premium-table ages as age limits, the
+    # question echoed as exceptions-to-exceptions - see answer_scope.
+    for qid, why in apply_scope_backstops(batch).items():
+        reasons[qid] = why
+        if qid == _DEDUCTIBLE_QUESTION and explicit_no_deductible(document_text):
+            # The quote was the insurer's participation, but the appendix
+            # does say "no deductible" elsewhere.
+            deductible = next(a for a in batch.answers if a.question_id == qid)
+            deductible.status = "FOUND"
+            deductible.answer_text = "אין השתתפות עצמית (הנספח קובע זאת במפורש)."
+            deductible.evidence_text = explicit_no_deductible(document_text)
 
     derived = exceptions_from_exclusions(batch)
     if derived:

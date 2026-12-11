@@ -50,6 +50,25 @@ _FP_FULL_KEYS = (
 )
 
 
+# One currency sign on the page: two appendices that both say 4,500 should
+# not look different because one PDF writes ש"ח and the other ₪ (round 5).
+_SHEKEL = re.compile(r'(?<=\d)\s*(?:ש["״\u201d]ח|שקלים(?:\s+חדשים)?)(?![א-ת])')
+
+
+# Client round 5: never "וכו'" (Phoenix 191's caps answer had one). The
+# insurer's gender (המבטחת / המבטח) is left as the PDF has it: changing the
+# noun broke the verb ("המבטח תיאמה").
+_ETC = re.compile(r",?\s*וכו['׳]?(?![א-ת])")
+
+
+def _display(text: str | None) -> str | None:
+    if not text:
+        return text
+    text = _ETC.sub("", _SHEKEL.sub(" ₪", text)).rstrip()
+    # One-line answers end with a period, so two identical answers look identical.
+    return text + "." if "\n" not in text and text[-1].isalpha() else text
+
+
 def _num(v):
     return round(v, 3) if isinstance(v, float) else v
 
@@ -83,7 +102,7 @@ def rebuild(data: dict) -> dict:
     with session_scope() as s:
         answers: dict[str, dict] = {i: {} for i in ids}
         for a in s.scalars(select(DocumentQuestionAnswer).where(DocumentQuestionAnswer.document_id.in_(ids))):
-            answers[a.document_id][a.question_id] = [a.status, a.answer_text, a.evidence_text, a.evidence_page]
+            answers[a.document_id][a.question_id] = [a.status, _display(a.answer_text), a.evidence_text, a.evidence_page]
         fps = {f.document_id: f for f in s.scalars(select(DocumentFingerprint).where(DocumentFingerprint.document_id.in_(ids)))}
         codes: dict[str, list] = {i: [] for i in ids}
         for c in s.scalars(

@@ -181,6 +181,35 @@ def test_also_covering_israel_is_a_difference_not_a_narrower_event() -> None:
     assert closed.verdict == "different_coverage"
 
 
+def test_capped_consultations_are_not_a_population_limit() -> None:
+    """Harel 462 vs Direct 200/01 (2026-12-11): 'התייעצויות מוגבלות בתקרה'."""
+    from core.matching.semantic_judge import JudgeVerdict
+
+    v = JudgeVerdict(
+        core_insured_event="narrower_in_a", core_payment_mechanism="same",
+        reasoning="אצל הראל הכיסוי מוגבל רק לניתוחים אצל רופא או מוסד רפואי שיש עמו הסדר. "
+        "בשני הנספחים יש גם כיסוי להתייעצויות מוגבלות בתקרה.",
+    )
+    assert v.verdict == "same_coverage"
+    population = JudgeVerdict(
+        core_insured_event="narrower_in_a", core_payment_mechanism="same",
+        reasoning="הכיסוי מיועד לאנשים עם מוגבלות בלבד, אצל נותני שירות שבהסכם.",
+    )
+    assert population.verdict == "different_coverage"
+
+
+def test_also_covering_special_treatment_abroad_is_a_difference() -> None:
+    """AIG Medicare vs Menorah 704 (2026-12-11), like the 7 identical uniform policies."""
+    from core.matching.semantic_judge import JudgeVerdict
+
+    v = JudgeVerdict(
+        core_insured_event="narrower_in_a", core_payment_mechanism="same",
+        reasoning="אצל AIG הכיסוי מוגבל לניתוחים, טיפולים מחליפי ניתוח והשתלות, בעוד שמנורה מכסה גם "
+        "טיפולים מיוחדים מחוץ לישראל בתנאים מסוימים.",
+    )
+    assert v.verdict == "same_coverage"
+
+
 def test_surgery_list_limit_without_the_word_closed_is_narrower() -> None:
     from core.matching.semantic_judge import JudgeVerdict
 
@@ -386,3 +415,34 @@ def test_shared_suicide_exclusion_named_when_the_judge_left_it_out() -> None:
     direct = info("directinsurance", "מות המבוטח בתקופת האכשרה")
     (same,) = name_unmentioned_shared_suicide([row], harel, direct)
     assert same.document_b == "אין חריג כזה"
+
+
+def test_closed_surgery_list_in_answers_overrides_a_same_verdict() -> None:
+    """Ayalon א"ל1 vs Direct 92/01 (2026-12-11): judge said "same", list not mentioned."""
+    import json
+
+    from core.matching.semantic_judge import DocumentJudgeInfo, JudgeAnswer, parse_judge_response
+
+    listed = DocumentJudgeInfo(company_id="ayalon", answers=[JudgeAnswer(
+        question="מהם האירועים המכוסים?", status="FOUND",
+        answer="ביצוע ניתוח פולשני חדירתי שמטרתו ריפוי מחלה, וכלול ברשימת הניתוחים.",
+    )])
+    open_ = DocumentJudgeInfo(company_id="directinsurance", answers=[JudgeAnswer(
+        question="מהם האירועים המכוסים?", status="FOUND", answer="ביצוע ניתוח בבית חולים פרטי לצורך רפואי.",
+    )])
+    reply = json.dumps({"core_insured_event": "same", "core_payment_mechanism": "same",
+                        "verdict": "same_coverage", "reasoning": "בשניהם ניתוח לצורך רפואי.", "material_differences": []},
+                       ensure_ascii=False)
+    assert parse_judge_response(reply, listed, open_).verdict == "different_coverage"
+    assert parse_judge_response(reply, listed, listed).verdict == "same_coverage"
+
+
+def test_reasoning_has_no_guesses_or_etc() -> None:
+    from core.matching.semantic_judge import tidy_summary
+
+    text = ("ההבדלים: במנורה מגבלת גיל כניסה (עד 70), והכיסוי מחוץ להסדר מוגבל יותר (לפי הניסוח, ייתכן שאינו "
+            "מכוסה כלל, אך יש החזר מסוים (לפי אתר החברה)). בכפוף לתנאים דומים (היעדר חלופה, חיוניות וכו').")
+    assert tidy_summary(text) == (
+        "ההבדלים: במנורה מגבלת גיל כניסה (עד 70), והכיסוי מחוץ להסדר מוגבל יותר. "
+        "בכפוף לתנאים דומים (היעדר חלופה, חיוניות)."
+    )
