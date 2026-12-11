@@ -33,3 +33,8 @@ class PdfProcessingError(PlatformError):
 
 class OcrError(PlatformError):
     """Raised when OCR fails to run on an image."""
+
+
+class QuotaExhaustedError(PlatformError):
+    """Raised when the LLM account balance runs out partway through a run, so
+    the caller can stop before overwriting stored results with unjudged ones."""

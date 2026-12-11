@@ -504,3 +504,21 @@ class ReviewVerdict(Base):
     updated_date: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class JudgeResponseCache(Base):
+    """The LLM judge's raw reply, keyed by a hash of the exact request (model,
+    system prompt, pair prompt, output schema). A re-run sends a pair to the
+    model only when something the model would see has changed; an unchanged
+    pair reuses the stored reply, which still goes through the current code
+    post-processing (core.matching.semantic_judge), so backstop fixes apply
+    without paying for the call again (user, 2026-12-11)."""
+
+    __tablename__ = "judge_response_cache"
+
+    key: Mapped[str] = mapped_column(String, primary_key=True)
+    model: Mapped[str] = mapped_column(String, nullable=False)
+    response_text: Mapped[str] = mapped_column(Text, nullable=False)
+    created_date: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )

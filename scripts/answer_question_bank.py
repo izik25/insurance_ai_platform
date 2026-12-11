@@ -48,6 +48,7 @@ from core.taxonomy.registry import get_category  # noqa: E402
 from core.ocr.engine import TesseractEngine  # noqa: E402
 from core.questions.llm_answer import (  # noqa: E402
     collect_question_results,
+    has_omitted_answers,
     submit_question_batch,
     wait_for_batch,
 )
@@ -143,9 +144,28 @@ def _save_result(
     with session_scope() as session:
         # A --force re-run replaces this document's earlier answers/findings;
         # appending would leave two answers per question for every reader.
-        session.query(DocumentQuestionAnswer).filter_by(document_id=document_id).delete()
+        # Rows carrying a "manual_fix" note were corrected by hand against the
+        # PDF (client review rounds); a re-run must not silently undo them.
+        # They are kept, and the fresh model answer is stored beside them
+        # only for inspection.
+        protected = {
+            row.question_id: row
+            for row in session.query(DocumentQuestionAnswer).filter_by(document_id=document_id)
+            if isinstance(row.raw_response, dict) and row.raw_response.get("manual_fix")
+        }
+        query = session.query(DocumentQuestionAnswer).filter_by(document_id=document_id)
+        if protected:
+            query = query.filter(DocumentQuestionAnswer.id.not_in([r.id for r in protected.values()]))
+        query.delete(synchronize_session=False)
         session.query(DocumentAdditionalFinding).filter_by(document_id=document_id).delete()
         for answer in result.answers:
+            kept = protected.get(answer.question_id)
+            if kept is not None:
+                kept.raw_response = {
+                    **kept.raw_response,
+                    "latest_model_answer": {"status": answer.status, "answer_text": answer.answer_text},
+                }
+                continue
             row = DocumentQuestionAnswer(
                 document_id=document_id,
                 question_bank_version=QUESTION_BANK_VERSION,
@@ -189,6 +209,24 @@ def _run_chunk(client: OpenAI, model: str, documents: dict[str, tuple[str, list[
     expected = {doc_id: [q.question_id for q in questions] for doc_id, (_text, questions) in documents.items()}
     results = collect_question_results(client, batch_id, expected)
 
+    # gpt-4.1 at temperature 0 now and then degenerates into a run of
+    # "\u0000" until max_tokens (invalid JSON) - a different document each
+    # run - or skips questions. One resubmission of just those documents
+    # recovers them.
+    retry = {
+        doc_id: documents[doc_id]
+        for doc_id in documents
+        if results.get(doc_id) is None or has_omitted_answers(results[doc_id])
+    }
+    if retry:
+        logger.info("Retrying %d document(s) whose answers failed: %s", len(retry), sorted(retry))
+        retry_batch_id = submit_question_batch(client, model, retry)
+        wait_for_batch(client, retry_batch_id)
+        retried = collect_question_results(client, retry_batch_id, {d: expected[d] for d in retry})
+        for doc_id, result in retried.items():
+            if result is not None and (results.get(doc_id) is None or not has_omitted_answers(result)):
+                results[doc_id] = result
+
     saved = 0
     failed = 0
     for document_id, result in results.items():
@@ -202,16 +240,10 @@ def _run_chunk(client: OpenAI, model: str, documents: dict[str, tuple[str, list[
         validation_notes = validate_answers(result, text)
         if validation_notes:
             logger.info("Document %s: %d answer(s) downgraded by text validation", document_id, len(validation_notes))
-        # DocumentQuestionAnswer has a unique (document_id, question_bank_version,
-        # question_id) index - delete any prior rows for this doc+version
-        # first (idempotent re-run of a partially-saved chunk after a crash).
-        with session_scope() as session:
-            session.query(DocumentQuestionAnswer).filter_by(
-                document_id=document_id, question_bank_version=QUESTION_BANK_VERSION
-            ).delete()
-            # Findings are written by this same step, so a re-run replaces
-            # them too instead of appending a second copy.
-            session.query(DocumentAdditionalFinding).filter_by(document_id=document_id).delete()
+        # _save_result replaces the document's earlier answers and findings
+        # itself (idempotent re-run), keeping rows marked manual_fix. Deleting
+        # them here first wiped every hand-verified correction on a --force
+        # re-run (found 2026-12-10: 125 rows on the review-page documents).
         _save_result(document_id, result, questions, validation_notes)
         saved += 1
     return saved, failed

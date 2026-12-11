@@ -70,7 +70,7 @@ from core.database.models import (  # noqa: E402
     DocumentQuestionAnswer,
 )
 from core.database.session import init_db, session_scope  # noqa: E402
-from core.exceptions import ConfigurationError  # noqa: E402
+from core.exceptions import ConfigurationError, QuotaExhaustedError  # noqa: E402
 from core.knowledge_base.registry import get_questions_for_category  # noqa: E402
 from core.matching.candidate_index import CandidateIndex, CandidateIndexEntry  # noqa: E402
 from core.matching.hard_constraints import (  # noqa: E402
@@ -345,7 +345,16 @@ def _run_deep_verification(
             if len(verdicts) % 25 == 0:
                 logger.info("Stage B progress: %d/%d judged", len(verdicts), len(pairs))
 
-        asyncio.run(judge_pairs_concurrent(model, pairs, _JUDGE_CONCURRENCY, _on_result, api_key))
+        aborted = asyncio.run(judge_pairs_concurrent(model, pairs, _JUDGE_CONCURRENCY, _on_result, api_key))
+        if aborted:
+            # 2026-12-11: credit ran out on the first request; every pair was
+            # then saved as an unjudged pending_review row and the run's
+            # delete step had already wiped the scope's judged matches.
+            # Stop before main() touches document_matches.
+            raise QuotaExhaustedError(
+                f"OpenAI balance exhausted after {sum(v is not None for v in verdicts.values())}/{len(pairs)} "
+                "verdicts - nothing saved; existing matches left as they were. Re-run once credit is added."
+            )
 
     resolved: list[MatchOutcome] = []
     dropped: list[MatchOutcome] = []

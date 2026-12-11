@@ -2,7 +2,12 @@ from __future__ import annotations
 
 from core.matching.candidate_index import CandidateIndex, CandidateIndexEntry
 from core.matching.hard_constraints import FingerprintFeatures
-from core.matching.orchestrator import FAST_ONLY, NEEDS_DEEP_VERIFICATION, run_stage_a_for_document
+from core.matching.orchestrator import (
+    FAST_ONLY,
+    NEEDS_DEEP_VERIFICATION,
+    run_stage_a_candidates_for_document,
+    run_stage_a_for_document,
+)
 
 
 def _features(**overrides: object) -> FingerprintFeatures:
@@ -214,3 +219,40 @@ def test_low_ranking_score_still_reaches_the_judge_by_default() -> None:
 
     gated = run_stage_a_for_document(source.document_id, features_by_id, index, min_score_for_judge=0.9)
     assert "migdal" not in gated
+
+
+def test_judge_sees_close_runners_up_from_the_same_company() -> None:
+    """Several editions of one product (e.g. with / without a deductible)
+    score closely; the judge must see the runners-up too, not only the top
+    one, or the right edition is never judged."""
+    source = _features(document_id="migdal:a", company_id="migdal")
+    same = _features(document_id="phoenix:same", company_id="phoenix")
+    close = _features(document_id="phoenix:close", company_id="phoenix", waiting_period_days=120)
+    far = _features(
+        document_id="phoenix:far",
+        company_id="phoenix",
+        benefit_model="INDEMNITY",
+        benefit_type="INDEMNITY",
+        waiting_period_days=None,
+        maximum_benefit=None,
+        codes={"insured_event": {"HEART_ATTACK"}},
+    )
+    features_by_id = {f.document_id: f for f in (source, same, close, far)}
+    index = CandidateIndex(
+        [CandidateIndexEntry(f.document_id, f.company_id, f.category_id, True) for f in features_by_id.values()]
+    )
+
+    outcomes = run_stage_a_candidates_for_document(source.document_id, features_by_id, index)["phoenix"]
+    ids = [o.matched_document_id for o in outcomes]
+    assert ids[:2] == ["phoenix:same", "phoenix:close"]
+    assert all(o.match_stage == NEEDS_DEEP_VERIFICATION for o in outcomes)
+    scores = [o.final_score for o in outcomes]
+    assert all(s >= scores[0] - 0.2 for s in scores)
+
+    # Score-only auto-confirmation keeps the old one-per-company behaviour.
+    auto = run_stage_a_candidates_for_document(
+        source.document_id, features_by_id, index, auto_confirm_on_score=True
+    )["phoenix"]
+    assert [o.matched_document_id for o in auto] == ["phoenix:same"]
+    # The legacy entry point still returns only the best per company.
+    assert run_stage_a_for_document(source.document_id, features_by_id, index)["phoenix"].matched_document_id == "phoenix:same"

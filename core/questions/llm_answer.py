@@ -44,7 +44,8 @@ _MAX_TOKENS = 16000
 
 _SYSTEM_PROMPT_HEADER = """\
 אתה עונה על שאלות לגבי נספח ביטוח בעברית, על סמך הטקסט המלא של המסמך \
-שתקבל. עבור כל שאלה ברשימה למטה, החזר תשובה במבנה הבא:
+שתקבל. עבור כל שאלה ברשימה למטה, החזר תשובה במבנה הבא - תשובה אחת לכל \
+שאלה, בלי לדלג על אף שאלה (גם NOT_FOUND היא תשובה):
 
 - status: אחד מהערכים הבאים בלבד:
   * FOUND - המסמך עונה במפורש על השאלה.
@@ -127,11 +128,14 @@ answer_text חובה: מה בדיוק כתוב בנספח.
 תנאים ב"וכו'", "ועוד", "למשל" או "בתנאים המפורטים", אל תפנה למספרי הסעיפים \
 שלהם במקום לכתוב אותם, ואל תשאיר רק חלק מהם - כלל הקיצור שלהלן לא חל על \
 תנאים.
-- קצר וממוקד, בלשון הנספח: ענה רק על השאלה שנשאלה, ואל תחזור על מידע \
-שעונה בשאלה אחרת (סכומי ביטוח ותקרות נכתבים בשאלות הסכום והתקרה; תקופות \
-בשאלות התקופות). זה לא משנה את התשובה עצמה: הרחבה, חריג או תנאי שקיימים \
-בנספח נכתבים בשאלה שלהם גם כשהם מוזכרים בתשובה אחרת (למשל קצבה חודשית או \
-פיצוי חד-פעמי שמופיעים בסוג התגמול הם גם הרחבות). אל תסיים רשימה ב"וכו'" - כשרשימה ארוכה, כתוב מה היא \
+- כל שאלה נענית בפני עצמה. NOT_FOUND רק כשהנספח באמת לא כולל את הדבר. \
+אסור לענות NOT_FOUND או לקצר תשובה בגלל שאותו מידע כבר כתוב בתשובה לשאלה \
+אחרת - הרחבה, מקרה שבו חריג אינו חל, תנאי זכאות, תנאי תביעה או סייג שקיימים \
+בנספח נכתבים בשאלה שלהם תמיד, גם כשהם מופיעים גם בחריגים, בכיסוי או בסוג \
+התגמול.
+- קצר וממוקד, בלשון הנספח: בתוך כל תשובה כתוב רק את מה שהשאלה שואלת, בלי \
+פרטים שהם התשובה לשאלה אחרת (למשל אל תוסיף סכומי ביטוח לתשובת "מה מכוסה", \
+או תקופות לתשובת הסייגים). זה כלל ניסוח בלבד ולא סיבה להשמיט תשובה. אל תסיים רשימה ב"וכו'" - כשרשימה ארוכה, כתוב מה היא \
 (למשל "ההוצאות המפורטות בסעיף 4.1") במקום דוגמאות חלקיות. שני נספחים \
 שכתובים באותו נוסח צריכים לקבל אותה תשובה - אל תנסח מחדש מה שהנספח כבר \
 אומר בבירור.
@@ -156,23 +160,36 @@ answer_text חובה: מה בדיוק כתוב בנספח.
 סוג בשורה נפרדת ועל מה הוא חל (למשל "שיפוי: הוצאות ההשתלה והטיפול עד \
 התקרות; פיצוי חד-פעמי: השתלה שבוצעה ללא השתתפות המבטח; קצבה חודשית: \
 מועמד להשתלה"). אל תתאר פיצוי כחלק מהשיפוי.
-- תקרה (cap_exists): כשסכומי הביטוח הם התקרות - כתוב "סכומי הביטוח הם \
-התקרות" ופרט רק תקרות משנה שאינן סכום הביטוח.
+- תקרה (cap_exists): כשסכומי הביטוח הם התקרות - FOUND עם "סכומי הביטוח הם \
+התקרות", ופרט אחריו את תקרות המשנה שאינן סכום הביטוח (למשל מספר התייעצויות \
+וסכום להתייעצות, ימי אשפוז, שיעור לסרטן מוקדם). גם תקרה שהיא יתרת ההלוואה, \
+סכום הביטוח בדף פרטי הביטוח או הסכום שבאתר החברה היא תקרה - FOUND. NOT_FOUND \
+רק כשהנספח לא מגביל את התשלום בשום סכום.
+- סכום הביטוח (insurance_amount_*): כשהנספח קובע שהסכום המרבי מתפרסם באתר \
+החברה / במחירון שלה (נפוץ בביטוח ניתוחים) - זו תשובה: FOUND, למשל "אין סכום \
+ביטוח קבוע בנספח: אצל נותן שירות בהסכם - ההוצאה בפועל; שלא בהסכם - עד הסכום \
+המתפרסם באתר החברה", ופרט סכומים שכן כתובים (למשל להתייעצות). לא AMBIGUOUS. \
+השתתפות עצמית אינה סכום הביטוח - אל תכתוב אותה כאן.
 - סייגים (limitations): תנאים שמגבילים את הזכאות או את התשלום ואינם \
 חריגים, תקרות סכום, תקופות או הגדרות - למשל בדיקה של עמידה בחוק לפני \
-תשלום, צורך באישור מראש, הגבלה לנותני שירות מסוימים. תקרות, תקופות \
+תשלום, צורך באישור מראש, הגבלה לנותני שירות מסוימים, כיסוי רק מעבר לזכאות \
+בשב"ן / לאחר מיצוי הזכויות בשב"ן, מניעת כפל תגמול עם ביטוח אחר. תקרות, תקופות \
 וחריגים נכתבים בשאלות שלהם ולא כאן. אין סייגים כאלה - NOT_FOUND.
 - תקופת המתנה (waiting_period_*): רק תקופה שנספרת מקרות מקרה הביטוח. נספח \
 שיש בו רק תקופת אכשרה ו/או תקופת הישרדות - NOT_FOUND לשתי שאלות ההמתנה (לא \
 AMBIGUOUS), ואל תתאר שם את תקופת ההישרדות או האכשרה.
 - הרחבות (extensions_exist): כיסוי נוסף שהנספח עצמו נותן מעבר למקרה הביטוח \
-העיקרי - למשל פיצוי חלקי בגין סרטן מוקדם, חוות דעת שנייה, ליווי, כיסוי לילד. \
+העיקרי - למשל פיצוי חלקי בגין סרטן מוקדם, חוות דעת שנייה, ליווי, כיסוי לילד, \
+התייעצויות עם רופא מומחה (גם כשלא בוצע ניתוח), החזר השתתפות עצמית ששולמה \
+בשב"ן, רכישת אביזר שאינו בשב"ן, מעבר לפוליסת המשך בלי חיתום ואכשרה. \
 פרט כל אחד עם השיעור/הסכום שלו. גם תשלום שניתן לצד הכיסוי העיקרי - קצבה \
 חודשית, גמלת החלמה, פיצוי חד-פעמי במקום שיפוי - הוא הרחבה, גם כשהוא כתוב \
 בפרק הכיסוי עצמו. אין כאלה - NOT_FOUND.
 - מקרים שבהם חריג אינו חל (exceptions_to_exceptions): מקרה שהנספח מחריג אבל \
 בתנאי מסוים בכל זאת מכוסה (למשל "סרטן עור מסוג SCC מוחרג, אלא אם התפשט \
-לאיברים אחרים"). כתוב לכל אחד: מה מוחרג, ומתי בכל זאת מכוסה. גבול הזמן של \
+לאיברים אחרים"; "ניתוח קוסמטי מוחרג, למעט שיקום שד לאחר כריתה"; "הפלה \
+מוחרגת, למעט הפלה מסיבה רפואית"). כל "למעט" או "אלא אם" בתוך חריג הוא מקרה \
+כזה. כתוב לכל אחד: מה מוחרג, ומתי בכל זאת מכוסה. גבול הזמן של \
 החריג עצמו (למשל "התאבדות מוחרגת רק בשנה הראשונה") אינו מקרה כזה - הוא כבר \
 כתוב בחריגים.
 - אופן חישוב התגמול (benefit_calculation): כשהתגמול מתחלק בין מקבלים (למשל \
@@ -220,41 +237,102 @@ def _answer_json_schema(question_ids: list[str]) -> dict[str, Any]:
     return schema
 
 
+# Questions whose answer is a list of items that also appear in other
+# answers (coverage, exclusions). Asked together with ~25 other questions,
+# gpt-4.1 at temperature 0 answered them NOT_FOUND although the appendix has
+# them (surgery policies' שב"ן deductible refund / accessory / continuation
+# policy; "cosmetic surgery excluded, except breast reconstruction" - client
+# review round 5). Even a request with a handful of such questions dropped
+# some; asked alone, each is answered reliably. So each gets its own request,
+# merged back into the document's answer set.
+FOCUS_QUESTION_IDS = (
+    "base.extensions_exist",
+    "base.exceptions_to_exceptions",
+)
+_FOCUS_MARK = "::focus::"
+
+
+def _split_requests(
+    document_id: str, questions: list[QuestionDef]
+) -> list[tuple[str, list[QuestionDef]]]:
+    main = [q for q in questions if q.question_id not in FOCUS_QUESTION_IDS]
+    requests = [(document_id, main)] if main else []
+    requests += [
+        (f"{document_id}{_FOCUS_MARK}{q.question_id}", [q])
+        for q in questions
+        if q.question_id in FOCUS_QUESTION_IDS
+    ]
+    return requests
+
+
+def merge_focus_results(
+    results: dict[str, QuestionAnswerBatch | None],
+) -> dict[str, QuestionAnswerBatch | None]:
+    """Fold each "<doc>::focus::<question>" result into "<doc>". A document
+    with any failed request counts as failed, so its earlier answers are kept
+    instead of being half-replaced."""
+    merged: dict[str, QuestionAnswerBatch | None] = {
+        custom_id: result for custom_id, result in results.items() if _FOCUS_MARK not in custom_id
+    }
+    for custom_id, focus in results.items():
+        if _FOCUS_MARK not in custom_id:
+            continue
+        document_id = custom_id.split(_FOCUS_MARK, 1)[0]
+        # A document with only focus questions has no main request.
+        main = merged.get(document_id) if document_id in merged else QuestionAnswerBatch(answers=[])
+        if main is None or focus is None:
+            merged[document_id] = None
+            continue
+        focus_ids = {a.question_id for a in focus.answers}
+        merged[document_id] = QuestionAnswerBatch(
+            answers=[a for a in main.answers if a.question_id not in focus_ids] + list(focus.answers),
+            additional_findings=list(main.additional_findings),
+        )
+    return merged
+
+
+def _request_body(model: str, text: str, questions: list[QuestionDef]) -> dict[str, Any]:
+    return {
+        "model": model,
+        "max_tokens": _MAX_TOKENS,
+        # Deterministic, like the judge: at the default temperature two
+        # appendices printed in the same uniform wording (Ayalon 1326 /
+        # Harel 512) got differently worded - and differently wrong -
+        # answers (client review round 5, 2026-12-10).
+        "temperature": 0,
+        "seed": 0,
+        "messages": [
+            {"role": "system", "content": _build_system_prompt(questions)},
+            {"role": "user", "content": text},
+        ],
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "question_answer_batch",
+                "schema": _answer_json_schema([q.question_id for q in questions]),
+                "strict": True,
+            },
+        },
+    }
+
+
 def submit_question_batch(
     client: OpenAI, model: str, documents: dict[str, tuple[str, list[QuestionDef]]]
 ) -> str:
     """documents maps document_id -> (full_document_text, applicable_questions)."""
-    lines = []
-    for document_id, (text, questions) in documents.items():
-        question_ids = [q.question_id for q in questions]
-        body = {
-            "model": model,
-            "max_tokens": _MAX_TOKENS,
-            # Deterministic, like the judge: at the default temperature two
-            # appendices printed in the same uniform wording (Ayalon 1326 /
-            # Harel 512) got differently worded - and differently wrong -
-            # answers (client review round 5, 2026-12-10).
-            "temperature": 0,
-            "seed": 0,
-            "messages": [
-                {"role": "system", "content": _build_system_prompt(questions)},
-                {"role": "user", "content": text},
-            ],
-            "response_format": {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "question_answer_batch",
-                    "schema": _answer_json_schema(question_ids),
-                    "strict": True,
-                },
+    lines = [
+        json.dumps(
+            {
+                "custom_id": custom_id,
+                "method": "POST",
+                "url": "/v1/chat/completions",
+                "body": _request_body(model, text, questions),
             },
-        }
-        lines.append(
-            json.dumps(
-                {"custom_id": document_id, "method": "POST", "url": "/v1/chat/completions", "body": body},
-                ensure_ascii=False,
-            )
+            ensure_ascii=False,
         )
+        for document_id, (text, all_questions) in documents.items()
+        for custom_id, questions in _split_requests(document_id, all_questions)
+    ]
 
     with tempfile.NamedTemporaryFile(
         mode="w", suffix=".jsonl", encoding="utf-8", delete=False
@@ -304,6 +382,13 @@ def _dedupe_answers(batch: QuestionAnswerBatch, document_id: str) -> QuestionAns
     return batch
 
 
+OMITTED_ANSWER_MARK = "[pipeline: model did not return an answer for this question]"
+
+
+def has_omitted_answers(batch: QuestionAnswerBatch) -> bool:
+    return any(a.evidence_text == OMITTED_ANSWER_MARK for a in batch.answers)
+
+
 def _fill_missing_answers(
     batch: QuestionAnswerBatch, expected_question_ids: list[str], document_id: str
 ) -> QuestionAnswerBatch:
@@ -328,7 +413,7 @@ def _fill_missing_answers(
                 question_id=question_id,
                 status="AMBIGUOUS",
                 answer_text=None,
-                evidence_text="[pipeline: model did not return an answer for this question]",
+                evidence_text=OMITTED_ANSWER_MARK,
             )
         )
     return batch
@@ -365,9 +450,7 @@ def collect_question_results(
                 parsed = QuestionAnswerBatch.model_validate_json(message_text)
                 parsed = QuestionAnswerBatch.model_validate(strip_nul_bytes(parsed.model_dump()))
                 parsed = _dedupe_answers(parsed, custom_id)
-                parsed = _fill_missing_answers(
-                    parsed, expected_question_ids.get(custom_id, []), custom_id
-                )
+                parsed = _fill_missing_answers(parsed, _expected_for(custom_id, expected_question_ids), custom_id)
                 results[custom_id] = parsed
             except ValidationError as exc:
                 logger.warning("Schema validation failed for %s: %s", custom_id, exc)
@@ -389,4 +472,10 @@ def collect_question_results(
                 )
                 results[custom_id] = None
 
-    return results
+    return merge_focus_results(results)
+
+
+def _expected_for(custom_id: str, expected_question_ids: dict[str, list[str]]) -> list[str]:
+    if _FOCUS_MARK in custom_id:
+        return [custom_id.split(_FOCUS_MARK, 1)[1]]
+    return [q for q in expected_question_ids.get(custom_id, []) if q not in FOCUS_QUESTION_IDS]

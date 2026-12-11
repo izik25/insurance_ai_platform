@@ -26,6 +26,7 @@ corpus (tens of thousands of pairs) stays affordable.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import re
 import tempfile
@@ -37,6 +38,7 @@ from typing import Literal
 from openai import APIConnectionError, APIStatusError, AsyncOpenAI, OpenAI, RateLimitError
 from pydantic import BaseModel, ValidationError, model_validator
 
+from core.matching.judge_cache import load_cached_responses, save_cached_responses
 from core.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -305,17 +307,37 @@ def drop_false_frequency_claims(
     ]
 
 
-_NETWORK_ONLY = re.compile(r"נותני? (?:ה)?שירות (?:ש)?ב(?:הסכם|הסדר)|ספקים? (?:ש)?ב(?:הסכם|הסדר)|רשת (?:ה)?הסכמים")
+# 2026-12-11: the judge also words it "רופא או מוסד רפואי שיש (למבטח) עמו
+# הסדר" / "ספקי הסדר" / "בהסדר בלבד" (Harel Upgrade Extra vs 17 surgery
+# appendices, all dropped as narrower until this matched them too).
+_NETWORK_ONLY = re.compile(
+    r"נותני? (?:ה)?שירות (?:ש)?ב(?:הסכם|הסדר)|ספקים? (?:ש)?ב(?:הסכם|הסדר)|רשת (?:ה)?הסכמים"
+    r"|(?:רופאים?|מוסדות|מוסד רפואי|ספקי|נותני שירות)[^.;]{0,30}?"
+    r"(?:ש)?(?:יש (?:ל(?:מבטח|חברה) )?(?:עמו|עמם|איתו|איתם) |שיש עמם |ש?ב)(?:הסדר|הסכם)"
+    r"|ספקי (?:ה)?הסדר|בהסדר בלבד"
+)
 # AIG MAX mortgage (2026-12-03): "AIG also pays half the death benefit in
 # advance on a terminal illness" was read as a broader core event against
 # Harel 481 / Migdal 20444 but as a secondary benefit against five others.
 # An accelerated death benefit is secondary (the prompt says so).
 _ACCELERATED_DEATH_BENEFIT = re.compile(r"מחלה סופנית")
+# User decision 2026-12-11 (Phoenix 191 "transplants in Israel and abroad"
+# vs the uniform abroad-only transplant policies): also covering Israel is a
+# difference to show, not a different product. The judge said "same" for 6
+# of the 8 identical uniform policies and "narrower" for Migdal 2350; AIG
+# Medicare split 3/5 the same way.
+_WIDER_GEOGRAPHY_ONLY = re.compile(
+    r'(?:מכסה|כולל|יש) גם (?:כיסוי ל)?(?:השתלות|ניתוחים|השתלה) ב(?:ישראל|חו"ל)'
+    r'|השתלה \(?בישראל או בחו"ל|(?:או )?גם בישראל'
+)
 _SCOPE_NARROWING = re.compile(r"רשימה סגורה|רשימת (?:ה)?ניתוחים|איברים מסוימים|ילדים|קטינים|מוגבלות|אוכלוסי|רק סרטן|סוגי סרטן מסוימים")
 
 
 _CLOSED_ORGAN_OR_SURGERY_LIST = re.compile(
     r"רשימ(?:ת|ה) (?:ה)?(?:איברים|ניתוחים)[^.;]{0,40}סגורה|רשימה סגורה של (?:איברים|ניתוחים)"
+    # Ayalon "מימונית" vs Phoenix 1609 (2026-12-11): "באיילון הכיסוי מוגבל
+    # לניתוחים הכלולים ברשימת הניתוחים של החברה" - answered "same".
+    r"|(?:מוגבל|רק) ל?(?:ניתוחים|השתלות) (?:ה)?(?:כלולים|מופיעים|המפורטים) ברשימ(?:ת|ה)"
 )
 
 
@@ -542,6 +564,12 @@ class JudgeVerdict(BaseModel):
             self.core_insured_event = "same"
         elif (
             self.core_insured_event in ("narrower_in_a", "narrower_in_b")
+            and _WIDER_GEOGRAPHY_ONLY.search(self.reasoning or "")
+            and not _SCOPE_NARROWING.search(self.reasoning or "")
+        ):
+            self.core_insured_event = "same"
+        elif (
+            self.core_insured_event in ("narrower_in_a", "narrower_in_b")
             and _ACCELERATED_DEATH_BENEFIT.search(self.reasoning or "")
             and not _SCOPE_NARROWING.search(self.reasoning or "")
         ):
@@ -752,6 +780,29 @@ def build_pair_prompt(doc_a: DocumentJudgeInfo, doc_b: DocumentJudgeInfo) -> str
     return _format_side("מסמך A", doc_a) + "\n\n" + _format_side("מסמך B", doc_b)
 
 
+def judge_request_key(model: str, doc_a: DocumentJudgeInfo, doc_b: DocumentJudgeInfo) -> str:
+    """Hash of everything the model sees for this pair - same key, same
+    request, so a stored reply can stand in for a new call."""
+    payload = json.dumps(
+        [model, _MAX_TOKENS, _SYSTEM_PROMPT, build_pair_prompt(doc_a, doc_b), _JUDGE_JSON_SCHEMA],
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def parse_judge_response(message_text: str, doc_a: DocumentJudgeInfo, doc_b: DocumentJudgeInfo) -> JudgeVerdict:
+    """The model's raw JSON -> JudgeVerdict, with the code backstops applied
+    (used for fresh and for cached replies alike). Raises ValidationError."""
+    verdict = JudgeVerdict.model_validate_json(message_text)
+    verdict.material_differences = drop_false_frequency_claims(
+        verdict.material_differences,
+        " ".join(a.answer or "" for a in doc_a.answers),
+        " ".join(a.answer or "" for a in doc_b.answers),
+    )
+    return apply_side_names(verdict, *side_names(doc_a, doc_b))
+
+
 def submit_judge_batch(
     client: OpenAI, model: str, pairs: dict[str, tuple[DocumentJudgeInfo, DocumentJudgeInfo]]
 ) -> str:
@@ -868,6 +919,7 @@ async def judge_pair(
     doc_b: DocumentJudgeInfo,
     rate_limiter: _RateLimiter,
     abort_event: asyncio.Event,
+    new_responses: dict[str, str] | None = None,
 ) -> JudgeVerdict | None:
     """Judge one pair via a plain (non-batch) chat completion, with retries.
 
@@ -912,13 +964,10 @@ async def judge_pair(
                 },
             )
             message_text = response.choices[0].message.content
-            verdict = JudgeVerdict.model_validate_json(message_text)
-            verdict.material_differences = drop_false_frequency_claims(
-                verdict.material_differences,
-                " ".join(a.answer or "" for a in doc_a.answers),
-                " ".join(a.answer or "" for a in doc_b.answers),
-            )
-            return apply_side_names(verdict, *side_names(doc_a, doc_b))
+            verdict = parse_judge_response(message_text, doc_a, doc_b)
+            if new_responses is not None:
+                new_responses[judge_request_key(model, doc_a, doc_b)] = message_text
+            return verdict
         except ValidationError as exc:
             logger.warning("Judge schema validation failed: %s", exc)
             return None
@@ -942,8 +991,10 @@ async def judge_pairs_concurrent(
     concurrency: int,
     on_result: "callable[[str, JudgeVerdict | None], None]",
     api_key: str | None = None,
-) -> None:
-    """Judge every pair concurrently (bounded by `concurrency` *and* by a
+    use_cache: bool = True,
+) -> bool:
+    """Returns True when the run was cut short by an exhausted account
+    balance (some pairs then got no verdict). Judge every pair concurrently (bounded by `concurrency` *and* by a
     shared `_RateLimiter` tracking the account's real TPM/RPM budget),
     calling `on_result(pair_id, verdict)` as each one finishes - lets the
     caller checkpoint incrementally instead of holding everything in memory
@@ -963,6 +1014,30 @@ async def judge_pairs_concurrent(
     secrets from .env via pydantic-settings, which populates `Settings`,
     not the process environment.
     """
+    new_responses: dict[str, str] = {}
+    to_call = pairs
+    if use_cache:
+        keys = {pid: judge_request_key(model, a, b) for pid, (a, b) in pairs.items()}
+        cached = load_cached_responses(set(keys.values()))
+        to_call = {}
+        for pair_id, (doc_a, doc_b) in pairs.items():
+            text = cached.get(keys[pair_id])
+            if text is None:
+                to_call[pair_id] = (doc_a, doc_b)
+                continue
+            try:
+                verdict = parse_judge_response(text, doc_a, doc_b)
+            except ValidationError:
+                to_call[pair_id] = (doc_a, doc_b)
+                continue
+            on_result(pair_id, verdict)
+        logger.info(
+            "Judge cache: %d/%d pairs unchanged since a stored reply - sending %d to the model.",
+            len(pairs) - len(to_call),
+            len(pairs),
+            len(to_call),
+        )
+
     client = AsyncOpenAI(api_key=api_key)
     semaphore = asyncio.Semaphore(concurrency)
     rate_limiter = _RateLimiter(_TOKENS_PER_MINUTE, _REQUESTS_PER_MINUTE)
@@ -970,13 +1045,19 @@ async def judge_pairs_concurrent(
 
     async def _worker(pair_id: str, doc_a: DocumentJudgeInfo, doc_b: DocumentJudgeInfo) -> None:
         async with semaphore:
-            verdict = await judge_pair(client, model, doc_a, doc_b, rate_limiter, abort_event)
+            verdict = await judge_pair(client, model, doc_a, doc_b, rate_limiter, abort_event, new_responses)
         on_result(pair_id, verdict)
 
-    await asyncio.gather(*(_worker(pid, a, b) for pid, (a, b) in pairs.items()))
-    await client.close()
+    try:
+        await asyncio.gather(*(_worker(pid, a, b) for pid, (a, b) in to_call.items()))
+    finally:
+        await client.close()
+        if use_cache:
+            # Saved even when the run is aborted: paid-for replies are kept.
+            save_cached_responses(model, new_responses)
     if abort_event.is_set():
         logger.warning(
             "Run aborted early due to exhausted account balance - re-run once credit is added "
             "to pick up where this left off (unjudged pairs weren't checkpointed as failures)."
         )
+    return abort_event.is_set()

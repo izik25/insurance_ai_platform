@@ -152,6 +152,45 @@ def test_network_restriction_alone_is_not_a_narrower_event() -> None:
     assert closed_list.verdict == "different_coverage"
 
 
+def test_network_restriction_other_wordings_are_not_a_narrower_event() -> None:
+    """Harel Upgrade Extra vs AIG/Ayalon/Direct surgery (2026-12-11)."""
+    from core.matching.semantic_judge import JudgeVerdict
+
+    for reasoning in (
+        "אצל הראל הכיסוי מוגבל לניתוחים וטיפולים שבוצעו אצל רופא או מוסד רפואי שיש למבטח עמו הסדר.",
+        "אצל הראל הכיסוי מוגבל רק לניתוחים אצל רופא או מוסד רפואי שיש עמו הסדר עם החברה.",
+        "אצל הראל הכיסוי מוגבל לרופאים ומוסדות שבהסדר בלבד.",
+    ):
+        v = JudgeVerdict(core_insured_event="narrower_in_b", core_payment_mechanism="same", reasoning=reasoning)
+        assert v.verdict == "same_coverage", reasoning
+
+
+def test_also_covering_israel_is_a_difference_not_a_narrower_event() -> None:
+    """User decision 2026-12-11: Phoenix 191 vs the uniform abroad-only policies."""
+    from core.matching.semantic_judge import JudgeVerdict
+
+    wider = JudgeVerdict(
+        core_insured_event="narrower_in_b", core_payment_mechanism="same",
+        reasoning="במגדל האירוע הוא השתלה מחוץ לישראל, בעוד שבהפניקס האירוע הוא השתלה בישראל או בחו\"ל.",
+    )
+    assert wider.verdict == "same_coverage"
+    closed = JudgeVerdict(
+        core_insured_event="narrower_in_b", core_payment_mechanism="same",
+        reasoning="אצל מנורה השתלת איברים בחו\"ל בלבד (רשימה סגורה של איברים), אצל הפניקס השתלה בישראל או בחו\"ל.",
+    )
+    assert closed.verdict == "different_coverage"
+
+
+def test_surgery_list_limit_without_the_word_closed_is_narrower() -> None:
+    from core.matching.semantic_judge import JudgeVerdict
+
+    v = JudgeVerdict(
+        core_insured_event="same", core_payment_mechanism="same",
+        reasoning="באיילון הכיסוי מוגבל לניתוחים הכלולים ברשימת הניתוחים של החברה, ובהפניקס הכיסוי כולל כל ניתוח.",
+    )
+    assert v.verdict == "different_coverage"
+
+
 def test_closed_organ_list_named_in_reasoning_is_narrower() -> None:
     from core.matching.semantic_judge import JudgeVerdict
 

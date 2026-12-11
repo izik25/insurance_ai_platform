@@ -71,13 +71,45 @@ def run_stage_a_for_document(
     auto_confirm_on_score: bool = False,
     min_score_for_judge: float = 0.0,
 ) -> dict[str, MatchOutcome]:
-    """Returns company_id -> best MatchOutcome for `document_id` - at most
+    """Returns company_id -> best MatchOutcome for `document_id` (the first
+    of run_stage_a_candidates_for_document's per-company lists) - at most
     one per other company present among its category-scoped, hard-
     constraint-surviving candidates (mirrors the existing
     core.matching.similarity.find_cross_company_matches "one match per
     other company, not a single global best" design, for the same reason:
     a good match with company B must never be hidden just because company
     A's candidate happened to score slightly higher)."""
+    return {
+        company_id: outcomes[0]
+        for company_id, outcomes in run_stage_a_candidates_for_document(
+            document_id, features_by_id, index, auto_confirm_on_score, min_score_for_judge, 1
+        ).items()
+    }
+
+
+# A company often has several editions of the same product on file (surgery:
+# from the HMO supplement / with a deductible / from the first shekel;
+# mortgage life: regular / with disability). The code-overlap score ranks
+# them closely and often puts the wrong edition first (2026-12-10: Harel 516
+# vs AIG - the matching first-shekel edition ranked 3rd at 0.737 behind
+# 0.789 and 0.739). Judging only the top one let the judge reject it and the
+# right edition was never looked at, so the judge sees up to this many
+# candidates per company, each within the margin of that company's best.
+CANDIDATES_PER_COMPANY = 3
+RUNNER_UP_MARGIN = 0.2
+
+
+def run_stage_a_candidates_for_document(
+    document_id: str,
+    features_by_id: dict[str, FingerprintFeatures],
+    index: CandidateIndex,
+    auto_confirm_on_score: bool = False,
+    min_score_for_judge: float = 0.0,
+    candidates_per_company: int = CANDIDATES_PER_COMPANY,
+) -> dict[str, list[MatchOutcome]]:
+    """company_id -> outcomes for `document_id`, best first. Beyond the best,
+    runners-up (within RUNNER_UP_MARGIN of the best) are only included when
+    the judge decides (not with auto_confirm_on_score)."""
     source = features_by_id.get(document_id)
     if source is None:
         return {}
@@ -94,10 +126,10 @@ def run_stage_a_for_document(
         score_result = compute_quantitative_score(source, candidate, profile)
         by_company.setdefault(entry.company_id, []).append((candidate, score_result))
 
-    results: dict[str, MatchOutcome] = {}
+    results: dict[str, list[MatchOutcome]] = {}
     for company_id, scored in by_company.items():
         scored.sort(key=lambda pair: pair[1].final_score, reverse=True)
-        best_candidate, best_score = scored[0]
+        best_score = scored[0][1]
         second_score = scored[1][1].final_score if len(scored) > 1 else None
         margin = (best_score.final_score - second_score) if second_score is not None else None
 
@@ -132,21 +164,32 @@ def run_stage_a_for_document(
         else:
             continue  # below reject threshold - not recorded at all
 
-        results[company_id] = MatchOutcome(
-            document_id=document_id,
-            matched_document_id=best_candidate.document_id,
-            company_id=company_id,
-            final_score=best_score.final_score,
-            score_breakdown=best_score.as_breakdown(),
-            critical_mismatches=best_score.critical_mismatches,
-            missing_features=best_score.missing_features,
-            best_candidate_score=best_score.final_score,
-            second_candidate_score=second_score,
-            candidate_margin=margin,
-            match_stage=stage,
-            status=status,
-            matching_profile_version=profile.version,
-        )
+        chosen = [scored[0]]
+        if not auto_confirm_on_score:
+            chosen += [
+                pair
+                for pair in scored[1:candidates_per_company]
+                if pair[1].final_score >= best_score.final_score - RUNNER_UP_MARGIN
+                and pair[1].final_score >= min_score_for_judge
+            ]
+        results[company_id] = [
+            MatchOutcome(
+                document_id=document_id,
+                matched_document_id=candidate.document_id,
+                company_id=company_id,
+                final_score=score.final_score,
+                score_breakdown=score.as_breakdown(),
+                critical_mismatches=score.critical_mismatches,
+                missing_features=score.missing_features,
+                best_candidate_score=best_score.final_score,
+                second_candidate_score=second_score,
+                candidate_margin=margin,
+                match_stage=stage,
+                status=status,
+                matching_profile_version=profile.version,
+            )
+            for candidate, score in chosen
+        ]
     return results
 
 
@@ -160,8 +203,8 @@ def run_stage_a(
     full-scope) entry point scripts/match_documents_v2.py calls."""
     outcomes: list[MatchOutcome] = []
     for document_id in features_by_id:
-        for outcome in run_stage_a_for_document(
+        for company_outcomes in run_stage_a_candidates_for_document(
             document_id, features_by_id, index, auto_confirm_on_score, min_score_for_judge
         ).values():
-            outcomes.append(outcome)
+            outcomes.extend(company_outcomes)
     return outcomes

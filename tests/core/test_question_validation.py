@@ -490,3 +490,60 @@ def test_year_with_glued_footnote_mark_counts_as_mentioned():
     from core.fingerprint.parsers import numbers_mentioned
 
     assert "2004" in numbers_mentioned('מצב רפואי קודם), התשס"ד;22004-')
+
+
+def test_benefit_calculation_mentioning_deductible_stays_found() -> None:
+    # Round 5: a second _AMOUNT_QUESTIONS (for tidy_answer) shadowed the
+    # deductible check's set and downgraded every calculation that subtracts
+    # the deductible. Only the sum-insured questions get that check.
+    document = "התגמול הוא שיפוי ההוצאות בפועל בניכוי השתתפות עצמית של 5,000 ₪ לכל מקרה ביטוח."
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.benefit_calculation",
+            status="FOUND",
+            answer_text="שיפוי ההוצאות בפועל, בניכוי השתתפות עצמית של 5,000 ₪ לכל מקרה ביטוח.",
+            evidence_text=document,
+        ),
+        QuestionAnswerItem(
+            question_id="base.insurance_amount_details",
+            status="FOUND",
+            answer_text="השתתפות עצמית של 5,000 ₪.",
+            evidence_text=document,
+        ),
+    )
+    validate_answers(batch, document)
+    assert batch.answers[0].status == "FOUND"
+    assert batch.answers[1].status == "AMBIGUOUS"
+
+
+def test_exceptions_derived_from_except_clauses_in_exclusions() -> None:
+    document = "הפלה, למעט הפלה הנדרשת מסיבה רפואית. התאבדות, למעט לאחר שנה. מלחמה."
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.exclusions",
+            status="FOUND",
+            answer_text=(
+                "1. ניתוח מסיבות של הפלה, למעט הפלה הנדרשת מסיבה רפואית;\n"
+                "2. התאבדות, למעט לאחר שנה;\n3. פעולת מלחמה."
+            ),
+            evidence_text=document,
+        ),
+        QuestionAnswerItem(question_id="base.exceptions_to_exceptions", status="NOT_FOUND"),
+    )
+    reasons = validate_answers(batch, document)
+    exceptions = batch.answers[1]
+    assert exceptions.status == "FOUND"
+    assert exceptions.answer_text == "ניתוח מסיבות של הפלה, למעט הפלה הנדרשת מסיבה רפואית."
+    assert "except" in reasons["base.exceptions_to_exceptions"]
+
+
+def test_deductible_clause_dropped_from_sum_insured_answer() -> None:
+    from core.questions.validation import tidy_answer
+
+    text = "השתתפות עצמית של 5,000 ₪; טיפול מחליף ניתוח שלא בהסדר: עד הסכום באתר החברה; התייעצות עד 800 ₪."
+    assert tidy_answer("base.insurance_amount_details", text) == (
+        "טיפול מחליף ניתוח שלא בהסדר: עד הסכום באתר החברה; התייעצות עד 800 ₪."
+    )
+    only_deductible = "ההשתתפות העצמית היא 5,000 ₪."
+    assert tidy_answer("base.insurance_amount_details", only_deductible) == only_deductible
+    assert tidy_answer("base.deductible_exists", text) == text

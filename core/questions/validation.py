@@ -226,7 +226,7 @@ _SECTION_REF = re.compile(
     r"(?:\s*(?:[-–]|עד|ו-?)\s*\d+(?:\.\d+)*)*"
 )
 _BASE_INDEX_CLAUSE = re.compile(r"[^.;\n]*מדד\s+ה?בסיס[^.;\n]*\d[^.;\n]*[.;]?")
-_AMOUNT_QUESTIONS = {"base.insurance_amount_details", "base.cap_exists", "base.benefit_calculation"}
+_BASE_INDEX_QUESTIONS = {"base.insurance_amount_details", "base.cap_exists", "base.benefit_calculation"}
 
 
 def tidy_answer(question_id: str, answer_text: str) -> str:
@@ -238,11 +238,38 @@ def tidy_answer(question_id: str, answer_text: str) -> str:
         text = _SECTION_REF.sub("", text)
         text = re.sub(r"\s+([,.;:])", r"\1", text)
         text = re.sub(r",\s*,", ",", text)
-    if question_id in _AMOUNT_QUESTIONS and _BASE_INDEX_CLAUSE.search(text):
+    if question_id in _BASE_INDEX_QUESTIONS and _BASE_INDEX_CLAUSE.search(text):
         text = _BASE_INDEX_CLAUSE.sub(" הסכומים צמודים למדד.", text, count=1)
         text = _BASE_INDEX_CLAUSE.sub("", text)
         text = re.sub(r"(?:\s*הסכומים צמודים למדד\.){2,}", " הסכומים צמודים למדד.", text)
+    if question_id in _AMOUNT_QUESTIONS:
+        text = _drop_deductible_clauses(text)
     return "\n".join(re.sub(r"[ \t]{2,}", " ", line).strip() for line in text.split("\n")).strip()
+
+
+# The deductible has its own question; in the sum-insured answers the model
+# kept writing it as the sum insured ("קיים סכום ביטוח קבוע שהוא השתתפות
+# עצמית 5,000 ₪" - six uniform "משלים שב\"ן עם השתתפות עצמית" surgery
+# appendices, client review round 5). Clauses about it are dropped; if
+# nothing else is left the answer stays as it was, for the downgrade below.
+_AMOUNT_CLAUSE = re.compile(r"([^;\n]+)(;|\n|$)")
+
+
+def _drop_deductible_clauses(text: str) -> str:
+    if not _DEDUCTIBLE_WORD.search(text):
+        return text
+    parts = []
+    for clause, separator in _AMOUNT_CLAUSE.findall(text):
+        sentences = [s for s in re.split(r"(?<=\.)\s+", clause) if s.strip()]
+        kept = [s for s in sentences if not _DEDUCTIBLE_WORD.search(s)]
+        if kept:
+            parts.append(" ".join(kept) + separator)
+    kept_text = "".join(parts).strip().rstrip(";").strip()
+    return kept_text if kept_text and _has_content(kept_text) else text
+
+
+def _has_content(text: str) -> bool:
+    return bool(re.search(r"[א-ת]{3,}", text))
 
 
 # A reimbursement appendix that also pays a monthly allowance, a recovery
@@ -270,6 +297,32 @@ def extensions_from_side_payments(batch: QuestionAnswerBatch) -> str | None:
         return None
     side = [line for line in lines[1:] if _SIDE_PAYMENT_LINE.match(line)]
     return "\n".join(side) if side else None
+
+
+# Exclusions printed with their own exception ("abortion, except abortion
+# needed for a medical reason"; "skin cancers, except melanoma deeper than
+# 0.75 mm"). Even asked alone, the model sometimes answered
+# exceptions_to_exceptions NOT_FOUND while its exclusions answer quoted the
+# "except" clause (Migdal 25079, Hachshara cancer - client review round 5).
+_EXCEPT_WORD = re.compile(r"(?<![א-ת])(?:למעט|אלא אם|פרט ל)")
+_EXCLUSION_ITEM = re.compile(r"[^;\n]+")
+
+
+def exceptions_from_exclusions(batch: QuestionAnswerBatch) -> str | None:
+    """The exceptions-to-exclusions answer implied by the exclusions answer, or None."""
+    by_id = {a.question_id: a for a in batch.answers}
+    exceptions = by_id.get("base.exceptions_to_exceptions")
+    exclusions = by_id.get("base.exclusions")
+    if exceptions is None or exceptions.status != "NOT_FOUND" or exclusions is None:
+        return None
+    if exclusions.status != "FOUND" or not exclusions.answer_text:
+        return None
+    items = [
+        _LIST_NUMBER_START.sub("", item).strip(" .")
+        for item in _EXCLUSION_ITEM.findall(exclusions.answer_text)
+    ]
+    found = [item for item in items if _EXCEPT_WORD.search(item) and not _SUICIDE.search(item)]
+    return "\n".join(f"{item}." for item in found) if found else None
 
 
 def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str, str]:
@@ -440,6 +493,19 @@ def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str
         extensions.evidence_section = calculation.evidence_section
         reasons["base.extensions_exist"] = (
             "changed NOT_FOUND->FOUND: benefit_calculation lists payments beside the reimbursement"
+        )
+
+    derived = exceptions_from_exclusions(batch)
+    if derived:
+        by_id = {a.question_id: a for a in batch.answers}
+        exceptions, exclusions = by_id["base.exceptions_to_exceptions"], by_id["base.exclusions"]
+        exceptions.status = "FOUND"
+        exceptions.answer_text = derived
+        exceptions.evidence_text = exclusions.evidence_text
+        exceptions.evidence_page = exclusions.evidence_page
+        exceptions.evidence_section = exclusions.evidence_section
+        reasons["base.exceptions_to_exceptions"] = (
+            "changed NOT_FOUND->FOUND: the exclusions answer quotes an 'except' clause"
         )
 
     return reasons
