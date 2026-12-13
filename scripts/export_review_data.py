@@ -15,6 +15,7 @@ Usage: python scripts/export_review_data.py PAGE.html [PAGE2.html ...] [--check]
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -34,6 +35,7 @@ from core.database.session import init_db, session_scope  # noqa: E402
 from core.knowledge_base.registry import get_question_bank  # noqa: E402
 
 _DROPPED_FILE = Path(__file__).resolve().parent.parent / "data" / "processed" / "review_dropped_verdicts.json"
+_CONDENSED_FILE = Path(__file__).resolve().parent.parent / "data" / "processed" / "review_condensed.json"
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
 _FP_KEYS = (
     "waiting_period_days", "qualifying_period_days", "survival_period_days", "min_entry_age",
@@ -177,7 +179,33 @@ def rebuild(data: dict) -> dict:
         for q in questions:
             texts.setdefault(q.question_id, q.text_he)
     data["q"] = {**data.get("q", {}), **texts}
+    attach_condensed(data)
     return data
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+
+
+def attach_condensed(data: dict) -> None:
+    """Short forms (yes/no, numbers, points) beside the page's long texts - client, 2026-12-13.
+
+    Made by scripts/condense_review_texts.py, keyed by a hash of the text, so
+    a short form only shows while its source text is unchanged: an answer
+    re-run since then falls back to its full wording until it is condensed again.
+    """
+    ok = json.loads(_CONDENSED_FILE.read_text(encoding="utf-8")).get("ok", {}) if _CONDENSED_FILE.exists() else {}
+    for d in data["docs"]:
+        d["qs"] = {q: ok[h] for q, a in d["qa"].items() if a[1] and (h := _sha(a[1])) in ok}
+    for o in data["outcomes"]:
+        o.pop("rs", None)
+        if o.get("r") and _sha(o["r"]) in ok:
+            o["rs"] = ok[_sha(o["r"])]
+        for x in o.get("diffs") or []:
+            for src, dst in (("document_a", "as"), ("document_b", "bs")):
+                x.pop(dst, None)
+                if x.get(src) and _sha(x[src]) in ok:
+                    x[dst] = ok[_sha(x[src])]
 
 
 def main() -> None:
