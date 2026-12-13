@@ -36,6 +36,7 @@ from core.knowledge_base.registry import get_question_bank  # noqa: E402
 
 _DROPPED_FILE = Path(__file__).resolve().parent.parent / "data" / "processed" / "review_dropped_verdicts.json"
 _CONDENSED_FILE = Path(__file__).resolve().parent.parent / "data" / "processed" / "review_condensed.json"
+_POINTS_FILE = Path(__file__).resolve().parent.parent / "data" / "processed" / "review_summary_points.json"
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
 _FP_KEYS = (
     "waiting_period_days", "qualifying_period_days", "survival_period_days", "min_entry_age",
@@ -206,6 +207,26 @@ def attach_condensed(data: dict) -> None:
                 x.pop(dst, None)
                 if x.get(src) and _sha(x[src]) in ok:
                     x[dst] = ok[_sha(x[src])]
+    attach_summary_points(data)
+
+
+def attach_summary_points(data: dict) -> None:
+    """o.sp: the judge summary as side-by-side points {t, a, b} (b "=" when the same) - client, 2026-12-13.
+
+    Made by scripts/split_review_summaries.py, keyed by a hash of the pair's
+    summary and differences, so a re-judged pair falls back to the plain summary.
+    """
+    if not _POINTS_FILE.exists():
+        return
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from split_review_summaries import collect_key  # noqa: PLC0415
+
+    ok = json.loads(_POINTS_FILE.read_text(encoding="utf-8")).get("ok", {})
+    for o in data["outcomes"]:
+        o.pop("sp", None)
+        k = collect_key(data, o)
+        if k and k in ok:
+            o["sp"] = ok[k]
 
 
 def main() -> None:
