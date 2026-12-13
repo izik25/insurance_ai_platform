@@ -319,7 +319,10 @@ function summaryTable(ds, heads, opts = {}) {
   const group = g => t.append(el("tr", { class: "grp" }, el("td", { colspan: span, text: g })));
   if (opts.pre && opts.pre.length) {
     group("ההתאמה");
-    opts.pre.forEach(p => t.append(el("tr", {}, el("th", { scope: "row", text: p.l }), ...ds.map((d, i) => { const c = p.cell(i); return el("td", {}, ...[].concat(c == null || c === "" ? el("span", { class: "muted", text: "—" }) : c)); }))));
+    const fill = c => [].concat(c == null || c === "" ? el("span", { class: "muted", text: "—" }) : c);
+    /* p.span: one cell across every appendix column (a pair-level row when there is one company) */
+    opts.pre.forEach(p => t.append(el("tr", {}, el("th", { scope: "row", text: p.l }),
+      ...(p.span ? [el("td", { colspan: String(ds.length) }, ...fill(p.cell(1)))] : ds.map((d, i) => el("td", {}, ...fill(p.cell(i))))))));
   }
   const extra = [...new Set(ds.filter(Boolean).flatMap(d => Object.keys(d.qa)).filter(q => !q.startsWith("base.") && !IN_TOPICS.has(q)))].map(q => ({ l: QT[q] || q, q: [q] }));
   const topics = [...TOPICS, ...(extra.length ? [{ g: "שאלות ייעודיות לסוג הכיסוי" }, ...extra] : [])];
@@ -461,16 +464,31 @@ function overview(doc, results) {
   });
   const ds = [doc, ...results.map(r => r.res ? r.res.cand : null)];
   const R = i => i ? results[i - 1].res : null;
+  /* The selected appendix's column is never empty (client, 2026-12-13): with one company the pair rows span both
+     columns; with several it shows how many companies match on each axis, its own insured event and its own side of each difference. */
+  const single = results.length === 1;
+  const live = results.map(r => r.res).filter(Boolean);
+  const tally = (pick, lab) => live.length ? el("span", { class: "muted", text: `${lab} ב-${live.filter(r => pick(r) === "same").length} מתוך ${live.length} החברות` }) : null;
+  const clampBox = (...kids) => el("div", { class: "clamp", title: "לחיצה מרחיבה / מקצרת" }, ...kids);
+  const ownEvent = () => { const a = doc.qa["base.insured_event"]; return a && a[1] ? clampBox(el("strong", { text: "מקרה הביטוח: " }), a[1]) : null; };
+  const ownDiffs = () => {
+    const rows = results.filter(r => r.res && r.res.diffs.length);
+    return rows.length ? clampBox(...rows.flatMap(r => [el("div", { style: "font-weight:700;margin-top:4px", text: `מול ${COS[r.coId]}:` }),
+      ...r.res.diffs.map(x => el("div", {}, el("strong", { text: `${x.topic}: ` }), x.document_a))])) : null;
+  };
   const pre = [
-    { l: "הכרעה", cell: i => { if (!i) return el("span", { class: "muted", text: "הנספח שבחרת" }); const r = R(i); if (!r) return el("span", { class: "chip", text: "לא נמצא" }); const [l, k] = ST[r.o.st] || [r.o.st, ""]; return el("span", { class: `chip st-${k}`, text: l }); } },
-    { l: "אירוע עיקרי", cell: i => { const r = R(i); return r && r.ev ? EV[r.ev] || r.ev : null; } },
-    { l: "מנגנון תשלום", cell: i => { const r = R(i); return r && r.o.pay ? PAY[r.o.pay] || r.o.pay : null; } },
-    { l: "סיכום ההשוואה", cell: i => { const r = R(i); return r && r.o.r ? el("div", { class: "clamp", title: "לחיצה מרחיבה / מקצרת", text: r.o.r }) : null; } },
+    { l: "הכרעה", span: single, cell: i => {
+      if (!i) return el("span", { class: "muted", text: `נמצא מקביל ב-${live.filter(r => r.o.st === "auto_confirmed").length} מתוך ${results.length} החברות` });
+      const r = R(i); if (!r) return el("span", { class: "chip", text: "לא נמצא" }); const [l, k] = ST[r.o.st] || [r.o.st, ""]; return el("span", { class: `chip st-${k}`, text: l }); } },
+    { l: "אירוע עיקרי", span: single, cell: i => { if (!i) return tally(r => r.ev, "אירוע עיקרי זהה"); const r = R(i); return r && r.ev ? EV[r.ev] || r.ev : null; } },
+    { l: "מנגנון תשלום", span: single, cell: i => { if (!i) return tally(r => r.o.pay, "מנגנון תשלום זהה"); const r = R(i); return r && r.o.pay ? PAY[r.o.pay] || r.o.pay : null; } },
+    { l: "סיכום ההשוואה", span: single, cell: i => { if (!i) return ownEvent(); const r = R(i); return r && r.o.r ? clampBox(r.o.r) : null; } },
     { l: "הבדלים מהותיים", cell: i => {
-      const one = !i && results.length === 1 ? R(1) : null; /* one company: each side's own wording in its own column */
+      if (!i && !single) return ownDiffs();
+      const one = !i ? R(1) : null; /* one company: each side's own wording in its own column */
       const r = one || R(i); if (!r) return null;
       if (!r.diffs.length) return r.o.v ? el("span", { class: "muted", text: "לא נמצאו" }) : null;
-      return el("div", { class: "clamp", title: "לחיצה מרחיבה / מקצרת" }, ...r.diffs.map(x => el("div", {}, el("strong", { text: `${x.topic}: ` }), one ? x.document_a : x.document_b))); } },
+      return clampBox(...r.diffs.map(x => el("div", {}, el("strong", { text: `${x.topic}: ` }), one ? x.document_a : x.document_b))); } },
   ];
   return el("article", { class: "panel", style: "display:grid;gap:10px" },
     el("h2", { text: results.length === 1 ? `טבלת סיכום: הנספח שבחרת מול ${COS[results[0].coId]}` : "טבלת סיכום: הנספח שבחרת מול כל החברות" }),
