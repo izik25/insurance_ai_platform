@@ -321,8 +321,9 @@ function summaryTable(ds, heads, opts = {}) {
     group("ההתאמה");
     const fill = c => [].concat(c == null || c === "" ? el("span", { class: "muted", text: "—" }) : c);
     /* p.span: one cell across every appendix column (a pair-level row when there is one company) */
-    opts.pre.forEach(p => t.append(el("tr", {}, el("th", { scope: "row", text: p.l }),
-      ...(p.span ? [el("td", { colspan: String(ds.length) }, ...fill(p.cell(1)))] : ds.map((d, i) => el("td", {}, ...fill(p.cell(i))))))));
+    /* p.g: a group heading; p.cls(i): a class for that cell (e.g. "diff") */
+    opts.pre.forEach(p => p.g ? group(p.g) : t.append(el("tr", {}, el("th", { scope: "row", text: p.l }),
+      ...(p.span ? [el("td", { colspan: String(ds.length) }, ...fill(p.cell(1)))] : ds.map((d, i) => el("td", p.cls && p.cls(i) ? { class: p.cls(i) } : {}, ...fill(p.cell(i))))))));
   }
   const extra = [...new Set(ds.filter(Boolean).flatMap(d => Object.keys(d.qa)).filter(q => !q.startsWith("base.") && !IN_TOPICS.has(q)))].map(q => ({ l: QT[q] || q, q: [q] }));
   const topics = [...TOPICS, ...(extra.length ? [{ g: "שאלות ייעודיות לסוג הכיסוי" }, ...extra] : [])];
@@ -455,6 +456,22 @@ function showCompare(doc, companies) {
 }
 
 const ST = { auto_confirmed: ["נמצא מקביל", "ok"], pending_review: ["ממתין לבדיקה", "warn"], dropped: ["המועמד הקרוב נדחה", "bad"] };
+/* Group the judge's free-text difference topics into rows ("תנאי תביעה והזכאות" / "פירוט תנאי התביעה" -> one row). */
+const DIFF_ROWS = [["חריג", "חריגים"], ["סייג", "סייגים"], ["תביע", "תנאי תביעה"], ["זכא", "תנאי זכאות"], ["הרחב", "הרחבות"], ["סרטן מוקדם", "סרטן מוקדם"],
+  ["אכשר", "תקופת אכשרה"], ["המתנ", "תקופת המתנה"], ["הישרד", "תקופת הישרדות"], ["גיל", "גיל"], ["השתתפות", "השתתפות עצמית"], ["תקר", "תקרות"], ["סכום", "סכומים"],
+  ["גאוגרפ", "גאוגרפיה"], ["הסדר", "הסדרים"], ["תנאי", "תנאים"]];
+function diffRows(results) {
+  const rows = new Map();
+  const rowOf = topic => { const t = (topic || "").trim(); const hit = DIFF_ROWS.find(([k]) => t.includes(k)); return hit ? hit[1] : t; };
+  results.forEach((r, ci) => (r.res ? r.res.diffs : []).forEach(x => {
+    const label = rowOf(x.topic);
+    if (!rows.has(label)) rows.set(label, { label, own: [], cells: results.map(() => []) });
+    const row = rows.get(label);
+    if (x.document_a && !row.own.some(o => o.text === x.document_a)) row.own.push({ topic: x.topic, text: x.document_a });
+    row.cells[ci].push({ topic: x.topic, text: x.document_b });
+  }));
+  return [...rows.values()];
+}
 function overview(doc, results) {
   const heads = [[el("div", { class: "label", text: "הנספח שבחרת" }), el("strong", { text: colHead(doc) }), el("div", { class: "hname muted", text: doc.num ? `נספח ${doc.num} · ${doc.name}` : doc.name })]];
   results.forEach(({ coId, res }) => {
@@ -471,11 +488,6 @@ function overview(doc, results) {
   const tally = (pick, lab) => live.length ? el("span", { class: "muted", text: `${lab} ב-${live.filter(r => pick(r) === "same").length} מתוך ${live.length} החברות` }) : null;
   const clampBox = (...kids) => el("div", { class: "clamp", title: "לחיצה מרחיבה / מקצרת" }, ...kids);
   const ownEvent = () => { const a = doc.qa["base.insured_event"]; return a && a[1] ? clampBox(el("strong", { text: "מקרה הביטוח: " }), a[1]) : null; };
-  const ownDiffs = () => {
-    const rows = results.filter(r => r.res && r.res.diffs.length);
-    return rows.length ? clampBox(...rows.flatMap(r => [el("div", { style: "font-weight:700;margin-top:4px", text: `מול ${COS[r.coId]}:` }),
-      ...r.res.diffs.map(x => el("div", {}, el("strong", { text: `${x.topic}: ` }), x.document_a))])) : null;
-  };
   const pre = [
     { l: "הכרעה", span: single, cell: i => {
       if (!i) return el("span", { class: "muted", text: `נמצא מקביל ב-${live.filter(r => r.o.st === "auto_confirmed").length} מתוך ${results.length} החברות` });
@@ -483,13 +495,20 @@ function overview(doc, results) {
     { l: "אירוע עיקרי", span: single, cell: i => { if (!i) return tally(r => r.ev, "אירוע עיקרי זהה"); const r = R(i); return r && r.ev ? EV[r.ev] || r.ev : null; } },
     { l: "מנגנון תשלום", span: single, cell: i => { if (!i) return tally(r => r.o.pay, "מנגנון תשלום זהה"); const r = R(i); return r && r.o.pay ? PAY[r.o.pay] || r.o.pay : null; } },
     { l: "סיכום ההשוואה", span: single, cell: i => { if (!i) return ownEvent(); const r = R(i); return r && r.o.r ? clampBox(r.o.r) : null; } },
-    { l: "הבדלים מהותיים", cell: i => {
-      if (!i && !single) return ownDiffs();
-      const one = !i ? R(1) : null; /* one company: each side's own wording in its own column */
-      const r = one || R(i); if (!r) return null;
-      if (!r.diffs.length) return r.o.v ? el("span", { class: "muted", text: "לא נמצאו" }) : null;
-      return clampBox(...r.diffs.map(x => el("div", {}, el("strong", { text: `${x.topic}: ` }), one ? x.document_a : x.document_b))); } },
   ];
+  /* Material differences: one row per topic, each appendix's wording in its own column, differing cells highlighted
+     (client, 2026-12-13: a list "מול הראל: ... מול מנורה: ..." in one cell was not readable). */
+  const rows = diffRows(results);
+  pre.push({ g: "הבדלים מהותיים" });
+  if (!rows.length) pre.push({ l: "הבדלים מהותיים", span: true, cell: () => live.some(r => r.o.v) ? el("span", { class: "muted", text: "לא נמצאו הבדלים מהותיים" }) : null });
+  rows.forEach(row => pre.push({ l: row.label,
+    cls: i => (i ? row.cells[i - 1].length : row.own.length) ? "diff" : "",
+    cell: i => {
+      const lines = i ? row.cells[i - 1] : row.own;
+      if (i && !results[i - 1].res) return null;
+      if (!lines || !lines.length) return el("span", { class: "muted", text: i ? "אין הבדל מהותי מול הנספח שבחרת" : "—" });
+      return lines.map(x => el("div", {}, x.topic !== row.label ? el("strong", { text: `${x.topic}: ` }) : null, x.text));
+    } }));
   return el("article", { class: "panel", style: "display:grid;gap:10px" },
     el("h2", { text: results.length === 1 ? `טבלת סיכום: הנספח שבחרת מול ${COS[results[0].coId]}` : "טבלת סיכום: הנספח שבחרת מול כל החברות" }),
     el("p", { class: "muted", style: "font-size:.88rem", text: SUMNOTE + " הצבע מסמן הבדל מול הנספח שבחרת (העמודה הראשונה)." }),
