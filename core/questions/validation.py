@@ -103,6 +103,11 @@ _PIPELINE_PLACEHOLDER = "[pipeline:"
 _GENERAL_TERMS_ONLY = re.compile(r"כפוף לתנאים הכלליים|כפוף לתנאי הפוליסה|בהתאם לתנאים הכלליים")
 
 
+_STATES_NONE = re.compile(r"^\s*(?:אין|לא\s+קיימ(?:ת|ים|ות)?)\s")
+_NO_CLAUSE_EVIDENCE = re.compile(
+    r"^\W*(?:אין\s+(?:כל\s+)?(?:אזכור|התייחסות|הוראה|סעיף)|לא\s+(?:מוזכר|הוזכר|נמצא|צוין|מופיע))"
+)
+
 def _clean_hedges(text: str) -> str:
     """The text without its hedges - unchanged (not even whitespace) when it has none."""
     if not any(p.search(text) for p in (_NOT_ATTACHED_ASIDE, _OUTSIDE_DOCUMENT_HEDGE, _TERM_HEDGE)):
@@ -471,6 +476,12 @@ def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str
                 "alive - a survival period, not this period"
             )
             answer.status = "AMBIGUOUS"
+            continue
+
+        # "אין השתתפות עצמית" with "אין אזכור להשתתפות עצמית בנספח" as its
+        # evidence: the absence is the answer, there is no clause to quote
+        # (Harel 481 / Menorah 689 showed "לא חד-משמעי" over "אין").
+        if _STATES_NONE.match(answer.answer_text or "") and _NO_CLAUSE_EVIDENCE.match(evidence):
             continue
 
         evidence_words = _words(evidence)

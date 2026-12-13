@@ -547,3 +547,31 @@ def test_deductible_clause_dropped_from_sum_insured_answer() -> None:
     only_deductible = "ההשתתפות העצמית היא 5,000 ₪."
     assert tidy_answer("base.insurance_amount_details", only_deductible) == only_deductible
     assert tidy_answer("base.deductible_exists", text) == text
+
+
+def test_absence_answer_with_no_clause_to_quote_stays_found() -> None:
+    # Harel 481 / Menorah 689: "אין השתתפות עצמית" was shown as "לא חד-משמעי"
+    # because its evidence says the appendix does not mention one.
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.deductible_exists",
+            status="FOUND",
+            answer_text="אין השתתפות עצמית",
+            evidence_text="אין אזכור להשתתפות עצמית בנספח",
+        )
+    )
+    validate_answers(batch, _DOCUMENT)
+    assert batch.answers[0].status == "FOUND"
+
+
+def test_positive_answer_with_absence_evidence_is_still_checked() -> None:
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.deductible_exists",
+            status="FOUND",
+            answer_text="קיימת השתתפות עצמית של 5,000 ש\"ח למקרה",
+            evidence_text="לא מוזכר במפורש אבל משתמע מסעיף ההחזרים בפוליסה",
+        )
+    )
+    validate_answers(batch, _DOCUMENT)
+    assert batch.answers[0].status == "AMBIGUOUS"
