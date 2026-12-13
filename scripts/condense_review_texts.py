@@ -60,11 +60,14 @@ _WORDS = {
     11: ("אחת עשרה", "אחד עשר"), 12: ("שתים עשרה", "שנים עשר"), 20: ("עשרים",), 30: ("שלושים",), 40: ("ארבעים",),
     50: ("חמישים", "מחצית"), 60: ("שישים",), 90: ("תשעים",), 100: ("מאה",), 1000: ("אלף",),
 }
+_WORDS[0.5] = ("חצי", "מחצית")
 for _n, _w in {1: "ראשון", 2: "שני", 3: "שליש", 4: "רביע", 5: "חמיש", 6: "שיש", 7: "שביע", 8: "שמיני", 9: "תשיע", 10: "עשירי"}.items():
     _WORDS[_n] = _WORDS.get(_n, ()) + (_w,)
-_LIST_MARK = re.compile(r"(?:^|(?<=\n)|(?<=;\s)|(?<=:\s)|(?<=\.\s))\s*\(?\d{1,2}[.)](?=\s)")
+_LIST_MARK = re.compile(r"(?:^|(?<=\n)|(?<=;\s)|(?<=:\s)|(?<=\.\s))\s*\(?\d{1,2}(?:[.)]|\.\d{1,2}(?:\.\d{1,2})*)(?=\s)|\(\d{1,2}\)")
 _SECTION_REF = re.compile(r"(?:סעיף|סעיפים|פרק|פרקים|עמוד|עמודים|תקנה|ס['׳]ק)\s*\d+(?:\.\d+)*(?:\s*(?:,|-|–|ו-?)\s*\d+(?:\.\d+)*(?![\d.])(?!\s*%))*")
 _NUM = re.compile(r"\d+(?:[.,]\d+)*")
+# A law's year ("התשס\"ח-2008"), "as of July 2018" or a date is not a figure the comparison needs.
+_YEAR_OR_DATE = re.compile(r"\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b|\b(?:19[5-9]\d|20[0-3]\d)\b")
 
 
 def sha(text: str) -> str:
@@ -84,8 +87,10 @@ def _norm(tok: str) -> str:
 
 
 def source_numbers(text: str, keep_refs: bool = False) -> set[str]:
-    t = _LIST_MARK.sub(" ", text)
-    t = t if keep_refs else _SECTION_REF.sub(" ", t)
+    """keep_refs: every number written in the text (what a short form may show);
+    else only the figures it must show (no list markers, clause numbers, years)."""
+    t = text if keep_refs else _LIST_MARK.sub(" ", text)
+    t = t if keep_refs else _YEAR_OR_DATE.sub(" ", _SECTION_REF.sub(" ", t))
     out = set()
     for m in _NUM.finditer(t):
         tok = m.group(0)
@@ -104,11 +109,9 @@ def _value_in_source(v: float, text: str, nums: set[str]) -> bool:
             return True
         if word in text and v == mult:
             return True
-    try:
-        iv = int(float(s))
-    except ValueError:
-        return False
-    return iv == float(s) and any(w in text for w in _WORDS.get(iv, ()))
+    f = float(s)
+    key = int(f) if f.is_integer() else f
+    return any(w in text for w in _WORDS.get(key, ()))
 
 
 _NO = re.compile(r"^\s*(?:אין|לא)\s")
@@ -149,7 +152,7 @@ def check(text: str, short: dict) -> str | None:
         return "bad points"
     for p in pts:
         for tok in _NUM.findall(p):
-            if _norm(tok) not in nums_in:
+            if _norm(tok) not in nums_in and tok not in text:
                 return f"point number {tok} not in source"
             shown.add(_norm(tok))
     missing = source_numbers(text) - shown
