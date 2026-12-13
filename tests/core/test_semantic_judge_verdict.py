@@ -446,3 +446,20 @@ def test_reasoning_has_no_guesses_or_etc() -> None:
         "ההבדלים: במנורה מגבלת גיל כניסה (עד 70), והכיסוי מחוץ להסדר מוגבל יותר. "
         "בכפוף לתנאים דומים (היעדר חלופה, חיוניות)."
     )
+
+
+def test_extra_exclusion_label_is_not_left_half_stripped() -> None:
+    # Harel 481 vs Direct 62/03: "יש חריג: נוסף: מקרה..." once the shared
+    # suicide clause was taken out.
+    from core.matching.semantic_judge import split_shared_clauses
+
+    a, b, shared_a, _ = split_shared_clauses(
+        "יש חריג: התאבדות בתוך שנה מיום תחילת הביטוח או מיום חידוש הפוליסה. "
+        "חריג נוסף: מקרה שבו מקרה הביטוח נגרם במתכוון על ידי מוטב.",
+        "חריג: התאבדות המבוטח בשנת הביטוח הראשונה.",
+        "חריגים",
+    )
+    assert a == "יש חריג: מקרה שבו מקרה הביטוח נגרם במתכוון על ידי מוטב."
+    assert "נוסף:" not in a
+    assert b == ""
+    assert shared_a.startswith("התאבדות")

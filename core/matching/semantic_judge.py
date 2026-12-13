@@ -387,8 +387,15 @@ def emptied_side_text(topic: str) -> str:
     return _NOT_MENTIONED
 
 
+def _strip_lead(piece: str) -> str:
+    """A piece without its side label and joiner. The joiner goes first:
+    in "חריג נוסף: X" the label would take "חריג" alone and leave "נוסף:"
+    ("יש חריג: נוסף: ..." on Harel 481, client round-3 pair)."""
+    return _CLAUSE_JOINER.sub("", _SIDE_LABEL.sub("", _CLAUSE_JOINER.sub("", piece)))
+
+
 def _clause_key(piece: str) -> str:
-    text = _CLAUSE_JOINER.sub("", _SIDE_LABEL.sub("", piece))
+    text = _strip_lead(piece)
     # ", ופטירה בתקופת האכשרה" (a piece split off at ", ו") keys like
     # "פטירה בתקופת האכשרה" written without the "ו" on the other side.
     text = re.sub(r"^\W*ו(?=[א-ת]{3})", "", text)
@@ -472,7 +479,7 @@ def split_shared_clauses(
 
     def shared_text(pieces: list[str]) -> str:
         parts = [
-            _CLAUSE_JOINER.sub("", _SIDE_LABEL.sub("", p)).strip(" ,;\n.")
+            _strip_lead(p).strip(" ,;\n.")
             for p in pieces if _clause_key(p) in shared
         ]
         return "; ".join(p for p in parts if re.search(r"[א-ת]{2,}", p)) + ("." if parts else "")
@@ -482,7 +489,7 @@ def split_shared_clauses(
         if not kept:
             return ""
         label = _COLON_LABEL.match(text)
-        first = _CLAUSE_JOINER.sub("", _SIDE_LABEL.sub("", kept[0]) if label else kept[0])
+        first = _strip_lead(kept[0]) if label else _CLAUSE_JOINER.sub("", kept[0])
         body = (first + "".join(kept[1:])).strip(" ,;\n")
         if not re.search(r"[א-ת]{2,}", body):
             return ""
