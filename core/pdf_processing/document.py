@@ -45,6 +45,14 @@ class PdfDocument:
         self._check_page_index(page_index)
         return self._doc[page_index].get_text()
 
+    def extract_visual_text(self, page_index: int) -> str:
+        """Like extract_text, but Hebrew lines that mix in numbers are rebuilt in
+        printed order (see core/pdf_processing/reading_order.visual_page_text)."""
+        from core.pdf_processing.reading_order import visual_page_text
+
+        self._check_page_index(page_index)
+        return visual_page_text(self._doc[page_index])
+
     def extract_all_text(self) -> str:
         return "\n".join(self.extract_text(i) for i in range(self.page_count))
 

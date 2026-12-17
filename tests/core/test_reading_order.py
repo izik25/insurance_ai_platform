@@ -43,3 +43,30 @@ def test_y_tolerance_controls_line_clustering() -> None:
     assert reconstruct_rtl_line_order(words, y_tolerance=10.0) == "a b"
     # With zero tolerance, a 5pt y-difference splits them into two lines.
     assert reconstruct_rtl_line_order(words, y_tolerance=0.0) == "a\nb"
+
+
+def _w(x0: float, text: str) -> tuple:
+    return (x0, 0.0, x0 + 10.0, 10.0, text, 0, 0, 0)
+
+
+def test_hebrew_line_with_numbers_is_rebuilt_right_to_left() -> None:
+    # Clal 2909 p.1: the stream had "50% יקטנו ... בשיעור של75 ועד לגיל70".
+    from core.pdf_processing.reading_order import _visual_line
+
+    words = [_w(10, "50%"), _w(40, "של"), _w(70, "בשיעור"), _w(100, "יקטנו"),
+             _w(130, "75"), _w(160, "לגיל"), _w(190, "ועד"), _w(220, "70")]
+    assert _visual_line(words) == "70 ועד לגיל 75 יקטנו בשיעור של 50%"
+
+
+def test_latin_run_keeps_left_to_right_order() -> None:
+    from core.pdf_processing.reading_order import _visual_line
+
+    words = [_w(10, "Basal"), _w(60, "Cell"), _w(100, "Carcinoma"), _w(160, "מסוג"), _w(200, "עור"), _w(230, "סרטן")]
+    assert _visual_line(words) == "סרטן עור מסוג Basal Cell Carcinoma"
+
+
+def test_trailing_comma_attaches_to_its_word() -> None:
+    from core.pdf_processing.reading_order import _visual_line
+
+    words = [_w(10, "הסכום"), _w(40, ","), _w(50, "שרכשת"), _w(90, "15,000")]
+    assert _visual_line(words) == "15,000 שרכשת, הסכום"
