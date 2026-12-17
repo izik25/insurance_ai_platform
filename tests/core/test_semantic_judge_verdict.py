@@ -463,3 +463,17 @@ def test_extra_exclusion_label_is_not_left_half_stripped() -> None:
     assert "נוסף:" not in a
     assert b == ""
     assert shared_a.startswith("התאבדות")
+
+
+def test_extra_exclusion_joiner_with_yesh_is_stripped() -> None:
+    # Direct 62/03 vs Harel 481 (2026-12-17 re-judge): the reply wrote
+    # "ויש חריג נוסף – מקרה..." and the page showed "יש חריג: ויש חריג נוסף – ...".
+    from core.matching.semantic_judge import split_shared_clauses
+
+    a, _, _, _ = split_shared_clauses(
+        "יש חריג: התאבדות המבוטח בשנה הראשונה, ויש חריג נוסף – מקרה שבו המוטב גרם במתכוון למוות.",
+        "חריג: התאבדות המבוטח בשנת הביטוח הראשונה.",
+        "חריגים",
+    )
+    assert "ויש" not in a and "נוסף" not in a
+    assert "המוטב גרם במתכוון למוות" in a
