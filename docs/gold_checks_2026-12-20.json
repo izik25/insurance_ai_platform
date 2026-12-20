@@ -230,6 +230,80 @@
     "יום ה?הולדת",
     "שיקול דעת"
    ]
+  },
+  {
+   "doc": "harel:harel/health/אפגרייד אקסטרה - ביטוח לכיסוי ניתוחים וטיפולים מחליפי ניתוח בישראל.pdf",
+   "name": "הראל 462",
+   "question_id": "base.cap_exists",
+   "pattern": "13 סכום ליחידה",
+   "must": [
+    "לכל התייעצות|להתייעצות"
+   ],
+   "must_not": [
+    "ל(?:שלוש|3)\\s+התייעצויות"
+   ]
+  },
+  {
+   "doc": "phoenix:phoenix/health/nispach-6786-0426.pdf",
+   "name": "הפניקס 6786",
+   "question_id": "base.cap_exists",
+   "pattern": "13 סכום ליחידה",
+   "must": [],
+   "must_not": [
+    "ל(?:שלוש|3)\\s+התייעצויות"
+   ]
+  },
+  {
+   "doc": "harel:harel/health/אפגרייד אקסטרה - ביטוח לכיסוי ניתוחים וטיפולים מחליפי ניתוח בישראל.pdf",
+   "name": "הראל 462",
+   "question_id": "surgeries.shaban_layer",
+   "pattern": "14 שכבת שב\"ן",
+   "must": [
+    "3,?000"
+   ],
+   "must_not": [
+    "^(?!.*(?:לא|אין|אינו|אינה)).*(?:חייב|נדרש)[^.;]{0,25}(?:לממש|למצות|חבר)"
+   ]
+  },
+  {
+   "doc": "menorah:menorah/health/ניתוחים-משלים-שבן-708-מונגש.pdf",
+   "name": "מנורה 708",
+   "question_id": "surgeries.shaban_layer",
+   "pattern": "14 שכבת שב\"ן",
+   "must": [
+    "חבר|לממש|למצות|מיצוי|משלים שב"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "clal:clal/life/שוהם-בפרמיה-משתנה-1394-1.pdf",
+   "name": "כלל 1394",
+   "question_id": "mortgage.beneficiary_split",
+   "pattern": "10 הפרש למוטב",
+   "must": [
+    "מוטב"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "menorah:menorah/life/ביטוח+חיים+אגב+הלוואה+לדיור+למבוטח+עם+מוגבלות+מקצרת+חיים-(1).pdf",
+   "name": "מנורה 319",
+   "question_id": "mortgage.beneficiary_split",
+   "pattern": "10 הפרש למוטב",
+   "must": [
+    "מוטב"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "menorah:menorah/life/ביטוח+חיים+אגב+הלוואה+לדיור+למבוטח+עם+מוגבלות+מקצרת+חיים-(1).pdf",
+   "name": "מנורה 319",
+   "question_id": "mortgage.target_population",
+   "pattern": "15 למי מיועד",
+   "must": [
+    "מוגבלות|מקצרת"
+   ],
+   "must_not": []
   }
  ],
  "matches": [
@@ -391,6 +465,46 @@
    "kind": "has_row",
    "pattern": "3 בנוסף מול מנוכה",
    "row_regex": "בנוסף|מבלי לגרוע|מנוכה|ינוכה|יקוזז|קיזוז",
+   "side_regex": null
+  },
+  {
+   "doc": "harel:harel/health/אפגרייד אקסטרה - ביטוח לכיסוי ניתוחים וטיפולים מחליפי ניתוח בישראל.pdf",
+   "name": "הראל 462",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "13 סכום ליחידה",
+   "row_regex": null,
+   "side_regex": "ל(?:שלוש|3)\\s+התייעצויות"
+  },
+  {
+   "doc": "phoenix:phoenix/health/nispach-6786-0426.pdf",
+   "name": "הפניקס 6786",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "13 סכום ליחידה",
+   "row_regex": null,
+   "side_regex": "ל(?:שלוש|3)\\s+התייעצויות"
+  },
+  {
+   "doc": "menorah:menorah/life/ביטוח+חיים+אגב+הלוואה+לדיור+למבוטח+עם+מוגבלות+מקצרת+חיים-(1).pdf",
+   "name": "מנורה 319",
+   "partner": "ayalon:ayalon/life/bh_1120_oct_2024.pdf",
+   "partner_name": "איילון 1120",
+   "kind": "has_row",
+   "pattern": "15 למי מיועד",
+   "row_regex": "מוגבלות|מקצרת|למי מיועד",
+   "side_regex": null
+  },
+  {
+   "doc": "menorah:menorah/life/ביטוח+חיים+אגב+הלוואה+לדיור+למבוטח+עם+מוגבלות+מקצרת+חיים-(1).pdf",
+   "name": "מנורה 319",
+   "partner": "phoenix:phoenix/life/300104337_0119.pdf",
+   "partner_name": "הפניקס 9629",
+   "kind": "has_row",
+   "pattern": "15 למי מיועד",
+   "row_regex": "מוגבלות|מקצרת|למי מיועד",
    "side_regex": null
   }
  ]
