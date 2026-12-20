@@ -133,3 +133,27 @@ def test_run_chunk_keeps_manual_fix_rows(document_id: str, monkeypatch) -> None:
         assert rows["base.cap_exists"].answer_text == "fixed by hand"
         assert rows["base.exclusions"].answer_text == "new model exclusions"
         assert rows["base.exceptions_to_exceptions"].status == "NOT_FOUND"
+
+
+def test_only_questions_replaces_just_those_answers(document_id: str) -> None:
+    # --only-questions (new questions added to the bank, 2026-12-20) must not
+    # delete the document's other answers or its additional findings.
+    with session_scope() as session:
+        session.add(DocumentAdditionalFinding(document_id=document_id, finding_text="kept finding"))
+    module = _load_script()
+    batch = QuestionAnswerBatch.model_validate(
+        {
+            "answers": [{"question_id": "base.events_limit", "status": "FOUND", "answer_text": "one event"}],
+            "additional_findings": [{"finding_text": "should not be added", "related_field": None, "evidence_page": None}],
+        }
+    )
+    module._save_result(document_id, batch, [_Question("base.events_limit")], None, {"base.events_limit"})
+    module._save_result(document_id, batch, [_Question("base.events_limit")], None, {"base.events_limit"})
+
+    with session_scope() as session:
+        rows = {r.question_id: r for r in session.query(DocumentQuestionAnswer).filter_by(document_id=document_id)}
+        assert set(rows) == {"base.cap_exists", "base.exclusions", "base.events_limit"}
+        assert rows["base.exclusions"].answer_text == "old model answer"
+        assert rows["base.events_limit"].answer_text == "one event"
+        findings = [f.finding_text for f in session.query(DocumentAdditionalFinding).filter_by(document_id=document_id)]
+        assert findings == ["kept finding"]

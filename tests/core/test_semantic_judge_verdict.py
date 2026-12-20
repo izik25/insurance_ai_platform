@@ -477,3 +477,41 @@ def test_extra_exclusion_joiner_with_yesh_is_stripped() -> None:
     )
     assert "ויש" not in a and "נוסף" not in a
     assert "המוטב גרם במתכוון למוות" in a
+
+
+def test_special_treatment_condition_count_is_not_a_narrower_event() -> None:
+    """2026-12-20: 2 of 4 conditions vs all 4 (Phoenix 191 vs Direct 198/01)."""
+    for reasoning in (
+        "אצל ביטוח ישיר די בכך שיתקיימו שניים מתוך ארבעה תנאים לטיפול מיוחד בחו\"ל, בעוד שבהפניקס נדרשים כל ארבעת התנאים במצטבר.",
+        "בכלל הכיסוי לטיפול מיוחד מותנה בכך שמתקיימים לפחות שניים מתוך ארבעה תנאים רפואיים, בעוד שב-AIG אין פירוט של תנאים.",
+        "אצל ביטוח ישיר די בשניים מתוך ארבעה תנאים, ובהפניקס כל ארבעת התנאים. ההבדלים העיקריים: בהפניקס יש מגבלת גיל סיום לקטינים.",
+    ):
+        v = JudgeVerdict(core_insured_event="narrower_in_a", core_payment_mechanism="same", reasoning=reasoning)
+        assert v.verdict == "same_coverage", reasoning
+    closed = JudgeVerdict(
+        core_insured_event="narrower_in_a", core_payment_mechanism="same",
+        reasoning="אצל מנורה רשימה סגורה של איברים, ונדרשים שניים מתוך ארבעה תנאים לטיפול מיוחד.",
+    )
+    assert closed.verdict == "different_coverage"
+
+
+def test_closed_list_of_providers_is_a_network_restriction() -> None:
+    """2026-12-20: Harel 462 vs Direct - "רשימה סגורה של נותני שירות"."""
+    v = JudgeVerdict(
+        core_insured_event="narrower_in_b", core_payment_mechanism="same",
+        reasoning="אצל הראל הכיסוי מוגבל לניתוחים שבוצעו אצל רופא או מוסד רפואי שיש למבטח עמו הסדר בלבד – כלומר, רשימה סגורה של נותני שירות.",
+    )
+    assert v.verdict == "same_coverage"
+
+
+def test_same_period_in_both_sides_is_not_a_difference() -> None:
+    """2026-12-20: "30 חודשים (900 ימים)" vs "30 חודשים מלאים" (mortgage)."""
+    from core.matching.semantic_judge import is_same_period_row
+
+    assert is_same_period_row("30 חודשים (900 ימים) מיום תחילת הביטוח.", "30 חודשים מלאים מיום תחילת הביטוח.", "תקופת אכשרה")
+    assert is_same_period_row("30 חודשים (2.5 שנים) מיום תחילת הכיסוי.", "30 חודשים מלאים מתאריך תחילת הביטוח.", "תקופת אכשרה")
+    assert is_same_period_row("30 חודשים (730 ימים) מיום תחילת הביטוח", "30 חודשים (900 ימים) מיום תחילת הביטוח", "תקופת אכשרה")
+    assert not is_same_period_row("30 חודשים מיום תחילת הביטוח", "24 חודשים מיום תחילת הביטוח", "תקופת אכשרה")
+    assert not is_same_period_row("90 יום מתחילת הביטוח", "90 יום ממועד האבחנה", "תקופת המתנה")
+    assert not is_same_period_row("אין תקופת אכשרה", "30 חודשים", "תקופת אכשרה")
+    assert not is_same_period_row("30 חודשים", "30 חודשים", "סכום הביטוח")

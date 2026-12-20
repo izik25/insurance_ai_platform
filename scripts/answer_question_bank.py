@@ -15,6 +15,11 @@ findings. Chunked + checkpointed like extract_documents.py.
 Usage: python scripts/answer_question_bank.py [--limit N] [--chunk-size N]
        [--company migdal,phoenix] [--category-prefix health.critical_illness]
        [--document-ids ID1,ID2 | --document-ids-file ids.txt] [--force]
+       [--only-questions QID1,QID2]
+
+--only-questions asks just those questions (e.g. ones newly added to the bank)
+and replaces only their answers: every other answer and the document's
+additional findings stay as they are. Use it with --force.
 """
 
 from __future__ import annotations
@@ -110,7 +115,10 @@ def _category_header(category_id: str) -> str:
 
 
 def _read_texts(
-    chunk: list[tuple[str, str, str]], settings: Settings, ocr_engine: TesseractEngine
+    chunk: list[tuple[str, str, str]],
+    settings: Settings,
+    ocr_engine: TesseractEngine,
+    only_questions: set[str] | None = None,
 ) -> dict[str, tuple[str, list[QuestionDef]]]:
     documents: dict[str, tuple[str, list[QuestionDef]]] = {}
     for index, (document_id, file_path, category_id) in enumerate(chunk, start=1):
@@ -118,8 +126,12 @@ def _read_texts(
         absolute_path = settings.raw_documents_dir / file_path
         try:
             text, _method = get_document_text(absolute_path, ocr_engine)
-            if text.strip():
-                questions = get_questions_for_category(category_id)
+            questions = get_questions_for_category(category_id)
+            if only_questions is not None:
+                questions = [q for q in questions if q.question_id in only_questions]
+            if not questions:
+                logger.info("No selected question applies to %s (%s); skipping", document_id, category_id)
+            elif text.strip():
                 documents[document_id] = (_category_header(category_id) + text, questions)
             else:
                 logger.warning("No text extracted for %s; skipping", document_id)
@@ -135,6 +147,7 @@ def _save_result(
     result: QuestionAnswerBatch,
     questions: list[QuestionDef],
     validation_notes: dict[str, str] | None = None,
+    only_questions: set[str] | None = None,
 ) -> None:
     scope_by_id = {}
     base_ids = {q.question_id for q in questions if q.question_id.startswith("base.")}
@@ -156,8 +169,12 @@ def _save_result(
         query = session.query(DocumentQuestionAnswer).filter_by(document_id=document_id)
         if protected:
             query = query.filter(DocumentQuestionAnswer.id.not_in([r.id for r in protected.values()]))
+        if only_questions is not None:
+            # A partial run (new questions only) replaces just those answers.
+            query = query.filter(DocumentQuestionAnswer.question_id.in_(only_questions))
         query.delete(synchronize_session=False)
-        session.query(DocumentAdditionalFinding).filter_by(document_id=document_id).delete()
+        if only_questions is None:
+            session.query(DocumentAdditionalFinding).filter_by(document_id=document_id).delete()
         for answer in result.answers:
             kept = protected.get(answer.question_id)
             if kept is not None:
@@ -186,7 +203,7 @@ def _save_result(
                 },
             )
             session.add(row)
-        for finding in result.additional_findings:
+        for finding in result.additional_findings if only_questions is None else []:
             session.add(
                 DocumentAdditionalFinding(
                     document_id=document_id,
@@ -203,7 +220,12 @@ def _save_result(
         session.merge(status)
 
 
-def _run_chunk(client: OpenAI, model: str, documents: dict[str, tuple[str, list[QuestionDef]]]) -> tuple[int, int]:
+def _run_chunk(
+    client: OpenAI,
+    model: str,
+    documents: dict[str, tuple[str, list[QuestionDef]]],
+    only_questions: set[str] | None = None,
+) -> tuple[int, int]:
     batch_id = submit_question_batch(client, model, documents)
     wait_for_batch(client, batch_id)
     expected = {doc_id: [q.question_id for q in questions] for doc_id, (_text, questions) in documents.items()}
@@ -244,7 +266,7 @@ def _run_chunk(client: OpenAI, model: str, documents: dict[str, tuple[str, list[
         # itself (idempotent re-run), keeping rows marked manual_fix. Deleting
         # them here first wiped every hand-verified correction on a --force
         # re-run (found 2026-12-10: 125 rows on the review-page documents).
-        _save_result(document_id, result, questions, validation_notes)
+        _save_result(document_id, result, questions, validation_notes, only_questions)
         saved += 1
     return saved, failed
 
@@ -255,8 +277,13 @@ def main() -> None:
     arg_parser.add_argument("--chunk-size", type=int, default=50)
     arg_parser.add_argument("--company", type=str, default=None, help="Comma-separated company_id list")
     arg_parser.add_argument("--category-prefix", type=str, default=None)
+    arg_parser.add_argument(
+        "--only-questions", type=str, default=None,
+        help="Comma-separated question ids: ask only these and replace only their answers",
+    )
     add_document_selection_args(arg_parser)
     args = arg_parser.parse_args()
+    only_questions = {q.strip() for q in args.only_questions.split(",") if q.strip()} if args.only_questions else None
 
     settings = get_settings()
     configure_logging(settings)
@@ -297,14 +324,14 @@ def main() -> None:
     total_failed = 0
     for chunk_index, chunk in enumerate(chunks, start=1):
         logger.info("Chunk %d/%d: reading text for %d documents...", chunk_index, len(chunks), len(chunk))
-        documents = _read_texts(chunk, settings, ocr_engine)
+        documents = _read_texts(chunk, settings, ocr_engine, only_questions)
 
         if not documents:
             logger.warning("Chunk %d/%d: no extractable text; skipping.", chunk_index, len(chunks))
             continue
 
         logger.info("Chunk %d/%d: submitting batch for %d documents...", chunk_index, len(chunks), len(documents))
-        saved, failed = _run_chunk(client, settings.extraction_model, documents)
+        saved, failed = _run_chunk(client, settings.extraction_model, documents, only_questions)
         total_saved += saved
         total_failed += failed
         logger.info(

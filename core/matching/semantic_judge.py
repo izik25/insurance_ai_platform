@@ -56,6 +56,11 @@ _MAX_RETRIES = 5
 # live in the smoke test); keeping it small also shrinks the per-request
 # token footprint against the account's TPM cap below.
 _MAX_TOKENS = 1200
+# A reply cut off at _MAX_TOKENS (finish_reason "length": 3/663 pairs once the
+# 2026-12-20 questions added more differences) is asked once more with this
+# limit. Raising _MAX_TOKENS itself would change every cache key and re-pay
+# the whole judge run; the longer reply is cached under the usual key.
+_MAX_TOKENS_ON_CUTOFF = 4000
 
 # The account's real limits for gpt-4.1-mini - concurrency alone isn't
 # enough to respect these; a request-count gate here would have looked fine
@@ -160,7 +165,9 @@ _SYSTEM_PROMPT = """\
 
 הבדלים בתקופות (אכשרה/המתנה/הישרדות), בסכומים ובאחוזים, בגילאי כניסה וסיום, \
 בחריגים ובכיסויים המשניים וההרחבות אינם משפיעים על שתי השאלות - אבל חובה לפרט \
-כל אחד מהם ב-material_differences.
+כל אחד מהם ב-material_differences. כך גם הבדלים בסיום הכיסוי אחרי תביעה, \
+במספר מקרי הביטוח ובזמן בין אירועים, בתקופת הנספח ובזכות המבטח לשנות תנאים, \
+בחריגי מחלה מלידה/תורשתית/מצב קודם ובחריגי תאונות, מלחמה ושירות צבאי.
 
 החזר גם נימוק בעברית (עד 3 משפטים) - זה "סיכום המוצר" שסוכן הביטוח קורא \
 ראשון:
@@ -216,6 +223,12 @@ _SYSTEM_PROMPT = """\
 אל תרשום אותו.
 - חריג התאבדות בשנה הראשונה הוא חריג, לא תקופת אכשרה - אל תציג אותו כהבדל \
 בתקופת אכשרה.
+- תקרה, תנאי או חריג שמופיעים בתשובות של שני הצדדים - גם בשאלה אחרת וגם בנוסח \
+אחיד שכל החברות מעתיקות (למשל "הוצאות אשפוז עד לתקרה של 30 ימי אשפוז כולל \
+אשפוז טרום-ניתוח", "המצטרפים לפוליסה עד גיל 70") - אינם הבדל. לעולם אל תכתוב \
+"אין תקרה" או "לא מוזכר" על צד שבתשובות שלו הנתון מופיע; כשאתה כותב נתון כזה, \
+העתק את המספר והנוסח כפי שהם בתשובה, בלי להמיר יחידות (30 חודשים נשארים 30 \
+חודשים).
 - הבדל בתנאים (למשל כמה מתוך רשימת תנאים נדרשים) - כתוב בכל צד במדויק כמה \
 תנאים נדרשים ופרט את כל התנאים, בלי "וכו'" או "למשל". כשבשני הצדדים אותו \
 מספר תנאים ואותם תנאים - זה אינו הבדל.
@@ -338,7 +351,15 @@ _WIDER_GEOGRAPHY_ONLY = re.compile(
 # "מוגבלות" only as a population ("אנשים עם מוגבלות"): "התייעצויות מוגבלות
 # בתקרה" blocked the in-network backstop for Harel 462 vs Direct 200/01.
 _SCOPE_NARROWING = re.compile(
-    r"רשימה סגורה|רשימת (?:ה)?ניתוחים|איברים מסוימים|ילדים|קטינים|(?:עם|בעלי) מוגבלות|אוכלוסי|רק סרטן|סוגי סרטן מסוימים"
+    # "רשימה סגורה של נותני שירות" is a provider restriction, not a closed
+    # list of surgeries (Harel 462 vs Direct, 2026-12-20).
+    r"רשימה סגורה(?! של (?:נותני|ספקי|רופאים|מוסדות))|רשימת (?:ה)?ניתוחים|איברים מסוימים|ילדים|קטינים|(?:עם|בעלי) מוגבלות|אוכלוסי|רק סרטן|סוגי סרטן מסוימים"
+)
+
+
+_CONDITIONS_COUNT_ONLY = re.compile(
+    r"(?:שניים|שני|2)\s+(?:לפחות\s+)?מ(?:תוך|ה)?\s*(?:ארבעה|4)?\s*(?:ה)?תנאים|כל\s+(?:ארבעת|4)\s+התנאים"
+    r"|(?:אין|ללא)\s+פירוט\s+(?:של\s+)?תנאים"
 )
 
 
@@ -571,6 +592,18 @@ class JudgeVerdict(BaseModel):
     def _derive_verdict(self) -> JudgeVerdict:
         if (
             self.core_insured_event in ("narrower_in_a", "narrower_in_b")
+            and _CONDITIONS_COUNT_ONLY.search(self.reasoning or "")
+            # Only the part that explains the core event: "גיל סיום לקטינים"
+            # among the listed differences is not a population restriction.
+            and not _SCOPE_NARROWING.search((self.reasoning or "").split("ההבדלים העיקריים")[0])
+        ):
+            # 2026-12-20: once the special-treatment-abroad conditions had
+            # their own question, the judge called "2 of 4 conditions" vs
+            # "all 4" narrower (Phoenix 191 vs Direct 198/01, 4 transplant
+            # pairs). A condition count is a difference, by the prompt's rule.
+            self.core_insured_event = "same"
+        elif (
+            self.core_insured_event in ("narrower_in_a", "narrower_in_b")
             and _NETWORK_ONLY.search(self.reasoning or "")
             and not _SCOPE_NARROWING.search(self.reasoning or "")
         ):
@@ -610,7 +643,7 @@ class JudgeVerdict(BaseModel):
             a, b, shared_a, shared_b = split_shared_clauses(
                 strip_guess_asides(d.document_a), strip_guess_asides(d.document_b), d.topic
             )
-            if (not a and not b) or is_near_identical_list_row(a, b, d.topic):
+            if (not a and not b) or is_near_identical_list_row(a, b, d.topic) or is_same_period_row(a, b, d.topic):
                 continue
             if shared_a or shared_b:
                 a = with_shared_note(a, shared_a, d.topic)
@@ -621,6 +654,36 @@ class JudgeVerdict(BaseModel):
             kept.append(d.model_copy(update={"document_a": a, "document_b": b}))
         self.material_differences = kept
         return self
+
+
+# 2026-12-20 re-judge: 8 mortgage rows "30 חודשים (900 ימים)" against
+# "30 חודשים מלאים" (the same period) were shown as qualifying-period
+# differences. A period row whose two sides give the same length, counted
+# from the same point, is not a difference.
+_PERIOD_TOPIC = re.compile(r"אכשרה|המתנה|הישרדות")
+_PERIOD_FIGURE = re.compile(r"(\d+(?:\.\d+)?)\s*(חודש|יום|ימים|ימי|שנה|שנים)")
+_PERIOD_NEGATIVE = re.compile(r"(?:^|\s)(?:אין|ללא|לא\s+(?:מוזכר|צוין|נקבע|קיימ))")
+_PERIOD_ANCHORS = (re.compile(r"תחילת|הצטרפות"), re.compile(r"אבחנ|קרות|גילוי|האירוע"))
+
+
+def _period_months(text: str) -> set[int]:
+    out = set()
+    # A bracketed conversion is the judge's own ("30 חודשים (730 ימים)"), not the appendix's.
+    main = re.sub(r"\([^)]*\)", " ", text)
+    for value, unit in _PERIOD_FIGURE.findall(main if _PERIOD_FIGURE.search(main) else text):
+        v = float(value)
+        months = v / 30 if unit in ("יום", "ימים", "ימי") else v * 12 if unit in ("שנה", "שנים") else v
+        out.add(round(months))
+    return out
+
+
+def is_same_period_row(a: str, b: str, topic: str) -> bool:
+    if not _PERIOD_TOPIC.search(topic or "") or _PERIOD_NEGATIVE.search(a) or _PERIOD_NEGATIVE.search(b):
+        return False
+    ma, mb = _period_months(a), _period_months(b)
+    if not ma or ma != mb:
+        return False
+    return all(bool(rx.search(a)) == bool(rx.search(b)) for rx in _PERIOD_ANCHORS)
 
 
 class JudgeAnswer(BaseModel):
@@ -1048,12 +1111,13 @@ async def judge_pair(
 
     estimated_tokens = _estimate_tokens(doc_a, doc_b)
     delay = 2.0
+    max_tokens = _MAX_TOKENS
     for attempt in range(_MAX_RETRIES):
         await rate_limiter.acquire(estimated_tokens)
         try:
             response = await client.chat.completions.create(
                 model=model,
-                max_tokens=_MAX_TOKENS,
+                max_tokens=max_tokens,
                 # Same pair, same answer: a re-run of the cancer pilot's 17
                 # dropped pairs flipped 3 verdicts at the default temperature.
                 temperature=0,
@@ -1077,6 +1141,10 @@ async def judge_pair(
                 new_responses[judge_request_key(model, doc_a, doc_b)] = message_text
             return verdict
         except ValidationError as exc:
+            if response.choices[0].finish_reason == "length" and max_tokens < _MAX_TOKENS_ON_CUTOFF:
+                logger.info("Judge reply cut off at %d tokens; asking again with %d", max_tokens, _MAX_TOKENS_ON_CUTOFF)
+                max_tokens = _MAX_TOKENS_ON_CUTOFF
+                continue
             logger.warning("Judge schema validation failed: %s", exc)
             return None
         except (RateLimitError, APIConnectionError, APIStatusError) as exc:
