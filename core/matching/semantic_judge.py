@@ -378,7 +378,10 @@ _CLOSED_ORGAN_OR_SURGERY_LIST = re.compile(
 # same on both sides is removed from both.
 # Sentences, or ", וכן ..." / ", וחריג נוסף ..." / ", בנוסף ..." additions -
 # never plain commas.
-_CLAUSE_PIECE = re.compile(r"(?:[^.;\n,]|,(?!\s*(?:ו[א-ת]|בנוסף)))+[.;\n,]*")
+# A dot between digits is a clause number ("סעיפים 11.1-11.2"), not a
+# sentence end: splitting there put "1-11.2;" on the page as its own clause
+# (agent audit 2026-12-20, Harel 481 vs Direct 62/03).
+_CLAUSE_PIECE = re.compile(r"(?:[^.;\n,]|(?<=\d)\.(?=\d)|,(?!\s*(?:ו[א-ת]|בנוסף)))+[.;\n,]*")
 _SIDE_LABEL = re.compile(r"^\s*(?:יש\s+(?:גם\s+)?חריג(?:ים)?|חריג(?:ים)?|קיים(?:ים|ת)?\s+חריג(?:ים)?)\s*:?\s*")
 _COLON_LABEL = re.compile(r"^\s*(?:יש\s+(?:גם\s+)?חריג(?:ים)?|חריג(?:ים)?|קיים(?:ים|ת)?\s+חריג(?:ים)?)\s*:\s*")
 _CLAUSE_JOINER = re.compile(
@@ -885,8 +888,26 @@ def suicide_exclusion_clause(info: DocumentJudgeInfo) -> str:
             piece = re.sub(r"^\s*\d{1,2}[.)]\s*", "", piece)
             piece = re.split(r"\s\((?:חריגים|ראה|סייג)", piece)[0].strip(" ,;.")
             if _SUICIDE.search(piece) and not _STATES_ABSENCE.search(piece):
-                return piece[:220].rstrip(" ,") + "."
+                return _suicide_items(piece)
     return ""
+
+
+_SHARED_CLAUSE_MAX = 220
+
+
+def _suicide_items(piece: str) -> str:
+    """Only the suicide item of a comma list ("חריגים: מלחמה, התאבדות בשנה
+    הראשונה, סמים") - the whole list was named as the shared exclusion and
+    cut mid-word (agent audit 2026-12-20)."""
+    body = re.sub(r"^[^:]{0,40}:\s*", "", piece) if ":" in piece[:42] else piece
+    items = [x.strip(" ,;.") for x in re.split(r",(?!\d)", body)]
+    if len(items) >= 3 or body is not piece:
+        picked = [x for x in items if _SUICIDE.search(x)]
+        if picked:
+            body = ", ".join(picked)
+    if len(body) > _SHARED_CLAUSE_MAX:
+        body = body[:_SHARED_CLAUSE_MAX].rsplit(" ", 1)[0]
+    return body.rstrip(" ,;-") + "."
 
 
 def name_unmentioned_shared_suicide(
@@ -902,10 +923,14 @@ def name_unmentioned_shared_suicide(
     if not (clause_a and clause_b):
         return differences
     out: list[MaterialDifference] = []
+    named = False
     for d in differences:
         topic = d.topic or ""
+        # Once is enough: Phoenix 191 vs AIG Medicare got the note on every
+        # exclusions row (agent audit 2026-12-20).
         if (
-            "חריג" in topic
+            not named
+            and "חריג" in topic
             and not re.search(r"סייג|לחריג|לא חל", topic)
             and not _SUICIDE.search(f"{d.document_a} {d.document_b}")
         ):
@@ -917,6 +942,7 @@ def name_unmentioned_shared_suicide(
                     "document_b": with_shared_note(b, clause_b, topic),
                 }
             )
+            named = True
         out.append(d)
     return out
 

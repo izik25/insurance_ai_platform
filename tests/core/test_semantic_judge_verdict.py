@@ -417,6 +417,48 @@ def test_shared_suicide_exclusion_named_when_the_judge_left_it_out() -> None:
     assert same.document_b == "אין חריג כזה"
 
 
+def test_shared_suicide_note_takes_only_the_suicide_item_once() -> None:
+    """Agent audit 2026-12-20: a comma-list exclusions answer was named whole
+    as the shared exclusion, cut mid-word, and on every exclusions row."""
+    from core.matching.semantic_judge import (
+        DocumentJudgeInfo,
+        JudgeAnswer,
+        MaterialDifference,
+        name_unmentioned_shared_suicide,
+        suicide_exclusion_clause,
+    )
+
+    def info(company: str, exclusions: str) -> DocumentJudgeInfo:
+        return DocumentJudgeInfo(
+            company_id=company, answers=[JudgeAnswer(question="מהם החריגים?", status="FOUND", answer=exclusions)]
+        )
+
+    listed = info("phoenix", "חריגים: מלחמה ופעולות איבה, התאבדות בתוך 12 חודשים מתחילת הביטוח, שימוש בסמים, " + "נהיגה בשכרות " * 30)
+    assert suicide_exclusion_clause(listed) == "התאבדות בתוך 12 חודשים מתחילת הביטוח."
+    long_clause = info("harel", "התאבדות " + "בתוך שנה מיום תחילת הביטוח או חידושו " * 10)
+    clause = suicide_exclusion_clause(long_clause)
+    assert len(clause) <= 221
+    assert clause.rstrip(".").split()[-1] in long_clause.answers[0].answer.split()  # no word cut in half
+    other = info("aig", "התאבדות תוך שנה")
+    rows = [
+        MaterialDifference(topic="חריגים", document_a="יש חריג: מוטב", document_b="אין חריג כזה"),
+        MaterialDifference(topic="חריג שהייה בחו\"ל", document_a="יש חריג", document_b="אין חריג כזה"),
+    ]
+    first, second = name_unmentioned_shared_suicide(rows, listed, other)
+    assert "חריג משותף" in first.document_a
+    assert "חריג משותף" not in second.document_a and second.document_b == "אין חריג כזה"
+
+
+def test_clause_split_keeps_section_numbers_whole() -> None:
+    """Harel 481: "סעיפים 11.1-11.2" showed as a clause "1-11.2;"."""
+    from core.matching.semantic_judge import split_shared_clauses
+
+    a = "חריגים: התאבדות בשנה הראשונה; חידוש לאחר ביטול לפי סעיפים 11.1-11.2"
+    b = "חריגים: התאבדות בתוך שנה"
+    kept_a, _, _, _ = split_shared_clauses(a, b, "חריגים")
+    assert "11.1-11.2" in kept_a and not kept_a.startswith("1-")
+
+
 def test_closed_surgery_list_in_answers_overrides_a_same_verdict() -> None:
     """Ayalon א"ל1 vs Direct 92/01 (2026-12-11): judge said "same", list not mentioned."""
     import json
