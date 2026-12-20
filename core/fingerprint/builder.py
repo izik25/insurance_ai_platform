@@ -300,6 +300,19 @@ def build_fingerprint(
     )
 
 
+# A question-bank answer that says the period does not exist.
+_NONE_ANSWER = re.compile(r"^\s*(?:אין|ללא|לא\s+קיימ(?:ת|ים|ות)?|לא\s+נקבע(?:ה)?)\s+(?:תקופת|בפוליסה|בנספח)")
+_SENTENCE = re.compile(r"[^.;\n]+")
+_FIRST_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+_NOT_THIS_PERIOD = {
+    slot: re.compile(rf"(?:ולא|אינ[הו]|לא)\s+(?:{word})") for slot, word in (
+        ("waiting", "תקופת המתנה|המתנה"),
+        ("qualifying", "תקופת אכשרה|אכשרה"),
+        ("survival", "תקופת הישרדות|הישרדות"),
+    )
+}
+
+
 def _unsupported_period_reason(
     slot: str,
     text: str,
@@ -315,11 +328,34 @@ def _unsupported_period_reason(
     if details_status in ("NOT_FOUND", "NOT_APPLICABLE"):
         return f"question bank found no {slot} period"
 
+    # Clal 1394 (page audit round 3): both answers FOUND "אין תקופת אכשרה" -
+    # the suicide clause they quote kept a 360-day "qualifying period" alive
+    # through the number check below.
+    for q in (exists_q, details_q):
+        answer = (answer_texts.get(q) or (None, None))[0] or ""
+        if _NONE_ANSWER.match(answer):
+            return f"question bank says there is no {slot} period"
+
     support_parts = [
         part for q in (exists_q, details_q) for part in answer_texts.get(q, ()) if part
     ]
     if not support_parts:
         return None
+    # AIG Extracare (round 3): the survival answer says "חי יותר מ-7 ימים ...
+    # 180 הימים הם תקופת האכשרה בין מקרה למקרה, ולא תקופת הישרדות" - when every
+    # sentence of the answers that names this day count says it is NOT this
+    # period, it is not.
+    first_number = _FIRST_NUMBER.search(text)
+    if first_number:
+        count = first_number.group(0)
+        answers = " ".join((answer_texts.get(q) or (None, None))[0] or "" for q in (exists_q, details_q))
+        naming = [
+            sentence
+            for sentence in _SENTENCE.findall(answers)
+            if re.search(rf"(?<![\d.,]){re.escape(count)}(?![\d.,]\d)", sentence)
+        ]
+        if naming and all(_NOT_THIS_PERIOD[slot].search(sentence) for sentence in naming):
+            return f"the question bank says {count} is not the {slot} period"
     support = " ".join(support_parts)
     if slot == "survival" and _DEATH_BENEFIT.search(support) and not _STAYS_ALIVE.search(support):
         return "a payment-on-death clause, not a survival period"

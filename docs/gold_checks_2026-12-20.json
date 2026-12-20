@@ -1,0 +1,397 @@
+{
+ "note": "Gold checks from the 2026-12-20 agent/page audits (rounds 1-3), every fact PDF-verified. Run scripts/eval_gold_set.py on FRESH model output (before reapply_manual_fixes.py) - see docs/rerun_runbook.md. 'pattern' = the systemic pattern number in docs/full_run_notes_agent_audit_2026-12-20.md §9.",
+ "qa": [
+  {
+   "doc": "aig:aig/health/qcqh0clr_extra-care-ביטוח-למחלות-קשות-בתוקף-החל-מ-01082023.pdf",
+   "name": "AIG AIG-EXTRACARE-2023.08",
+   "question_id": "base.age_limitations",
+   "pattern": "5 גיל סיום AIG",
+   "must": [
+    "\\b75\\b"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "aig:aig/health/qcqh0clr_extra-care-ביטוח-למחלות-קשות-בתוקף-החל-מ-01082023.pdf",
+   "name": "AIG AIG-EXTRACARE-2023.08",
+   "question_id": "base.survival_period_details",
+   "pattern": "5 הישרדות AIG",
+   "must": [
+    "\\b7\\s*(?:ימים|יום)"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "aig:aig/health/qcqh0clr_extra-care-ביטוח-למחלות-קשות-בתוקף-החל-מ-01082023.pdf",
+   "name": "AIG AIG-EXTRACARE-2023.08",
+   "question_id": "critical_illness.full_event_list",
+   "pattern": "2 רשימה מלאה",
+   "must": [
+    "סוכרת",
+    "צנתור"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-זהב-1.pdf",
+   "name": "הראל 466",
+   "question_id": "critical_illness.full_event_list",
+   "pattern": "2 רשימה מלאה",
+   "must": [
+    "מפרצת"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "phoenix:phoenix/health/nispach-5282-0425.pdf",
+   "name": "הפניקס 5282",
+   "question_id": "critical_illness.full_event_list",
+   "pattern": "2 רשימה מלאה",
+   "must": [
+    "מפרצת",
+    "גידול שפיר"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "migdal:migdal/health/25769_migdal_mazor_lesartan_mungash.pdf",
+   "name": "מגדל 2150, 2151, 541213507",
+   "question_id": "critical_illness.partial_offset",
+   "pattern": "3 בנוסף/מנוכה",
+   "must": [
+    "בנוסף|מבלי לגרוע"
+   ],
+   "must_not": [
+    "^\\s*(?:מנוכה|ינוכה|הפיצוי החלקי מנוכה)"
+   ]
+  },
+  {
+   "doc": "migdal:migdal/health/25770_polisa_mazor_murhav_mungash.pdf",
+   "name": "מגדל 2146, 2147, 2166, 2167, 541213208",
+   "question_id": "critical_illness.partial_offset",
+   "pattern": "3 בנוסף/מנוכה",
+   "must": [
+    "בנוסף|מבלי לגרוע"
+   ],
+   "must_not": [
+    "^\\s*(?:מנוכה|ינוכה|הפיצוי החלקי מנוכה)"
+   ]
+  },
+  {
+   "doc": "ayalon:ayalon/health/pol_529_oct_2024.pdf",
+   "name": "איילון 529",
+   "question_id": "critical_illness.partial_offset",
+   "pattern": "3 בנוסף/מנוכה",
+   "must": [
+    "מנוכה|ינוכה|ינוכו|בניכוי|יקוזז|יקוזזו|יופחת|מקוזז|קיזוז|הפחתת"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "phoenix:phoenix/health/nispach5630_0825.pdf",
+   "name": "הפניקס 5630",
+   "question_id": "critical_illness.partial_offset",
+   "pattern": "3 בנוסף/מנוכה",
+   "must": [
+    "מנוכה|ינוכה|ינוכו|בניכוי|יקוזז|יקוזזו|יופחת|מקוזז|קיזוז|הפחתת"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "phoenix:phoenix/health/nispach-5282-0425.pdf",
+   "name": "הפניקס 5282",
+   "question_id": "critical_illness.partial_offset",
+   "pattern": "3 בנוסף/מנוכה",
+   "must": [
+    "מנוכה|ינוכה|ינוכו|בניכוי|יקוזז|יקוזזו|יופחת|מקוזז|קיזוז|הפחתת"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-סרטן-1.pdf",
+   "name": "הראל 541",
+   "question_id": "critical_illness.partial_offset",
+   "pattern": "3 בנוסף/מנוכה",
+   "must": [
+    "מנוכה|ינוכה|ינוכו|בניכוי|יקוזז|יקוזזו|יופחת|מקוזז|קיזוז|הפחתת"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "clal:clal/life/שוהם-בפרמיה-משתנה-1394-1.pdf",
+   "name": "כלל 1394",
+   "question_id": "base.qualifying_period_details",
+   "pattern": "11 אין אכשרה",
+   "must": [
+    "^\\s*(?:אין|לא\\s+(?:קיימת|נקבעה|מוזכרת))"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "menorah:menorah/life/ביטוח+חיים+אגב+הלוואה+לדיור+למבוטח+עם+מוגבלות+מקצרת+חיים-(1).pdf",
+   "name": "מנורה 319",
+   "question_id": "base.qualifying_period_details",
+   "pattern": "11 אכשרה 30 חודשים",
+   "must": [
+    "30\\s*חודש"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "migdal:migdal/health/25769_migdal_mazor_lesartan_mungash.pdf",
+   "name": "מגדל 2150, 2151, 541213507",
+   "question_id": "base.qualifying_period_details",
+   "pattern": "1 ספרות משובשות",
+   "must": [
+    "\\b90\\b"
+   ],
+   "must_not": [
+    "\\b40\\s*(?:ימים|יום)"
+   ]
+  },
+  {
+   "doc": "clal:clal/health/20-1110-0526-nituhim-beisrael-vemahlifim_hangasha.pdf",
+   "name": "כלל 4253",
+   "question_id": "base.qualifying_period_details",
+   "pattern": "טקסט ישן משובש",
+   "must": [
+    "\\b90\\b",
+    "12\\s*חודש"
+   ],
+   "must_not": [
+    "90\\s*חודש"
+   ]
+  },
+  {
+   "doc": "clal:clal/life/שוהם-בפרמיה-משתנה-1394-1.pdf",
+   "name": "כלל 1394",
+   "question_id": "base.benefit_calculation",
+   "pattern": "10 הפרש למוטב",
+   "must": [
+    "מוטב"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "menorah:menorah/life/ביטוח+חיים+אגב+הלוואה+לדיור+למבוטח+עם+מוגבלות+מקצרת+חיים-(1).pdf",
+   "name": "מנורה 319",
+   "question_id": "base.benefit_calculation",
+   "pattern": "10 הפרש למוטב",
+   "must": [
+    "מוטב"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "directinsurance:directinsurance/health/9323.pdf",
+   "name": "ביטוח ישיר 216/02",
+   "question_id": "base.accident_war_military_exclusions",
+   "pattern": "8 גרעיני בלבד",
+   "must": [
+    "גרעינ"
+   ],
+   "must_not": [
+    "פעולות\\s+מלחמה|(?<!אין )חריג\\s+מלחמה",
+    "^\\s*(?:כן|יש|קיים)[^.;]*(?:פעול\\w*\\s+(?:מלחמ|איבה)|טרור)"
+   ]
+  },
+  {
+   "doc": "directinsurance:directinsurance/health/6372.pdf",
+   "name": "ביטוח ישיר 92/01",
+   "question_id": "base.events_limit",
+   "pattern": "7 החזר אשפוז מול פיצוי יומי",
+   "must": [
+    "1,?700",
+    "\\b300\\b"
+   ],
+   "must_not": [
+    "1,?700[^.;]{0,40}פיצוי יומי"
+   ]
+  },
+  {
+   "doc": "ayalon:ayalon/health/pol_1329_oct_2024.pdf",
+   "name": "איילון 1329",
+   "question_id": "base.exceptions_to_exceptions",
+   "pattern": "9 חריג לחריג",
+   "must": [
+    "בריאטרי"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "phoenix:phoenix/health/nispach5630_0825.pdf",
+   "name": "הפניקס 5630",
+   "question_id": "base.age_limitations",
+   "pattern": "12 גיל ביטוחי",
+   "must": [
+    "\\b75\\b"
+   ],
+   "must_not": [
+    "יום ה?הולדת",
+    "שיקול דעת"
+   ]
+  }
+ ],
+ "matches": [
+  {
+   "doc": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-זהב-1.pdf",
+   "name": "הראל 466",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "2 מקרה מלא מוצג לא מכוסה",
+   "row_regex": null,
+   "side_regex": "(?:מפרצת|גלגל העין|יותרת המוח)[^.;–\\n]{0,25}(?:לא\\s+(?:מוזכר|מכוס|נכלל|צוין)|אינ[הו]\\s+מכוס|אין)|(?:לא\\s+(?:מוזכר|מכוס|נכלל|צוין)|אינ[הו]\\s+מכוס|אין)[^.;–\\n]{0,25}(?:מפרצת|גלגל העין|יותרת המוח)"
+  },
+  {
+   "doc": "phoenix:phoenix/health/nispach-5282-0425.pdf",
+   "name": "הפניקס 5282",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "2 מקרה מלא מוצג לא מכוסה",
+   "row_regex": null,
+   "side_regex": "(?:מפרצת|גידול שפיר)[^.;–\\n]{0,25}(?:לא\\s+(?:מוזכר|מכוס|נכלל|צוין)|אינ[הו]\\s+מכוס|אין)|(?:לא\\s+(?:מוזכר|מכוס|נכלל|צוין)|אינ[הו]\\s+מכוס|אין)[^.;–\\n]{0,25}(?:מפרצת|גידול שפיר)"
+  },
+  {
+   "doc": "aig:aig/health/qcqh0clr_extra-care-ביטוח-למחלות-קשות-בתוקף-החל-מ-01082023.pdf",
+   "name": "AIG AIG-EXTRACARE-2023.08",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "2 מקרה מלא מוצג לא מכוסה",
+   "row_regex": null,
+   "side_regex": "(?:סוכרת|צנתור)[^.;–\\n]{0,25}(?:לא\\s+(?:מוזכר|מכוס|נכלל|צוין)|אינ[הו]\\s+מכוס|אין)|(?:לא\\s+(?:מוזכר|מכוס|נכלל|צוין)|אינ[הו]\\s+מכוס|אין)[^.;–\\n]{0,25}(?:סוכרת|צנתור)"
+  },
+  {
+   "doc": "aig:aig/health/qcqh0clr_extra-care-ביטוח-למחלות-קשות-בתוקף-החל-מ-01082023.pdf",
+   "name": "AIG AIG-EXTRACARE-2023.08",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "5 גיל סיום חסר",
+   "row_regex": null,
+   "side_regex": "(?:לא נקבע|ללא|אין)\\s+גיל\\s+סיום"
+  },
+  {
+   "doc": "aig:aig/health/qcqh0clr_extra-care-ביטוח-למחלות-קשות-בתוקף-החל-מ-01082023.pdf",
+   "name": "AIG AIG-EXTRACARE-2023.08",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "5 180 כהישרדות",
+   "row_regex": null,
+   "side_regex": "180[^.;]{0,40}הישרדות"
+  },
+  {
+   "doc": "directinsurance:directinsurance/health/9323.pdf",
+   "name": "ביטוח ישיר 216/02",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "8 חריג מלחמה מיוחס",
+   "row_regex": null,
+   "side_regex": "פעולות\\s+מלחמה|^(?!.*(?:אין|ללא|לא\\s)).*(?:מלחמה|טרור)"
+  },
+  {
+   "doc": "directinsurance:directinsurance/health/6372.pdf",
+   "name": "ביטוח ישיר 92/01",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "7 בית חולים פרטי כהגבלת רשת",
+   "row_regex": "הגבלת (?:ספקים|רשת)|ספקים בהסכם",
+   "side_regex": "פרטי"
+  },
+  {
+   "doc": "ayalon:ayalon/health/pol_1329_oct_2024.pdf",
+   "name": "איילון 1329",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "9 חריג השתלה רק אצל השותף",
+   "row_regex": "השתל",
+   "side_regex": "(?:לא\\s+(?:מוזכר|מכוס|נכלל|קיים|צוין)|^\\s*אין)"
+  },
+  {
+   "doc": "clal:clal/life/שוהם-בפרמיה-משתנה-1394-1.pdf",
+   "name": "כלל 1394",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "10 רק יתרת ההלוואה",
+   "row_regex": null,
+   "side_regex": "^(?!.*(?:הפרש|העודף|היתרה|מוטב נוסף|למוטבים|ליורשים)).*רק\\s+(?:את\\s+)?יתרת ההלוואה"
+  },
+  {
+   "doc": "menorah:menorah/life/ביטוח+חיים+אגב+הלוואה+לדיור+למבוטח+עם+מוגבלות+מקצרת+חיים-(1).pdf",
+   "name": "מנורה 319",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "10 רק יתרת ההלוואה",
+   "row_regex": null,
+   "side_regex": "^(?!.*(?:הפרש|העודף|היתרה|מוטב נוסף|למוטבים|ליורשים)).*רק\\s+(?:את\\s+)?יתרת ההלוואה"
+  },
+  {
+   "doc": "migdal:migdal/health/25769_migdal_mazor_lesartan_mungash.pdf",
+   "name": "מגדל 2150, 2151, 541213507",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "6 כיסוי שהוצג כהשתתפות עצמית",
+   "row_regex": "^השתתפות עצמית.*(?:סקר|400)",
+   "side_regex": null
+  },
+  {
+   "doc": "menorah:menorah/health/קרן-אור-טופ-903-מונגש.pdf",
+   "name": "מנורה 903",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "6 כיסוי שהוצג כהשתתפות עצמית",
+   "row_regex": "^השתתפות עצמית.*(?:פסיכולוג|פתולוג)",
+   "side_regex": null
+  },
+  {
+   "doc": "phoenix:phoenix/health/nispach5630_0825.pdf",
+   "name": "הפניקס 5630",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "12 גיל ביטוחי / שיקול דעת",
+   "row_regex": null,
+   "side_regex": "יום ה?הולדת|שיקול דעת"
+  },
+  {
+   "doc": "migdal:migdal/health/25769_migdal_mazor_lesartan_mungash.pdf",
+   "name": "מגדל 2150, 2151, 541213507",
+   "partner": "phoenix:phoenix/health/nispach5630_0825.pdf",
+   "partner_name": "הפניקס 5630",
+   "kind": "has_row",
+   "pattern": "3 בנוסף מול מנוכה",
+   "row_regex": "בנוסף|מבלי לגרוע|מנוכה|ינוכה|יקוזז|קיזוז",
+   "side_regex": null
+  },
+  {
+   "doc": "migdal:migdal/health/25769_migdal_mazor_lesartan_mungash.pdf",
+   "name": "מגדל 2150, 2151, 541213507",
+   "partner": "ayalon:ayalon/health/pol_529_oct_2024.pdf",
+   "partner_name": "איילון 529",
+   "kind": "has_row",
+   "pattern": "3 בנוסף מול מנוכה",
+   "row_regex": "בנוסף|מבלי לגרוע|מנוכה|ינוכה|יקוזז|קיזוז",
+   "side_regex": null
+  },
+  {
+   "doc": "migdal:migdal/health/25770_polisa_mazor_murhav_mungash.pdf",
+   "name": "מגדל 2146, 2147, 2166, 2167, 541213208",
+   "partner": "phoenix:phoenix/health/nispach-5282-0425.pdf",
+   "partner_name": "הפניקס 5282",
+   "kind": "has_row",
+   "pattern": "3 בנוסף מול מנוכה",
+   "row_regex": "בנוסף|מבלי לגרוע|מנוכה|ינוכה|יקוזז|קיזוז",
+   "side_regex": null
+  }
+ ]
+}

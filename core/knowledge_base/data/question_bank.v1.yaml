@@ -139,6 +139,20 @@ category_questions:
     - question_id: critical_illness.death_within_survival
       text_he: האם משולם פיצוי (מלא או מופחת) כשהמבוטח נפטר בתוך תקופת ההישרדות, ובאיזה שיעור או סכום?
       expected_type: text
+    # Added 2026-12-20 night (page audit round 3): the disease-definitions
+    # answer was a short summary (Harel 466: 281 chars, no disease names), so
+    # the judge wrote "not mentioned" for aneurysm / eyeball / benign brain
+    # tumour, which are FULL events there (and for juvenile diabetes / coronary
+    # angioplasty in AIG Extracare).
+    - question_id: critical_illness.full_event_list
+      text_he: מהי הרשימה המלאה של המחלות, הניתוחים והמצבים שמזכים בתשלום מלא (לא בפיצוי חלקי)? כתוב את שם כל אחד מהם, מופרדים בפסיקים, בלי ההגדרות, ואם יש קבוצות - לפי קבוצה.
+      expected_type: list
+    # Added 2026-12-20 night (round 3): "early cancer 20%" read the same in
+    # Migdal (paid in addition) and Ayalon/Phoenix/Harel (deducted from a
+    # later full payment) - the judge could not tell them apart.
+    - question_id: critical_illness.partial_offset
+      text_he: כשמשולם פיצוי חלקי (למשל סרטן מוקדם) ואחר כך אותו מצב מזכה בתשלום מלא - האם הפיצוי החלקי מנוכה מהתשלום המלא, או משולם בנוסף לו?
+      expected_type: text
 
   health.critical_illness.cancer:
     - question_id: critical_illness.disease_definitions
@@ -163,6 +177,10 @@ category_questions:
       expected_type: text
     - question_id: critical_illness.death_within_survival
       text_he: האם משולם פיצוי (מלא או מופחת) כשהמבוטח נפטר בתוך תקופת ההישרדות, ובאיזה שיעור או סכום?
+      expected_type: text
+    # Added 2026-12-20 night (round 3) - see the general category.
+    - question_id: critical_illness.partial_offset
+      text_he: כשמשולם פיצוי חלקי (למשל סרטן מוקדם) ואחר כך אותו מצב מזכה בתשלום מלא - האם הפיצוי החלקי מנוכה מהתשלום המלא, או משולם בנוסף לו?
       expected_type: text
 
   health.surgeries.israel:

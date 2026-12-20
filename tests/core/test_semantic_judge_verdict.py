@@ -557,3 +557,69 @@ def test_same_period_in_both_sides_is_not_a_difference() -> None:
     assert not is_same_period_row("90 יום מתחילת הביטוח", "90 יום ממועד האבחנה", "תקופת המתנה")
     assert not is_same_period_row("אין תקופת אכשרה", "30 חודשים", "תקופת אכשרה")
     assert not is_same_period_row("30 חודשים", "30 חודשים", "סכום הביטוח")
+
+
+# --- agent audit 2026-12-20 (page audit rounds 1-3) ---------------------------
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ("אין השתתפות עצמית.", "לא מוזכרת השתתפות עצמית בנספח."),
+        ("לא מוזכר", "אין"),
+        ("ללא תקופת המתנה", "לא נקבעה תקופת המתנה"),
+    ],
+)
+def test_both_sides_absent_is_not_a_difference(a: str, b: str) -> None:
+    from core.matching.semantic_judge import is_both_absent_row
+
+    assert is_both_absent_row(a, b)
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ("אין השתתפות עצמית.", "השתתפות עצמית של 500 ₪ לכל טיפול."),
+        ("אין השתתפות עצמית, למעט בטיפולי שיניים.", "לא מוזכרת השתתפות עצמית."),
+        ("אין תקופת המתנה; תקופת אכשרה 90 ימים.", "לא מוזכרת תקופת המתנה."),
+        ("אין תקרה", "התקרה היא 2 מיליון ₪"),
+        ("", "אין"),
+    ],
+)
+def test_absent_vs_real_content_is_kept(a: str, b: str) -> None:
+    from core.matching.semantic_judge import is_both_absent_row
+
+    assert not is_both_absent_row(a, b)
+
+
+def test_both_absent_row_is_dropped_from_the_verdict() -> None:
+    v = JudgeVerdict(
+        core_insured_event="same", core_payment_mechanism="same", reasoning="r",
+        material_differences=[
+            {"topic": "השתתפות עצמית", "document_a": "אין השתתפות עצמית.", "document_b": "לא מוזכרת השתתפות עצמית."},
+            {"topic": "תקרה", "document_a": "תקרה של 100,000 ₪.", "document_b": "תקרה של 200,000 ₪."},
+        ],
+    )
+    topics = [d.topic for d in v.material_differences]
+    assert topics == ["תקרה"]
+
+
+def test_list_answers_reach_the_judge_whole() -> None:
+    """Harel 466 (round 3): the judge saw a cut exclusions/event list and wrote
+    'not covered' for an event that sat past the 700-character cut."""
+    from core.matching.semantic_judge import (
+        _MAX_ANSWER_CHARS, DocumentJudgeInfo, JudgeAnswer, _format_side_v2,
+    )
+
+    long = "סרטן, " * 200  # 1200 characters
+    info = DocumentJudgeInfo(
+        company_id="harel",
+        answers=[
+            JudgeAnswer(question="מהי הרשימה המלאה של המחלות, הניתוחים והמצבים שמזכים בתשלום מלא?", status="FOUND", answer=long + "אלצהיימר"),
+            JudgeAnswer(question="מהם תנאי הזכאות?", status="FOUND", answer=long + "אלצהיימר"),
+        ],
+    )
+    text = _format_side_v2("צד א", info)
+    first, second = [line for line in text.splitlines() if line.startswith("- ")]
+    assert "אלצהיימר" in first
+    assert "אלצהיימר" not in second and len(second) < _MAX_ANSWER_CHARS + 100

@@ -139,7 +139,11 @@ def build_profile_input(
         text = f"[{answer.status}] {answer.question_id}"
         if answer.answer_text:
             text += f": {answer.answer_text}"
-        if answer.evidence_text and answer.status in ("FOUND", "AMBIGUOUS"):
+        # A hand-fixed answer (raw_response.manual_fix, PDF-verified) keeps the
+        # model's OLD quote - Menorah 319 said "30 חודשים" next to a quote of
+        # "12 חודשים" (2026-12-20 audit). The answer wins; drop the stale quote.
+        hand_fixed = isinstance(answer.raw_response, dict) and answer.raw_response.get("manual_fix")
+        if answer.evidence_text and answer.status in ("FOUND", "AMBIGUOUS") and not hand_fixed:
             text += f' (ציטוט: "{answer.evidence_text}")'
         lines.append(text)
 

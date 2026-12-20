@@ -180,7 +180,12 @@ def _save_result(
             if kept is not None:
                 kept.raw_response = {
                     **kept.raw_response,
-                    "latest_model_answer": {"status": answer.status, "answer_text": answer.answer_text},
+                    # answered_at lets scripts/eval_gold_set.py --since refuse an old shadow answer.
+                    "latest_model_answer": {
+                        "status": answer.status,
+                        "answer_text": answer.answer_text,
+                        "answered_at": datetime.now(UTC).isoformat(),
+                    },
                 }
                 continue
             row = DocumentQuestionAnswer(

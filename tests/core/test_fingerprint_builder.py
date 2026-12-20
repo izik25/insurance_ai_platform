@@ -328,3 +328,33 @@ def test_condition_specific_waiting_period_keeps_text_not_days() -> None:
     result = _build(_profile(waiting_period_text=text))
     assert result.waiting_period_days is None
     assert result.waiting_period_raw == text
+
+
+def test_none_answer_drops_a_period_quoted_from_another_clause() -> None:
+    # Clal 1394 (page audit round 3): both answers say "אין תקופת אכשרה"; the
+    # suicide clause they quote kept a 360-day qualifying period alive.
+    statuses = {"base.qualifying_period_exists": "FOUND", "base.qualifying_period_details": "FOUND"}
+    texts = {
+        "base.qualifying_period_exists": ("אין תקופת אכשרה בנספח.", "התאבד המבוטח תוך 12 חודשים"),
+        "base.qualifying_period_details": ("אין תקופת אכשרה; חריג התאבדות 12 חודשים.", "התאבד המבוטח תוך 12 חודשים"),
+    }
+    profile = _profile(qualifying_period_text="12 חודשים", waiting_period_text=None, survival_period_text=None)
+    assert _gated(profile, statuses, texts).qualifying_period_days is None
+
+
+def test_day_count_the_answer_says_is_not_this_period_is_dropped() -> None:
+    # AIG Extracare (round 3): survival is 7 days; 180 is the interval between events.
+    statuses = {"base.survival_period_details": "FOUND"}
+    texts = {"base.survival_period_details": (
+        "המבוטח חי יותר מ-7 ימים מהאבחנה. 180 הימים הם תקופת האכשרה בין מקרה למקרה, ולא תקופת הישרדות.",
+        "המבוטח חי תקופה העולה על 7 ימים",
+    )}
+    profile = _profile(waiting_period_text=None, survival_period_text="180 ימים")
+    assert _gated(profile, statuses, texts).survival_period_days is None
+
+
+def test_day_count_the_answer_confirms_is_kept() -> None:
+    statuses = {"base.survival_period_details": "FOUND"}
+    texts = {"base.survival_period_details": ("תקופת הישרדות של 7 ימים, ולא 30 ימים כמו בעבר.", "חי 7 ימים")}
+    profile = _profile(waiting_period_text=None, survival_period_text="7 ימים")
+    assert _gated(profile, statuses, texts).survival_period_days == 7

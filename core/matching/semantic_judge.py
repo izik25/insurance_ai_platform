@@ -232,6 +232,29 @@ _SYSTEM_PROMPT = """\
 - הבדל בתנאים (למשל כמה מתוך רשימת תנאים נדרשים) - כתוב בכל צד במדויק כמה \
 תנאים נדרשים ופרט את כל התנאים, בלי "וכו'" או "למשל". כשבשני הצדדים אותו \
 מספר תנאים ואותם תנאים - זה אינו הבדל.
+- מצב שמופיע אצל צד אחד ברשימת המחלות/המצבים שמזכים בתשלום מלא (למשל מפרצת \
+מוחית, גידול שפיר במוח, הסרת גלגל העין, סוכרת נעורים, צנתור כלילי) הוא מקרה \
+ביטוח מלא אצלו. לפני שאתה כותב "לא מוזכר", "לא מכוסה" או "פיצוי חלקי" על צד - \
+חפש את המצב בתשובות הרשימה, ההגדרות והאירועים המכוסים של אותו צד.
+- השתתפות עצמית או אחוז החזר שחלים על שירות נוסף (למשל 400 ₪ לבדיקות סקר, 80% \
+לטיפול פסיכולוגי) הם חלק מהכיסוי הנוסף. כתוב שורה על הכיסוי הזה ("בדיקות סקר \
+מכוסות... בהשתתפות 400 ₪" מול "לא מכוסות"), לא שורה בנושא "השתתפות עצמית".
+- פיצוי חלקי (סרטן מוקדם): כשאצל צד אחד הוא משולם בנוסף לתשלום המלא ואצל השני \
+מנוכה ממנו - זה הבדל, גם כשהשיעור זהה. כתוב שיעור ותקרה לכל מצב כפי שהם \
+בתשובות, בלי לאחד לטווח.
+- דרישה שהניתוח יבוצע בבית חולים פרטי או במרפאה פרטית בישראל אינה הגבלה לנותני \
+שירות בהסכם.
+- "אין" מול "לא מוזכר" (שני הצדדים בלי הנושא) אינו הבדל.
+- חריג מצב רפואי קודם שמפנה לתנאים הכלליים: כתוב "לפי התנאים הכלליים, המשך אינו \
+מפורט בנספח", לעולם לא "ללא הגבלת זמן".
+- "לאחר 3 שנים החברה לא תהיה זכאית לתרופות" (אי-גילוי) אינו חריג מצב רפואי \
+קודם. "תוך 30 יום מקבלת המסמכים" הוא מועד תשלום, לא תקופת הישרדות. מרווח בין \
+מקרה ביטוח לבא אחריו אינו תקופת הישרדות.
+- חריג לתגובה גרעינית / קרינה בלבד אינו חריג מלחמה. אל תייחס לצד חריג מלחמה \
+שאינו בתשובות שלו.
+- ביטוח משכנתא: כששני הצדדים משלמים את ההפרש שמעל יתרת ההלוואה למוטב (או למוטב \
+נוסף / ליורשים) - אין כאן הבדל, גם אם הניסוח שונה.
+- ניסוח של מסמכים לתביעה, או אותו חריג בניסוח שונה, אינו הבדל.
 """
 
 _JUDGE_JSON_SCHEMA = {
@@ -544,6 +567,24 @@ def is_near_identical_list_row(document_a: str, document_b: str, topic: str = ""
     return SequenceMatcher(None, a, b).ratio() >= _NEAR_SAME_RATIO
 
 
+# "אין תקופת אכשרה (מפורש בנספח)" against "לא מוזכרת תקופת אכשרה" (Clal 1394
+# vs Phoenix 7704, page audit round 3): neither side has the thing - not a
+# difference. Only whole-side negatives with no figure count; "אין חריג כזה"
+# against a side that HAS it never reaches here (that side is not negative).
+_ABSENT_SIDE = re.compile(
+    r"^\s*(?:אין|ללא|לא\s+(?:מוזכר|מוזכרת|מוזכרים|נמצא|נמצאה|צוין|צוינה|נקבע|נקבעה|קיים|קיימת|קיימים|מכוסה|הוזכר))(?![א-ת])"
+)
+_ABSENT_SIDE_BREAK = re.compile(r"[;:]|\d|\bאבל\b|\bאך\b|\bלמעט\b|\bפרט ל")
+
+
+def is_both_absent_row(document_a: str, document_b: str) -> bool:
+    def absent(text: str) -> bool:
+        text = (text or "").strip()
+        return bool(text) and bool(_ABSENT_SIDE.match(text)) and not _ABSENT_SIDE_BREAK.search(text)
+
+    return absent(document_a) and absent(document_b)
+
+
 def strip_guess_asides(text: str) -> str:
     return _GUESS_ASIDE.sub("", text or "")
 
@@ -646,7 +687,12 @@ class JudgeVerdict(BaseModel):
             a, b, shared_a, shared_b = split_shared_clauses(
                 strip_guess_asides(d.document_a), strip_guess_asides(d.document_b), d.topic
             )
-            if (not a and not b) or is_near_identical_list_row(a, b, d.topic) or is_same_period_row(a, b, d.topic):
+            if (
+                (not a and not b)
+                or is_near_identical_list_row(a, b, d.topic)
+                or is_same_period_row(a, b, d.topic)
+                or is_both_absent_row(a, b)
+            ):
                 continue
             if shared_a or shared_b:
                 a = with_shared_note(a, shared_a, d.topic)
@@ -731,6 +777,15 @@ _ANSWER_STATUS_HE = {
 # not 400: a cut answer can lose the early-cancer cap or the second
 # sub-coverage, and the judge then writes "not mentioned" (review round 2).
 _MAX_ANSWER_CHARS = 700
+# List answers run longer (exclusions up to ~1,200 chars on the page, 34 of
+# 78 over 700; the new full-event list): cut at 700, a disease or a "למעט"
+# at the end was lost and the judge wrote "not mentioned" (page audit round
+# 3, 2026-12-20).
+_LONG_ANSWER_QUESTIONS = (
+    "מהם החריגים", "מהם האירועים המכוסים", "רשימה המלאה", "מקרים שבהם חריג", "מקרה שהנספח מחריג",
+    "האם קיימת תקרה", "כיצד מחושב התגמול", "מוחרגים במפורש",
+)
+_MAX_LONG_ANSWER_CHARS = 2000
 # Question ids never shown to the judge: "are there special definitions?"
 # is answered with a list of term names, and the judge turned it into
 # differences the client could not use (review round 2, 2026-11-30).
@@ -824,8 +879,9 @@ def _format_side_v2(label: str, info: DocumentJudgeInfo) -> str:
     for item in info.answers:
         status = _ANSWER_STATUS_HE.get(item.status, item.status)
         answer = " ".join((item.answer or "").split())
-        if len(answer) > _MAX_ANSWER_CHARS:
-            answer = answer[:_MAX_ANSWER_CHARS] + "…"
+        limit = _MAX_LONG_ANSWER_CHARS if any(k in item.question for k in _LONG_ANSWER_QUESTIONS) else _MAX_ANSWER_CHARS
+        if len(answer) > limit:
+            answer = answer[:limit] + "…"
         lines.append(f"- {item.question} [{status}]" + (f": {answer}" if answer else ""))
     return "\n".join(lines)
 
