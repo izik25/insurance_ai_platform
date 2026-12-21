@@ -706,6 +706,137 @@
    "must_not": [
     "רשאי לשנות"
    ]
+  },
+  {
+   "doc": "aig:aig/health/qcqh0clr_extra-care-ביטוח-למחלות-קשות-בתוקף-החל-מ-01082023.pdf",
+   "name": "AIG Extra Care",
+   "question_id": "base.eligibility_conditions",
+   "pattern": "42 ספרות מופרדות בתו בלי רוחב נקראו הפוך (65 -> 56, 15 -> 51)",
+   "must": [
+    "65"
+   ],
+   "must_not": [
+    "(?<!\\d)56(?!\\d)"
+   ]
+  },
+  {
+   "doc": "aig:aig/health/qcqh0clr_extra-care-ביטוח-למחלות-קשות-בתוקף-החל-מ-01082023.pdf",
+   "name": "AIG Extra Care",
+   "question_id": "critical_illness.pre_existing_waiting",
+   "pattern": "42 ספרות מופרדות בתו בלי רוחב נקראו הפוך (65 -> 56, 15 -> 51)",
+   "must": [
+    "65"
+   ],
+   "must_not": [
+    "(?<!\\d)56(?!\\d)"
+   ]
+  },
+  {
+   "doc": "aig:aig/health/qcqh0clr_extra-care-ביטוח-למחלות-קשות-בתוקף-החל-מ-01082023.pdf",
+   "name": "AIG Extra Care",
+   "question_id": "base.termination_conditions",
+   "pattern": "42 ספרות מופרדות בתו בלי רוחב נקראו הפוך (65 -> 56, 15 -> 51)",
+   "must": [
+    "15 יום",
+    "75"
+   ],
+   "must_not": [
+    "51 יום"
+   ]
+  },
+  {
+   "doc": "aig:aig/health/qcqh0clr_extra-care-ביטוח-למחלות-קשות-בתוקף-החל-מ-01082023.pdf",
+   "name": "AIG Extra Care",
+   "question_id": "base.benefit_type",
+   "pattern": "43 סעיף שהוסתר בטקסט חלופי (ActualText) חסר בתשובה",
+   "must": [
+    "12 תשלומים חודשיים"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "aig:aig/health/qcqh0clr_extra-care-ביטוח-למחלות-קשות-בתוקף-החל-מ-01082023.pdf",
+   "name": "AIG Extra Care",
+   "question_id": "critical_illness.second_event_conditions",
+   "pattern": "44 מקרה ביטוח נוסף בלי הגבלות לפי קבוצת מחלות",
+   "must": [
+    "קבוצה 2",
+    "קבוצה 3",
+    "סרטן חוזר"
+   ],
+   "must_not": [
+    "לא מסתיים"
+   ]
+  },
+  {
+   "doc": "aig:aig/health/qcqh0clr_extra-care-ביטוח-למחלות-קשות-בתוקף-החל-מ-01082023.pdf",
+   "name": "AIG Extra Care",
+   "question_id": "critical_illness.repeat_compensation",
+   "pattern": "44 מקרה ביטוח נוסף בלי הגבלות לפי קבוצת מחלות",
+   "must": [
+    "קבוצה 2",
+    "קבוצה 3"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "aig:aig/health/qcqh0clr_extra-care-ביטוח-למחלות-קשות-בתוקף-החל-מ-01082023.pdf",
+   "name": "AIG Extra Care",
+   "question_id": "base.policy_term_renewal",
+   "pattern": "45 כלל: 'המבטח רשאי לשנות' נשאר כשהמסמך אומר 'בתנאים שונים'",
+   "must": [
+    "שנתיים",
+    "בתנאים שונים"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "harel:harel/health/גילוי-נאות-כיסוי-לניתוחים-ולטיפולים-מחליפי-ניתוח-בישראל-מהשקל-הראשון.pdf",
+   "name": "הראל 515",
+   "question_id": "base.benefit_type",
+   "pattern": "38 השתתפות עצמית שהמבוטח משלם הוצגה כהחזר או פיצוי",
+   "must": [
+    "שיפוי"
+   ],
+   "must_not": [
+    "פיצוי[^.;]{0,20}החזר השתתפות"
+   ]
+  },
+  {
+   "doc": "harel:harel/health/גילוי-נאות-כיסוי-לניתוחים-ולטיפולים-מחליפי-ניתוח-בישראל-מהשקל-הראשון.pdf",
+   "name": "הראל 515",
+   "question_id": "surgeries.reimbursement_or_indemnity",
+   "pattern": "38 השתתפות עצמית שהמבוטח משלם הוצגה כהחזר או פיצוי",
+   "must": [
+    "שיפוי"
+   ],
+   "must_not": [
+    "החזר השתתפות עצמית"
+   ]
+  },
+  {
+   "doc": "harel:harel/health/גילוי-נאות-כיסוי-לניתוחים-ולטיפולים-מחליפי-ניתוח-בישראל-מהשקל-הראשון.pdf",
+   "name": "הראל 515",
+   "question_id": "base.policy_term_renewal",
+   "pattern": "24 זכות המבטח לשנות תנאים מומצאת",
+   "must": [
+    "שנתיים"
+   ],
+   "must_not": [
+    "רשאי לשנות"
+   ]
+  },
+  {
+   "doc": "harel:harel/health/גילוי-נאות-כיסוי-לניתוחים-ולטיפולים-מחליפי-ניתוח-בישראל-מהשקל-הראשון.pdf",
+   "name": "הראל 515",
+   "question_id": "surgeries.provider_restrictions",
+   "pattern": "39 תקרת התייעצות אצל רופא שלא בהסדר הוצגה כהגבלה להסדר",
+   "must": [
+    "שאין לגביו הסדר|שלא בהסדר"
+   ],
+   "must_not": [
+    "הסדר ניתוח או הסדר התייעצות\\.?$"
+   ]
   }
  ],
  "matches": [
@@ -1098,6 +1229,46 @@
    "pattern": "41 חריג מום מלידה מומצא",
    "row_regex": "מלידה|מולד",
    "side_regex": "קיים חריג"
+  },
+  {
+   "doc": "aig:aig/health/qcqh0clr_extra-care-ביטוח-למחלות-קשות-בתוקף-החל-מ-01082023.pdf",
+   "name": "AIG Extra Care",
+   "partner": "*",
+   "partner_name": "כל ההשוואות",
+   "kind": "no_row",
+   "pattern": "44 מקרה ביטוח נוסף בלי הגבלות לפי קבוצת מחלות",
+   "row_regex": "מקרה נוסף|מקרי ביטוח|חוזר|סיום הכיסוי לאחר",
+   "side_regex": "ללא הגבלת מספר|כל מקרה נוסף מזכה"
+  },
+  {
+   "doc": "aig:aig/health/qcqh0clr_extra-care-ביטוח-למחלות-קשות-בתוקף-החל-מ-01082023.pdf",
+   "name": "AIG Extra Care",
+   "partner": "*",
+   "partner_name": "כל ההשוואות",
+   "kind": "no_row",
+   "pattern": "43 סעיף שהוסתר בטקסט חלופי (ActualText) חסר בתשובה",
+   "row_regex": "חודשי",
+   "side_regex": "ללא פירוט"
+  },
+  {
+   "doc": "harel:harel/health/גילוי-נאות-כיסוי-לניתוחים-ולטיפולים-מחליפי-ניתוח-בישראל-מהשקל-הראשון.pdf",
+   "name": "הראל 515",
+   "partner": "*",
+   "partner_name": "כל ההשוואות",
+   "kind": "no_row",
+   "pattern": "40 'לא מוזכר' במסמך גילוי נאות (תמצית) הוצג כהבדל",
+   "row_regex": "מלחמה|חריג|הגדרת|גיל|אביזר|פיצוי חד-פעמי במוות",
+   "side_regex": "^(?:לא מוזכר|לא נמצא|לא מוזכרים|לא צוין|לא מפורטים)"
+  },
+  {
+   "doc": "harel:harel/health/גילוי-נאות-כיסוי-לניתוחים-ולטיפולים-מחליפי-ניתוח-בישראל-מהשקל-הראשון.pdf",
+   "name": "הראל 515",
+   "partner": "*",
+   "partner_name": "כל ההשוואות",
+   "kind": "no_row",
+   "pattern": "24 זכות המבטח לשנות תנאים מומצאת",
+   "row_regex": "תקופת הביטוח",
+   "side_regex": "רשאי לשנות"
   }
  ]
 }

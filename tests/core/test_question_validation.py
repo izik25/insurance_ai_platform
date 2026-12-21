@@ -657,11 +657,33 @@ def test_deductible_misread_as_a_refund_is_removed() -> None:
 
     doc = "בגין ביצוע ניתוח קיימת השתתפות עצמית בגובה 5,000 ₪ (צמוד), כמפורט בסעיף 4.5."
     answer = "שיפוי: הוצאות רפואיות עד התקרות; פיצוי: החזר השתתפות עצמית בגובה 5,000 ₪ צמוד למקרה ביטוח."
-    assert drop_unsupported_claims("base.benefit_type", answer, doc) == "שיפוי: הוצאות רפואיות עד התקרות"
+    assert drop_unsupported_claims("base.benefit_type", answer, doc) == "שיפוי: הוצאות רפואיות עד התקרות."
     real = doc + " המבטח ישפה את המבוטח בשל ההשתתפות העצמית ששילם בשב\"ן."
     assert drop_unsupported_claims("base.benefit_type", answer, real) == answer
     negated = "אין השתתפות עצמית, ולכן אין מקרים של ויתור או החזר השתתפות עצמית."
     assert drop_unsupported_claims("surgeries.deductible_waiver", negated, "ללא השתתפות עצמית 5,000") == negated
+
+
+def test_refund_without_amount_is_removed_only_when_the_document_has_no_refund() -> None:
+    """Harel 515 (audit 2026-12-21): a SHABAN product on the same disclosure page has a
+    5,000 deductible; the answer invented an amount-less "החזר השתתפות עצמית"."""
+    from core.questions.validation import drop_unsupported_claims
+
+    doc = ("ביטוח ניתוחים משלים שב\"ן כולל השתתפות עצמית בגובה 5,000 ₪ (צמוד). "
+           "כיסוי לניתוח בניכוי השתתפות עצמית למקרה ביטוח.")
+    answer = "שיפוי: הוצאות ניתוח עד התקרות; פיצוי חד-פעמי: החזר השתתפות עצמית בגין ביטוח ניתוחים משלים שב\"ן."
+    assert drop_unsupported_claims("base.benefit_type", answer, doc) == "שיפוי: הוצאות ניתוח עד התקרות."
+    real = doc + " בניתוח שמומן בשב\"ן, תשלם החברה את ההשתתפות העצמית ששולמה."
+    assert drop_unsupported_claims("base.benefit_type", answer, real) == answer
+
+
+def test_template_change_sentence_kept_when_renewal_may_change_terms() -> None:
+    """AIG Extra Care 13.1: "החידוש יכול שיהיה באותם תנאים או בתנאים שונים"."""
+    from core.questions.validation import drop_unsupported_claims
+
+    doc = "אחת לשנתיים תחודש הפוליסה מאליה. החידוש יכול שיהיה באותם תנאים או בתנאים שונים."
+    answer = "מתחדשת אחת לשנתיים; המבטח רשאי לשנות את התנאים או דמי הביטוח בחידוש."
+    assert drop_unsupported_claims("base.policy_term_renewal", answer, doc) == answer
 
 
 def test_template_insurer_may_change_sentence_is_removed() -> None:

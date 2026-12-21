@@ -72,6 +72,24 @@ def test_trailing_comma_attaches_to_its_word() -> None:
     assert _visual_line(words) == "15,000 שרכשת, הסכום"
 
 
+def _chars(spec: list[tuple[str, float, float]]) -> dict:
+    return {"spans": [{"chars": [{"c": c, "bbox": (x0, 0.0, x1, 10.0)} for c, x0, x1 in spec]}]}
+
+
+def test_zero_width_tab_between_digits_keeps_the_number_whole() -> None:
+    """AIG Extra Care p.14: "פחות מ-65 שנים" is written "6\\t5\\t-" (zero-width tabs);
+    split in two, the digits came out right to left as "5 6" and the model read 56."""
+    from core.pdf_processing.reading_order import _line_text
+
+    line = _chars([("ש", 190, 195), ("נ", 185, 190), ("ה", 180, 185), (" ", 178, 180),
+                   ("6", 160.0, 164.7), ("\t", 164.7, 164.7), ("5", 164.9, 169.6), ("\t", 169.6, 169.6),
+                   ("ת", 172, 177), (" ", 177, 178)])
+    assert "65" in _line_text(line)
+    # between words a zero-width tab still separates them
+    words = _chars([("א", 50, 55), ("ב", 45, 50), ("\t", 45, 45), ("ג", 44.9, 39.9), ("1", 20, 25)])
+    assert "אב" in _line_text(words) and "אבג" not in _line_text(words)
+
+
 # --- two-column pages (agent audit 2026-12-21, Harel 541) -------------------
 
 def _line(text: str, x_right: float, y: float, char_w: float = 5.0) -> dict:

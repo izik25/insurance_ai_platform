@@ -355,6 +355,12 @@ _REFUND_OF_DEDUCTIBLE = re.compile(r"(?:פיצוי|החזר|שיפוי)\s*:?\s*(
 _DOC_REFUNDS_DEDUCTIBLE = re.compile(
     r"(?:החזר|שיפוי|ישפה|יחזיר|תחזיר|תשפה|להחזיר|לשפות)[^.\n]{0,60}השתתפות\s+(?:ה)?עצמית"
     r"|השתתפות\s+(?:ה)?עצמית[^.\n]{0,30}(?:ששולמה|ששילם|שנשא|ששולם)")
+# Any refund / reimbursement word near "השתתפות עצמית", either order (a wider net than
+# _DOC_REFUNDS_DEDUCTIBLE): with none, even an amount-less "החזר השתתפות עצמית" is invented
+# (Harel 515, audit 2026-12-21 - a SHABAN product on the same disclosure page has a deductible).
+_DOC_REFUND_WORD_NEAR = re.compile(
+    r"(?:החזר|שיפוי|ישפה|יחזיר|תחזיר|תשפה|להחזיר|לשפות|מימוש|מומשה)[^\n]{0,150}השתתפות\s+(?:ה)?עצמית"
+    r"|השתתפות\s+(?:ה)?עצמית[^\n]{0,150}(?:החזר|שיפוי|ישפה|יחזיר|תחזיר|תשפה|להחזיר|לשפות|ששולמה|ששילם|שנשא)")
 _NEGATED = re.compile(r"(?<![א-ת])(?:אין|לא|אינ[הו]|אינם|ללא)(?![א-ת])")
 _DETAILED_CLAIM = re.compile(r"הודעה|אישור|המפקח|רשות|סעיף|\d+\s*(?:יום|ימים|חודש)")
 _CONGENITAL_QUESTION = "base.congenital_preexisting_exclusions"
@@ -374,7 +380,9 @@ _INSURER_MAY_CHANGE_PART = re.compile(
     r"(?:לשנות|לעדכן)[^.;\n]*[.;]?")
 _DOC_MAY_CHANGE = re.compile(
     r"(?:רשאי|רשאית|זכאי|זכאית|זכות)[^.]{0,150}(?:לשנות|לעדכן|שינוי|עדכון|להתאים|ישתנ|ישונ)"
-    r"|(?:לשנות|לעדכן|שינוי|עדכון|ישתנ|ישונ)[^.]{0,150}(?:רשאי|רשאית|זכאי|זכאית)")
+    r"|(?:לשנות|לעדכן|שינוי|עדכון|ישתנ|ישונ)[^.]{0,150}(?:רשאי|רשאית|זכאי|זכאית)"
+    # AIG Extra Care 13.1 (audit 2026-12-21): "החידוש יכול שיהיה באותם תנאים או בתנאים שונים"
+    r"|בתנאים\s+(?:שונים|אחרים)")
 _BARE_NUMBER = re.compile(r"\s*(?:\d{1,2}[.)]|\(\d{1,2}\))\s*")
 
 
@@ -409,8 +417,13 @@ def drop_unsupported_claims(question_id: str, answer_text: str, document_text: s
 
         def misread(clause: str) -> bool:
             amounts = {n.replace(",", "") for n in _NUMBER.findall(clause)}
-            return bool(_REFUND_OF_DEDUCTIBLE.search(clause) and not _NEGATED.search(clause) and amounts & deductibles)
+            if not _REFUND_OF_DEDUCTIBLE.search(clause) or _NEGATED.search(clause):
+                return False
+            return bool(amounts & deductibles) or not _DOC_REFUND_WORD_NEAR.search(doc)
+        before = text
         text = _drop_clauses(text, misread)
+        if text and text != before and text[-1] not in ".?!":
+            text += "."
     if question_id == _RENEWAL_QUESTION and _INSURER_MAY_CHANGE.search(text) and not _DOC_MAY_CHANGE.search(doc):
         # the bare template sentence (it echoes the question); a clause with notice /
         # approval / section details is quoted from somewhere and stays

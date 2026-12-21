@@ -18,6 +18,20 @@ _LETTER_RE = re.compile(r"[A-Za-zא-ת]")
 _HEBREW_RE = re.compile(r"[א-ת]")
 _ACTUALTEXT_RATIO = 1.3
 _ACTUALTEXT_MARGIN = 100
+# A smaller hidden run (AIG Extra Care page 14: the whole monthly-benefit clause 4.1-4.2,
+# 288 letters, tagged as one space): read without ActualText only when that loses no
+# word the tagged reading has - on most such pages the tagged reading is the one in
+# logical order (audit 2026-12-21: 63 of 219 corpus pages qualify).
+_ACTUALTEXT_SMALL_GAP = 60
+_HEBREW_WORD_RE = re.compile(r"[א-ת]{2,}")
+
+
+def _keeps_all_words(page, flags: int) -> bool:
+    from collections import Counter
+
+    tagged = Counter(_HEBREW_WORD_RE.findall(page.get_text(flags=flags)))
+    untagged = Counter(_HEBREW_WORD_RE.findall(page.get_text(flags=flags | fitz.TEXT_IGNORE_ACTUALTEXT)))
+    return sum((tagged - untagged).values()) <= 0.02 * max(sum(tagged.values()), 1)
 
 
 class PdfDocument:
@@ -66,7 +80,9 @@ class PdfDocument:
                 untagged = len(_HEBREW_RE.findall(page.get_text(flags=flags | fitz.TEXT_IGNORE_ACTUALTEXT)))
             except Exception:  # noqa: BLE001 - keep PyMuPDF's default reading
                 tagged = untagged = 0
-            if untagged > tagged * _ACTUALTEXT_RATIO + _ACTUALTEXT_MARGIN:
+            if untagged > tagged * _ACTUALTEXT_RATIO + _ACTUALTEXT_MARGIN or (
+                untagged - tagged >= _ACTUALTEXT_SMALL_GAP and _keeps_all_words(page, flags)
+            ):
                 flags |= fitz.TEXT_IGNORE_ACTUALTEXT
                 logger.info("%s page %d: ActualText hides text, read without it", self.path.name, page_index + 1)
             self._text_flags[page_index] = flags

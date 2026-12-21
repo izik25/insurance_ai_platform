@@ -111,3 +111,38 @@ def test_page_index_out_of_range_raises(tmp_path: Path) -> None:
 def test_open_missing_file_raises(tmp_path: Path) -> None:
     with pytest.raises(PdfProcessingError):
         PdfDocument(tmp_path / "does_not_exist.pdf")
+
+
+class _FakePage:
+    """get_text: the ActualText reading unless TEXT_IGNORE_ACTUALTEXT is set."""
+
+    def __init__(self, tagged: str, untagged: str) -> None:
+        self.tagged, self.untagged = tagged, untagged
+
+    def get_text(self, flags: int = 0) -> str:
+        import fitz
+
+        return self.untagged if flags & fitz.TEXT_IGNORE_ACTUALTEXT else self.tagged
+
+
+def _doc_with(page) -> "PdfDocument":
+    from core.pdf_processing.document import PdfDocument
+
+    doc = PdfDocument.__new__(PdfDocument)
+    doc._doc = [page]
+    doc._text_flags = {}
+    doc.path = Path("fake.pdf")
+    return doc
+
+
+def test_small_actualtext_gap_is_read_without_actualtext_when_no_word_is_lost() -> None:
+    """AIG Extra Care p.14 (audit 2026-12-21): clause 4.1-4.2 (12 monthly payments) is
+    tagged with ActualText " " - 288 letters hidden, under the old 1.3x ratio."""
+    import fitz
+
+    base = "מקרה הביטוח וקבוצת המחלות המכוסות בפוליסה " * 30
+    hidden = "יהיה זכאי המבוטח לתשלום סכום קצבה חודשי למשך שנים עשר חודשים " * 2
+    assert _doc_with(_FakePage(base, base + hidden)).text_flags(0) & fitz.TEXT_IGNORE_ACTUALTEXT
+    # the untagged reading is in visual order (words reversed): keep ActualText
+    reversed_words = " ".join(w[::-1] for w in base.split())
+    assert not _doc_with(_FakePage(base, reversed_words + hidden)).text_flags(0) & fitz.TEXT_IGNORE_ACTUALTEXT

@@ -112,10 +112,22 @@ def _line_words(line: dict) -> list[Word]:
             words.append((x0, y0, x1, y1, "".join(c["c"] for c in current), 0, 0, len(words)))
             current.clear()
 
+    zero_width_gap = False
     for c in chars:
         if not c["c"].strip():
-            flush()
+            # A zero-width tab between two digits is not a space: AIG Extra Care
+            # writes "65" as "6\t5" (audit 2026-12-21), and split in two the
+            # digits came out right to left, "5 6" - the model read 56. Between
+            # words it still separates them.
+            if c["bbox"][2] - c["bbox"][0] > 0.05:
+                flush()
+            else:
+                zero_width_gap = True
             continue
+        if zero_width_gap:
+            zero_width_gap = False
+            if not (current and current[-1]["c"].isdigit() and c["c"].isdigit()):
+                flush()
         if current:
             p = current[-1]["bbox"]
             b = c["bbox"]
