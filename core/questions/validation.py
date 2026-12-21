@@ -331,6 +331,26 @@ def exceptions_from_exclusions(batch: QuestionAnswerBatch) -> str | None:
     return "\n".join(f"{item}." for item in found) if found else None
 
 
+_AGE_LIMIT_QUESTION = "base.age_limitations"
+# The policy term ("15 years from the start", "until the loan is repaid")
+# written as the age limit; only with no age wording at all (a corpus scan
+# found this one case among 4,678 age answers).
+_TERM_WORDING = re.compile(
+    r"(?:שנה|שנים|חודשים) מ(?:יום|מועד) תחילת|פ(?:י)?רעון ה?הלוואה|"
+    r"תקופת ה?ביטוח (?:היא|תסתיים|מסתיימת)|בחלוף \d+ שנ"
+)
+_AGE_WORDING = re.compile(r"גיל|מלא|הולדת|בגיר|קטין|ילד|\bבן\b|\bבת\b")
+# "חלק יחסי מיתרת ההלוואה כפי שנקבעה ביום תחילת הביטוח" when the document
+# defines the balance at the insured event.
+_WAR_QUESTION = "base.accident_war_military_exclusions"
+_WAR_WORD = re.compile(r"מלחמה(?!תי)|מלחמות")  # "חומר גרעיני מלחמתי" is about nuclear material
+_NO_WAR = re.compile(r"(?:אין|לא)[^.;]{0,40}מלחמה(?!תי)")  # already says there is none
+_HOSTILE_WORD = re.compile(r"איבה|טרור|לוחמה|פעולה צבאית|פעולות צבאיות|פעילות צבאית|מהומות|פלישה")
+_WAR_PHRASE = re.compile(r"\s*ו?(?:ל?פעולות\s+|ל?חריגי?\s+)?מלחמה(?!תי)")
+_BALANCE_AT_START = re.compile(r"(יתרת ה?הלוואה)\s+(?:כפי\s+)?ש?נקבעה\s+ב(?:יום|מועד)\s+תחילת\s+(?:תקופת\s+)?ה?ביטוח")
+_BALANCE_AT_EVENT = re.compile(r"יתרת ה?הלוואה[\s\S]{0,300}?במועד\s+קרות\s+מקרה\s+ה?ביטוח")
+
+
 def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str, str]:
     """Downgrades unsupported FOUND answers to AMBIGUOUS in place and returns
     {question_id: reason} for each one it changed."""
@@ -409,6 +429,43 @@ def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str
             if tidied and tidied != answer.answer_text:
                 answer.answer_text = tidied
                 reasons.setdefault(answer.question_id, "trimmed wording (lead-in / section numbers / base index)")
+
+        if (
+            answer.question_id == _AGE_LIMIT_QUESTION
+            and answer.status in ("FOUND", "AMBIGUOUS")
+            and answer.answer_text
+            and _TERM_WORDING.search(answer.answer_text)
+            and not _AGE_WORDING.search(answer.answer_text)
+        ):
+            # Direct 189/01 (pilot 2026-12-21, twice despite a prompt rule): "ends
+            # at loan repayment or after 15 years from the start" is the policy
+            # term, not an age limit.
+            reasons[answer.question_id] = f"changed {answer.status}->NOT_FOUND: the answer gives the policy term, not an age"
+            answer.status = "NOT_FOUND"
+            answer.answer_text = None
+            continue
+
+        if (
+            answer.question_id == _WAR_QUESTION
+            and answer.status in ("FOUND", "AMBIGUOUS")
+            and answer.answer_text
+            and _WAR_WORD.search(answer.answer_text)
+            and not _NO_WAR.search(answer.answer_text)
+            and not _WAR_WORD.search(document_text)
+            and not _HOSTILE_WORD.search(document_text)
+        ):
+            # Direct 216/02 (pilot 2026-12-21, despite a prompt rule): a nuclear-only
+            # exclusion ("חומר גרעיני מלחמתי") written as "exclusions for war".
+            cleaned = re.sub(r"[ \t]{2,}", " ", _WAR_PHRASE.sub("", answer.answer_text)).strip()
+            answer.answer_text = "אין חריג מלחמה בנספח. " + cleaned
+            reasons[answer.question_id] = "the document has no war exclusion: removed 'war' from the answer"
+
+        if answer.status in ("FOUND", "AMBIGUOUS") and answer.answer_text and _BALANCE_AT_START.search(answer.answer_text):
+            if _BALANCE_AT_EVENT.search(document_text):
+                # Direct 189/01: the loan balance is the one at the insured event
+                # (definition 2); only the insured proportion is fixed at the start.
+                answer.answer_text = _BALANCE_AT_START.sub(r"\1 במועד קרות מקרה הביטוח", answer.answer_text)
+                reasons[answer.question_id] = "loan balance is the one at the insured event, as the document defines it"
 
         if answer.status in ("FOUND", "AMBIGUOUS") and answer.answer_text:
             without_suicide = drop_suicide_exclusion_clauses(answer.question_id, answer.answer_text)

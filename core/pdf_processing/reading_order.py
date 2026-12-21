@@ -15,6 +15,10 @@ import re
 
 import fitz
 
+from core.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
 Word = tuple[float, float, float, float, str, int, int, int]
 
 
@@ -238,12 +242,24 @@ def _column_page_text(lines: list[dict], gutter: float, height: float) -> str:
     return "\n".join(out) + ("\n" if out else "")
 
 
-def visual_page_text(page) -> str:  # page: fitz.Page
+def visual_page_text(page, digit_suspects=None, digit_reader=None, digit_fixes=None, flags=None) -> str:  # page: fitz.Page
     """The page's text with each Hebrew line that holds a digit rebuilt from
     its characters' positions; every other line is kept exactly as PyMuPDF's
-    plain text has it. A two-column page is read column by column."""
-    blocks = [b for b in page.get_text("rawdict", flags=fitz.TEXTFLAGS_TEXT)["blocks"] if b.get("type") == 0]
+    plain text has it. A two-column page is read column by column. With
+    `digit_suspects` and `digit_reader`, digits the text layer maps wrongly
+    are first read again from the page image (core/pdf_processing/digit_repair)."""
+    blocks = [
+        b
+        for b in page.get_text("rawdict", flags=fitz.TEXTFLAGS_TEXT if flags is None else flags)["blocks"]
+        if b.get("type") == 0
+    ]
     lines = [line for block in blocks for line in block["lines"]]
+    if digit_suspects and digit_reader is not None:
+        from core.pdf_processing.digit_repair import repair_lines
+
+        changed = repair_lines(page, lines, digit_suspects, digit_reader, digit_fixes)
+        if changed:
+            logger.info("page %d: %d digits re-read from the page image", page.number + 1, changed)
     gutter = _find_gutter(lines, page.rect.width, page.rect.height)
     if gutter is not None:
         return _column_page_text(lines, gutter, page.rect.height)

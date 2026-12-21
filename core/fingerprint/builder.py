@@ -34,7 +34,7 @@ from core.questions.validation import STAYS_ALIVE
 # in v1 fingerprints.
 # v3: amounts and caps exclude sub-limits of a specific event, example figures
 # and any figure equal to the deductible (client review, 2026-11).
-FINGERPRINT_VERSION = "v3"
+FINGERPRINT_VERSION = "v4"
 
 # The (exists, details) question-bank pair behind each period field.
 _PERIOD_QUESTIONS = {
@@ -94,6 +94,66 @@ _SUB_LIMIT_MARKERS = re.compile(
     r"מוקדם|טרום|סוכרת|סכרת|ניסיוני|לדוגמה|לדוגמא|למשל|\d\s*%|אחוז|מסכום הביטוח"
     r"|התייעצות|חוות דעת|מלווה|שהיה|שהייה|לינה|הטסה|טיסה|טיסות|קצבה|גמלה|מומחה"
 )
+
+
+# The sum insured is set in the policy schedule, not printed in the appendix.
+_VARIABLE_SUM_MARKERS = re.compile(r"סכום ה?ביטוח|בדף פרטי הביטוח|במפרט|כנקוב ב|כמפורט ב")
+# A cap on the main benefit itself: a main-benefit noun next to a cap word,
+# either order ("סכום הביטוח לא יעלה על", "סכום מקסימום לפיצוי החודשי",
+# "תקרת פיצוי חודשית", "שיפוי מירבי"), not on one event or one extra service.
+_MAIN_NOUN = (
+    r"(?:סכום ה?ביטוח|סכומי ה?ביטוח|פיצוי(?:ים)? ה?חודשי|לפיצוי ה?חודשי|פיצוי חודשית|תשלום ה?חודשי|"
+    r"תגמול(?:י)? ה?סיעוד|תגמול ה?סיעודי|גמלה ה?חודשית|גמלת ה?סיעוד|שיפוי|"
+    r"(?<![א-ת])סך (?:כל )?ה?תגמולי|תגמולי ה?ביטוח|ל?תגמול(?:ים)?|כיסוי|שכר ה?מבוטח|ל?שכר|חודשית|"
+    r"סכום (?:ה?מרבי|ה?מירבי|ה?מקסימלי))"
+)
+_CAP_WORD = r"(?:לא יעלה|לא תעלה|אינו עולה|אינה עולה|מקסימלי|מקסימאלי|מקסימום|מרבי|מירבי|כוללת|הכולל|תקרת|תקרה)"
+_MAIN_CAP_MARKERS = re.compile(
+    rf"{_MAIN_NOUN}[^,.;]{{0,30}}{_CAP_WORD}|{_CAP_WORD}[^,.;]{{0,15}}{_MAIN_NOUN}|תקרה כוללת|סכום (?:ה?מרבי|ה?מירבי|ה?מקסימלי)"
+)
+# Context that makes a cap a special-case limit, never the main benefit.
+_SPECIAL_CASE_MARKERS = re.compile(
+    r"בנספח|מלחמה|איבה|טרור|מילואים|צבא|הריון|שיקום|חריג|במקרים|מקרים מסוימים|נסיע|הטסה|תותבות|"
+    r"ממשלתי|ממקור|ביטוח לאומי|מסולקת|השתלמות|קורס|הכשרה|תוספת|נוסף לפיצוי|סיוע בשינוי|פרמיה|"
+    r"התאמה|לא יפחת|מינימלי|מינימום|הוצאות רפואיות"
+)
+_AMOUNT_QUESTION = "base.insurance_amount_details"
+
+
+def _drop_event_sub_cap(
+    maximum_benefit: float | None,
+    amount_max: float | None,
+    caps: list[str],
+    all_caps: list[str],
+    answer_texts: dict[str, tuple[str | None, str | None]] | None,
+    adjustments: list[str],
+) -> float | None:
+    """When the sum insured is set in the schedule and has no figure in the
+    appendix, the largest fixed figure among the caps is an event amount
+    (catheterization 15,000, joint replacement 15,000, travel 54,000), not
+    the maximum benefit (Phoenix 5282, Ayalon 1346, Harel 466: agent audit
+    round 9, pattern 37). Only a cap worded as a cap on the main benefit
+    ("סכום הביטוח לא יעלה על", a monthly-compensation cap, "תקרה כוללת")
+    still counts."""
+    if maximum_benefit is None or amount_max is not None:
+        return maximum_benefit
+    amount_answer = ((answer_texts or {}).get(_AMOUNT_QUESTION) or (None, None))[0] or ""
+    if not _VARIABLE_SUM_MARKERS.search(" ".join(all_caps) + " " + amount_answer):
+        return maximum_benefit
+    main = [
+        parsed[0]
+        for parsed in (
+            parse_amount(c) for c in caps if _MAIN_CAP_MARKERS.search(c) and not _SPECIAL_CASE_MARKERS.search(c)
+        )
+        if parsed
+    ]
+    new = max(main, default=None)
+    if new != maximum_benefit:
+        adjustments.append(
+            f"maximum benefit {maximum_benefit:g} dropped (sum insured is set in the schedule; "
+            f"the figure is an event or service amount)" + (f", main-benefit cap {new:g} kept" if new is not None else "")
+        )
+    return new
 
 
 def _main_coverage_amounts(
@@ -250,6 +310,7 @@ def build_fingerprint(
     if amount_max is not None and maximum_benefit is not None and maximum_benefit < amount_max:
         adjustments.append(f"maximum benefit raised to the largest sum insured ({amount_max:g})")
         maximum_benefit = amount_max
+    maximum_benefit = _drop_event_sub_cap(maximum_benefit, amount_max, caps, profile.caps, answer_texts, adjustments)
 
     benefit_percentage = parse_percentage(profile.benefit_calculation)
 

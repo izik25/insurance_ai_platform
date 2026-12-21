@@ -575,3 +575,77 @@ def test_positive_answer_with_absence_evidence_is_still_checked() -> None:
     )
     validate_answers(batch, _DOCUMENT)
     assert batch.answers[0].status == "AMBIGUOUS"
+
+
+_DIRECT_189 = (
+    "יתרת ההלוואה - סכום הכסף שיהיה המבוטח חייב למלווה בגין ההלוואה במועד קרות מקרה הביטוח, "
+    "בהתאם ללוח הסילוקין. הפוליסה תסתיים במועד פרעון ההלוואה על ידי המבוטח או בחלוף 15 שנה "
+    "מיום תחילת הביטוח, לפי המוקדם מביניהם. 12 חודשי פיגור."
+)
+
+
+def test_policy_term_is_not_an_age_limit() -> None:
+    # Direct 189/01 (pilot 2026-12-21): the model wrote the term as the age limit twice.
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="base.age_limitations",
+            status="FOUND",
+            answer_text="תקופת הביטוח מסתיימת במועד פרעון ההלוואה או בחלוף 15 שנה מיום תחילת הביטוח, לפי המוקדם",
+            evidence_text="הפוליסה תסתיים במועד פרעון ההלוואה על ידי המבוטח או בחלוף 15 שנה",
+        ),
+        QuestionAnswerItem(
+            question_id="base.age_limitations",
+            status="FOUND",
+            answer_text="הכיסוי מסתיים בתום שנת הביטוח שבה מלאו למבוטח 75 שנים, ולא יאוחר מ-15 שנה מיום תחילת הביטוח.",
+            evidence_text="מלאו למבוטח 75 שנים",
+        ),
+    )
+    validate_answers(batch, _DIRECT_189 + " 75")
+    assert batch.answers[0].status == "NOT_FOUND"
+    assert batch.answers[1].status == "FOUND"
+
+
+def test_loan_balance_is_the_one_at_the_insured_event() -> None:
+    batch = _batch(
+        QuestionAnswerItem(
+            question_id="mortgage.payout_basis",
+            status="FOUND",
+            answer_text="משולם למוטב הבלתי חוזר חלק יחסי מיתרת ההלוואה כפי שנקבעה ביום תחילת תקופת הביטוח, כולל 12 חודשי פיגור.",
+            evidence_text="סכום הכסף שיהיה המבוטח חייב למלווה בגין ההלוואה במועד קרות מקרה הביטוח",
+        )
+    )
+    validate_answers(batch, _DIRECT_189)
+    assert batch.answers[0].answer_text == (
+        "משולם למוטב הבלתי חוזר חלק יחסי מיתרת ההלוואה במועד קרות מקרה הביטוח, כולל 12 חודשי פיגור."
+    )
+    # A document that fixes the balance at the start keeps the wording.
+    batch.answers[0].answer_text = "חלק יחסי מיתרת ההלוואה כפי שנקבעה ביום תחילת הביטוח."
+    validate_answers(batch, "יתרת ההלוואה ביום תחילת הביטוח לפי לוח הסילוקין.")
+    assert "כפי שנקבעה ביום תחילת" in batch.answers[0].answer_text
+
+
+def test_nuclear_only_exclusion_is_not_a_war_exclusion() -> None:
+    # Direct 216/02 (pilot 2026-12-21): "exclusions for accidents and war" over a nuclear-only list.
+    document = "החריגים: קרינה מייננת, זיהום רדיואקטיבי, תהליכים גרעיניים, חומר גרעיני מלחמתי או פסולת גרעינית."
+    answer = "קיימים חריגים לתאונות ופעולות מלחמה: קרינה מייננת, חומר גרעיני מלחמתי או פסולת גרעינית."
+    batch = _batch(QuestionAnswerItem(
+        question_id="base.accident_war_military_exclusions", status="FOUND",
+        answer_text=answer, evidence_text="חומר גרעיני מלחמתי",
+    ))
+    validate_answers(batch, document)
+    assert batch.answers[0].answer_text == (
+        "אין חריג מלחמה בנספח. קיימים חריגים לתאונות: קרינה מייננת, חומר גרעיני מלחמתי או פסולת גרעינית."
+    )
+    # A document with a war exclusion keeps the answer.
+    batch.answers[0].answer_text = answer
+    validate_answers(batch, document + " פעולות מלחמה או איבה.")
+    assert batch.answers[0].answer_text == answer
+
+
+def test_answer_that_already_denies_a_war_exclusion_is_kept() -> None:
+    answer = "אין פירוט בנספח לגבי חריגים למלחמה, איבה או שירות צבאי."
+    batch = _batch(QuestionAnswerItem(
+        question_id="base.accident_war_military_exclusions", status="FOUND", answer_text=answer, evidence_text="",
+    ))
+    validate_answers(batch, "אין תקופת אכשרה למקרה ביטוח הנובע באופן ישיר מתאונה.")
+    assert batch.answers[0].answer_text == answer

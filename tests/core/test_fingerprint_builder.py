@@ -358,3 +358,36 @@ def test_day_count_the_answer_confirms_is_kept() -> None:
     texts = {"base.survival_period_details": ("תקופת הישרדות של 7 ימים, ולא 30 ימים כמו בעבר.", "חי 7 ימים")}
     profile = _profile(waiting_period_text=None, survival_period_text="7 ימים")
     assert _gated(profile, statuses, texts).survival_period_days == 7
+
+
+def test_event_amount_is_not_the_maximum_when_sum_insured_is_in_the_schedule() -> None:
+    # Agent audit round 9 (pattern 37): Phoenix 5282's caps are all event
+    # amounts; the sum insured is set in the policy schedule.
+    caps = [
+        "צנתור כלילי טיפולי 15,000 ₪ לכל התקופה",
+        "ניתוח להחלפה מלאה/חלקית של מפרק ירך/ברך/כתף 15,000 ₪",
+        "סך תגמולי הביטוח הכולל לא יעלה על 100% מסכום הביטוח הנקוב בדף פרטי הביטוח",
+    ]
+    result = _build(_profile(amounts=[], caps=caps))
+    assert result.maximum_benefit is None
+    assert any("sum insured is set in the schedule" in a for a in result.raw_features["sanity_adjustments"])
+
+
+def test_main_benefit_cap_kept_when_sum_insured_is_in_the_schedule() -> None:
+    # A cap on the main benefit itself still counts; special-case caps
+    # (war, reserve duty, rehabilitation) never do.
+    caps = [
+        "תקרת פיצוי חודשית של 6,500 ש\"ח",
+        "תקרה מיוחדת של עד 20,000 ש\"ח לתוספת מצב סיעודי לתקופה של שנה אחת",
+        "תקרה של 16,500 ש\"ח לחודש בזמן שירות מילואים",
+        "הפיצוי החודשי כנקוב בדף פרטי הביטוח",
+    ]
+    assert _build(_profile(amounts=[], caps=caps)).maximum_benefit == 6500.0
+    caps = ["סכום ביטוח נוסף לא יעלה על 300,000 ₪", "סך סכומי הביטוח הנוספים לא יעלה על 600,000 ₪", "כמפורט בדף פרטי הביטוח"]
+    assert _build(_profile(amounts=[], caps=caps)).maximum_benefit == 600000.0
+
+
+def test_caps_untouched_when_the_appendix_prints_the_sum_insured() -> None:
+    caps = ["צנתור כלילי טיפולי 15,000 ₪", "כמפורט בדף פרטי הביטוח"]
+    result = _build(_profile(amounts=["סכום הביטוח 200,000 ₪"], caps=caps))
+    assert result.maximum_benefit == 200000.0

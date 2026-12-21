@@ -13,6 +13,7 @@ from pathlib import Path
 
 from core.models.enums import ExtractionMethod
 from core.ocr.engine import TesseractEngine
+from core.pdf_processing.digit_repair import apply_fixes
 from core.pdf_processing.document import PdfDocument
 from core.pdf_processing.rtl_repair import repair_page_text
 from core.utils.logging import get_logger
@@ -20,6 +21,27 @@ from core.utils.logging import get_logger
 logger = get_logger(__name__)
 
 _WHITESPACE_RUN = re.compile(r"[ \t]+")
+_HEBREW = re.compile(r"[א-ת]")
+# A page whose text is mostly drawn as vector shapes or pictures keeps only a
+# few real glyphs (headings), enough to pass has_text_layer: AIG Extra Care's
+# page 15 has 319 characters while its printed clause "עם הגיעו לגיל המרבי
+# ... דהיינו גיל 75" was never in the text (pilot 2026-12-21). A corpus scan
+# found 1,576 low-text pages with graphics; about 1 in 10 hid a full page.
+_LOW_TEXT_HEBREW = 400
+_MANY_DRAWINGS = 300
+_IMAGE_SHARE = 0.25  # a logo or signature is not a page of text
+_HIDDEN_TEXT_MARGIN = 200
+
+
+def _hebrew_count(text: str) -> int:
+    return len(_HEBREW.findall(text))
+
+
+def _may_hide_text(doc: PdfDocument, page_index: int, page_text: str) -> bool:
+    if _hebrew_count(page_text) >= _LOW_TEXT_HEBREW:
+        return False
+    image_share, drawings = doc.graphics_count(page_index)
+    return image_share > _IMAGE_SHARE or drawings > _MANY_DRAWINGS
 _BLANK_LINE_RUN = re.compile(r"\n{3,}")
 
 
@@ -48,7 +70,9 @@ def get_document_text(
     with pdftotext (core/pdf_processing/rtl_repair.py). Hebrew lines that mix
     in numbers are rebuilt in printed order: PyMuPDF's stream turned Clal
     2909's "מגיל ביטוחי 70 ועד לגיל 75 ... 50%" into "... של75 ועד לגיל70",
-    read as "from age 50" (client review round 6).
+    read as "from age 50" (client review round 6). Digits a broken font
+    table maps to the wrong character (Migdal 2150: "90" read as "40") are
+    read again from the page image (core/pdf_processing/digit_repair.py).
     """
     pages: list[str] = []
     used_ocr = False
@@ -56,7 +80,17 @@ def get_document_text(
     with PdfDocument(pdf_path) as doc:
         for page_index in range(doc.page_count):
             if doc.has_text_layer(page_index):
-                pages.append(repair_page_text(pdf_path, page_index, doc.extract_visual_text(page_index)))
+                visual = doc.extract_visual_text(page_index, repair_digits=True)
+                page_text = repair_page_text(pdf_path, page_index, visual)
+                if page_text is not visual and doc.digit_fixes.get(page_index):
+                    page_text = apply_fixes(page_text, doc.digit_fixes[page_index])
+                if _may_hide_text(doc, page_index, page_text):
+                    ocr_text = ocr_engine.run(doc.render_page_to_image(page_index)).text
+                    if _hebrew_count(ocr_text) > 3 * _hebrew_count(page_text) + _HIDDEN_TEXT_MARGIN:
+                        logger.info("%s page %d: text drawn as graphics, read by OCR", pdf_path.name, page_index + 1)
+                        page_text = ocr_text
+                        used_ocr = True
+                pages.append(page_text)
                 continue
 
             used_ocr = True
