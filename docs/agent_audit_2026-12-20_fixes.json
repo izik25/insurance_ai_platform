@@ -10,6 +10,46 @@
    "why": "2026-12-20 agent audit (post-judge QA fix): checked against the PDF text layer. Bariatric threshold was paraphrased wrongly (section 7.3.2)."
   },
   {
+   "document_id": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "question_id": "base.benefit_type",
+   "status": "FOUND",
+   "answer_text": "פיצוי חד-פעמי: תגמולי אבחון - סכום הביטוח באבחון סרטן.\nפיצוי חודשי: תגמולים חודשיים עד הסכום שבמפרט, במשך 12 חודשים מהאבחון, או כפיצוי חד-פעמי.\nפיצוי יומי: תגמולי אשפוז - סכום יומי כנקוב במפרט, מהיום הרביעי לאשפוז ועד 180 ימים.\nפיצוי לניתוח: סכום כנקוב במפרט, פעם אחת בתקופת הביטוח.",
+   "evidence_text": "תגמולי אבחון: ישולם כסכום חד פעמי; תגמולי חודשיים: סכום הביטוח המרבי שישולם למשך 12 חודשים או כפיצוי חד פעמי; תגמולי אשפוז: סכום יומי; תגמולי ניתוח: סכום ביטוח פעם אחת בלבד",
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): hospital and surgery benefits are fixed schedule amounts (compensation), not indemnity."
+  },
+  {
+   "document_id": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "question_id": "base.deductible_exists",
+   "status": "NOT_FOUND",
+   "answer_text": "אין השתתפות עצמית בנספח. תגמולי האשפוז משולמים החל מהיום הרביעי לאשפוז.",
+   "evidence_text": "תגמולי האשפוז ישולמו החל מהיום הרביעי לאשפוז",
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): 'paid from the 4th day' is not a deductible; it showed as a deductible difference vs Harel 541."
+  },
+  {
+   "document_id": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "question_id": "base.exceptions_to_exceptions",
+   "status": "FOUND",
+   "answer_text": "Squamous Cell Carcinoma של העור מוחרג, אלא אם התפשט לאיברים אחרים.\nמלנומה מוחרגת רק בעובי פחות מ-0.75 מ\"מ, עם פחות ממיטוזה אחת לממ\"ר וללא אולצרציות.\nCLL מוחרגת רק בספירה של פחות מ-10,000 לימפוציטים ובלי טיפול תרופתי; MGUS מוחרג רק בלי טיפול תרופתי.\nT cell lymphoma של העור מוחרג רק בנגעים שטחיים; המחלה מכוסה משהגיעה לשלב T CELL LY.\nמצב רפואי קודם שהמבוטח הודיע עליו בהצטרפות והמבטח לא סייג במפורש במפרט - מכוסה ללא סייג.",
+   "evidence_text": "מקרה הביטוח אינו כולל:\n1. גידולים המאובחנים כשינויים ממאירים של Carcinoma in Situ של צוואר הרחם CIN 1, CIN 2, CIN 3 או גידולים המאובחנים בהיסטולוגיה כטרום ממאירים\n2. מלנומה ממאירה בעובי פחות מ 0.75- מ\"מ, עם פחות ממיטוזה אחת לממ\"ר וללא (אולצרציות)\n3. מחלות עור מסוג Basal Cell Carcinoma וHyperkeratosis\nא. Squamous Cell Carcinoma מחלות עור מסוג אחרים אלא אם כן התפשטו לאיברים אחרים\n4. AIDS מחלות סרטניות מסוג סרקומה ע\"ש קפושי בנוכחות מחלת ה\n5. סרטן הערמונית המאובחן בהיסטולוגיה עד ל TNM Classifcation T2 No Mo (כולל) או לפי Gleason Score עד ל - 6 (כולל)\n6. לוקמיה לימפוציטית כרונית (C.L.L) עם ספירה של פחות מ 10,000 lymphocytes ul\n7. סרטן תירואיד שבו לא הוסרה כל הבלוטה ובלבד שהמבוטח לא מקבל טיפול תרופתי\n8. פוליפים במעי או בכיס השתן שאינם מחייבים פעולה רפואית מעבר לכריתה מקומית\n9. MGUS גמופתיה מוקדמת ובלבד שהמבוטח לא מקבל טיפול תרופתי\n10. T cell lymphoma של העור ובלבד שמדובר בנגעים שטחיים על פני העור בלבד",
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): the old answer listed the exclusions themselves and said they are 'covered under conditions'."
+  },
+  {
+   "document_id": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "question_id": "base.insured_event",
+   "status": "FOUND",
+   "answer_text": "אבחון מחלת סרטן (כהגדרתה בפוליסה, שאינה מהמצבים המוחרגים) על ידי רופא מומחה בישראל, בתוך תקופת הביטוח ולאחר תקופת האכשרה.",
+   "evidence_text": "מקרה הביטוח: מערכת עובדות ונסיבות כמתואר בפרק ב' בפוליסה זו על כל נספחיה, אשר בהתקיימה מקנה למבוטח תגמולי ביטוח מהמבטח",
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): the old answer was the generic definition 'מערכת עובדות ונסיבות'."
+  },
+  {
+   "document_id": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "question_id": "critical_illness.excluded_states",
+   "status": "FOUND",
+   "answer_text": "מקרה הביטוח אינו כולל:\n1. Carcinoma in Situ, כולל דיספלזיה ו-CIN 1, CIN 2, CIN 3 של צוואר הרחם, וגידולים טרום-ממאירים.\n2. מלנומה ממאירה בעובי פחות מ-0.75 מ\"מ, עם פחות ממיטוזה אחת לממ\"ר וללא אולצרציות.\n3. מחלות עור: Basal Cell Carcinoma ו-Hyperkeratosis; Squamous Cell Carcinoma - אלא אם התפשט לאיברים אחרים.\n4. סרקומה ע\"ש קפושי בנוכחות AIDS.\n5. סרטן ערמונית עד TNM T2 N0 M0 (כולל) או Gleason Score עד 6 (כולל).\n6. לוקמיה לימפוציטית כרונית (CLL) מסוג B cell עם ספירה של פחות מ-10,000 לימפוציטים, ובלבד שהמבוטח לא מקבל טיפול תרופתי.\n7. סרטן תירואיד שבו לא הוסרה כל הבלוטה.\n8. פוליפים במעי או בכיס השתן שאינם מחייבים פעולה רפואית מעבר לכריתה מקומית.\n9. MGUS (גמופתיה מוקדמת), ובלבד שהמבוטח לא מקבל טיפול תרופתי.\n10. T cell lymphoma של העור בנגעים שטחיים בלבד - המחלה מכוסה משהגיעה לשלב T CELL LY.",
+   "evidence_text": "מקרה הביטוח אינו כולל: גידולים המאובחנים כשינויים ממאירים של Carcinoma in Situ; מחלות עור מסוג Basal Cell Carcinoma וHyperkeratosis אלא אם כן התפשטו לאיברים אחרים; מלנומה ממאירה בעובי פחות מ 0.75- מ\"מ, עם פחות ממיטוזה אחת לממ'ר וללא אולצרציות; סרטן הערמונית המאובחן בהיסטולוגיה עד ל TNM Classifcation T2 No Mo - כולל או לפי Gleason Score עד ל - 6 כולל; לוקמיה לימפוציטית כרונית עם ספירה נמוכה; סרטן תירואיד שבו לא הוסרה כל הבלוטה; פוליפים במעי או בכיס השתן שאינם מחייבים פעולה רפואית מעבר לכריתה מקומית; MGUS גמופתיה מוקדמת של העור; T cell lymphoma בשלב שטחי בלבד",
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): PDF A.19 (image-checked): 'unless spread' belongs to SCC not BCC; SCC and Kaposi were missing; 'of the skin' belongs to T-cell lymphoma, not MGUS (mixed Hebrew/Latin line order)."
+  },
+  {
    "document_id": "aig:aig/health/ch4n0fie_פוליסת-ניתוחים-בישראל-משלים-שבן-בתוקף-החל-מ-092023.pdf",
    "question_id": "base.cap_exists",
    "status": "FOUND",
@@ -290,6 +330,14 @@
    "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Clal 2909 2.2.1-2.2.x: first condition is about the FIRST event."
   },
   {
+   "document_id": "clal:clal/health/20-1108-0624-hashtalot-vetipulim-meyuhadim_004.pdf",
+   "question_id": "base.policy_term_renewal",
+   "status": "FOUND",
+   "answer_text": "מתחדשת כל שנתיים. שינוי דמי הביטוח והתנאים, וביטול וסיום הביטוח - לפי הסעיפים המתאימים בתנאים הכלליים.",
+   "evidence_text": "סוג הביטוח\nמתחדשת כל שנתיים. ראה סעיפים \"שינוי דמי הביטוח ותנאים\" וסעיף \"ביטול הביטוח וסיום תקופת הביטוח\" לתנאים הכלליים.",
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): PDF refers to the general-conditions sections; written as a reference, not as an inferred right."
+  },
+  {
    "document_id": "clal:clal/health/20-1110-0526-nituhim-beisrael-vemahlifim_hangasha.pdf",
    "question_id": "base.benefit_calculation",
    "status": "FOUND",
@@ -522,6 +570,14 @@
    "why": "2026-12-20 agent audit (10 sampled pairs): PDF-verified hand fix."
   },
   {
+   "document_id": "hachshara:hachshara/health/i2fm1qa0_1765272820_השתלות_וטיפולים_מיוחדים_מחוץ_לישראל_532_מעודכן.pdf",
+   "question_id": "base.policy_term_renewal",
+   "status": "FOUND",
+   "answer_text": "תקופת הביטוח: לכל החיים, מתחדשת כל שנתיים (בהתאם לסעיף 6 לתנאים הכלליים לביטוח בריאות).",
+   "evidence_text": "לוח 1 – תמצית פרטי הפוליסה\nתקופת הביטוח\nלכל החיים, מתחדשת כל שנתיים (בהתאם לסעיף 6 לתנאים הכלליים לביטוח בריאות).",
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): PDF table 1; 'the insurer may change terms' was inferred."
+  },
+  {
    "document_id": "hachshara:hachshara/health/pbqpuk3d_מאבק-בסרטן.pdf",
    "question_id": "base.age_limitations",
    "status": "FOUND",
@@ -730,6 +786,14 @@
    "why": "2026-12-21 Harel 541 check (PDF-verified, protected rows): the round-6 number fix kept a scrambled-column answer that listed the EXCLUSIONS (melanoma, BCC, MGUS...) as 15% cover; PDF 2.1: only breast CIS or prostate surgery, deducted, once."
   },
   {
+   "document_id": "harel:harel/health/תנאי-פוליסת-השתלות-וטיפולים-מיוחדים-בחול-2.pdf",
+   "question_id": "base.policy_term_renewal",
+   "status": "FOUND",
+   "answer_text": "תקופת הביטוח של הנספח מתחדשת כל שנתיים, כמפורט בסעיף 10 לתנאים הכלליים.",
+   "evidence_text": "השתלות וטיפולים מיוחדים בחו\"ל מתחדשת כל שנתיים כמפורט בסעיף 10 לתכנית תנאים כלליים",
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): PDF says only 'renews every two years per section 10'; 'the insurer may change terms' was inferred."
+  },
+  {
    "document_id": "harel:harel/life/תנאי-פוליסת-ביטוח-חיים-להבטחת-המשכנתה.pdf",
    "question_id": "base.cap_exists",
    "status": "FOUND",
@@ -848,6 +912,14 @@
    "answer_text": "קיימת תקופת אכשרה של 30 חודשים מלאים.",
    "evidence_text": "תקופת אכשרה – תקופה רציפה של 12 חודשים מלאים אשר תחילתה בתאריך תחילת הביטוח, ואשר במהלכה לא יהיה כיסוי ביטוחי לפי פוליסה זו, ולא תהיה זכאות לקבלת סכום הביטוח בגין מקרה ביטוח שיארע במהלך אותה תקופה.",
    "why": "2026-12-20 agent audit (free-check round 3): mortgage qualifying periods corrected against the PDF."
+  },
+  {
+   "document_id": "migdal:migdal/health/23635_bituah_hashtalot_tipulim_hull.pdf",
+   "question_id": "base.policy_term_renewal",
+   "status": "FOUND",
+   "answer_text": "תקופת הביטוח היא 24 חודשים, ומתחדשת כל שנתיים כאמור בסעיף 7 לתנאים הכלליים לתכנית ביטוח בריאות. הפרמיה משתנה לפי קבוצת גיל עד גיל 66, ומגיל 66 ואילך קבועה.",
+   "evidence_text": "24חודשים ומתחדשת כל שנתיים כאמור בסעיף 7לתנאים הכלליים לתכנית ביטוח בריאות .\nהפרמיה משתנה לפי קבוצת גיל עד גיל .66 מגיל 66ואילך הפרמיה קבועה.",
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): PDF table 1; 'no explicit information on a right to change' created false renewal differences."
   },
   {
    "document_id": "migdal:migdal/health/25769_migdal_mazor_lesartan_mungash.pdf",
@@ -1104,6 +1176,38 @@
    "answer_text": "סכום הביטוח למקרה מוות נקוב בדף פרטי הביטוח ומשתנה לפי הנחת הריבית ולוח הסילוקין. הוא לא יעלה על 500,000 ₪ (נכון לספטמבר 2018, צמוד למדד המחירים לצרכן), או סכום גבוה יותר אם אושר מראש ובכתב. שיעור הכיסוי של יתרת ההלוואה הוא 50%, אלא אם אושר סכום ביטוח גבוה יותר.",
    "evidence_text": "הסכום הנקוב בדף פרטי הביטוח, המשתנה מעת לעת על פי הנחת הריבית ובהתאם ללוח הסילוקין ... סכום הביטוח המקסימאלי הינו ₪ 500,000 נכון לספטמבר 2018 צמוד למדד המחירים לצרכן, או סכום ביטוח גבוה יותר ככל שאישרה זאת החברה מראש ובכתב.",
    "why": "2026-12-20 agent audit (10 sampled pairs): PDF-verified hand fix."
+  },
+  {
+   "document_id": "phoenix:phoenix/life/7704_nispach_112020.pdf",
+   "question_id": "base.age_limitations",
+   "status": "NOT_FOUND",
+   "answer_text": "הנספח אינו קובע גיל כניסה או גיל סיום; הוא מגדיר רק את אופן חישוב הגיל (לפי היום הראשון לחודש תחילת הביטוח).",
+   "evidence_text": "גיל הכניסה של המבוטח הרשום בדף פרטי הביטוח נקבע על פי גילו ביום הראשון לחודש תחילת הביטוח... יחושב בשנים שלמות... לא צוין אחרת בתעודת הזהות, יחשב ה-1 בינואר ליום הולדת המבוטח",
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): an age-calculation definition is not an age limit."
+  },
+  {
+   "document_id": "phoenix:phoenix/life/7704_nispach_112020.pdf",
+   "question_id": "base.exclusions",
+   "status": "FOUND",
+   "answer_text": "התאבדות המבוטח בתוך שנה ממועד תחילת הביטוח, מיום חידוש הפוליסה או ממועד תחילת ביטוח סכום ביטוח מוגדל. מות המבוטח שנגרם בידי מוטב: הפניקס פטורה מתשלום למוטב זה, וחלקו משולם למוטבים האחרים (סעיף 3.3).",
+   "evidence_text": "הפניקס תהיה פטורה מתשלום תגמולי הביטוח אם מות המבוטח נגרם עקב התאבדותו בתוך שנה: 3.4.1 ממועד תחילת הביטוח. 3.4.2 מיום חידוש הפוליסה. 3.4.3 ממועד תחילת הביטוח של סכום ביטוח מוגדל",
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): PDF 3.3 beneficiary-caused death was missing; Hachshara 665's same clause showed as a difference."
+  },
+  {
+   "document_id": "phoenix:phoenix/life/7704_nispach_112020.pdf",
+   "question_id": "base.policy_term_renewal",
+   "status": "FOUND",
+   "answer_text": "תקופת הביטוח נקובה בדף פרטי הביטוח (עד תאריך \"תום הביטוח\"). הפרמיה משתנה כל שנה לפי טבלת השתנות הפרמיות שבדף פרטי הביטוח (לפי הגיל), וצמודה למדד. הפניקס אינה רשאית לשנות את התנאים שבהצעת הביטוח עד תום תקופת הביטוח (סעיף 2.3). אין חידוש תקופתי: \"חידוש\" בנספח הוא החזרה לתוקף של פוליסה שבוטלה בגלל אי-תשלום, תוך 3 חודשים, באותם תנאים וללא הצהרת בריאות; אחרי ביטול מסיבה אחרת - רק בהסכמת הפניקס.",
+   "evidence_text": "דף פרטי הביטוח כולל בין השאר תקופת הביטוח ותקופת התשלום... 5.1 הפרמיה המשולמת בגין נספח זה תשתנה על פי טבלת השתנות הפרמיות כמפורט בדף פרטי הביטוח... 7.4 בכל מקרה אחר של ביטול יהיה חידוש הפוליסה טעון הסכמתה בכתב של הפניקס",
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): PDF 2.3 forbids changing terms until the end of the period; section 7 is reinstatement, not renewal - the model wrote 'Phoenix may change terms on renewal' (the opposite)."
+  },
+  {
+   "document_id": "phoenix:phoenix/life/7704_nispach_112020.pdf",
+   "question_id": "mortgage.target_population",
+   "status": "FOUND",
+   "answer_text": "לווה משכנתא שהמלווה נרשם בפוליסה כמוטב בלתי חוזר. הקבלה לביטוח על סמך הצעה לביטוח והצהרת בריאות, בכפוף לחיתום לפי נוהלי הפניקס: היא רשאית לדחות את ההצעה או להציע הצעה נגדית תוך 3 חודשים (6 אם ביקשה נתונים נוספים).",
+   "evidence_text": "מבוטח: מי שחייו בוטחו ונרשם כמבוטח בדף פרטי הביטוח... הצעה לביטוח: טפסים שמולאו ונחתמו על ידי בעל הפוליסה והמבוטח בטרם קבלתו לביטוח... הצהרת בריאות: חלק בלתי נפרד מההצעה לביטוח ובה נתונים אודות מצב בריאותו, שמסר המבוטח להפניקס",
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): PDF 2.2: regular underwriting - 'without special underwriting' made a false difference vs Menorah 689."
   }
  ],
  "matches": [
@@ -1157,6 +1261,138 @@
     }
    ],
    "why": "2026-12-20 page audit round 3 (10 more appendices, PDF-verified): daily framing; provider row false."
+  },
+  {
+   "document_id": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "matched_document_id": "clal:clal/health/20-1075-0621-medical-pizuy-lesartan-giluy-naot_002-2.pdf",
+   "auditor_reasoning": "בשני הנספחים האירוע העיקרי הוא גילוי מחלת הסרטן במהלך תקופת הביטוח, לאחר תקופת אכשרה, לפי הגדרה דומה של סרטן, והתגמול העיקרי הוא פיצוי חד-פעמי בסכום הביטוח שנקבע. פיצוי חלקי לסרטן מוקדם יש רק אצל כלל: 15% מסכום הביטוח ועד 50,000 ₪, ורק אם טרם שולם פיצוי מלא. ההבדלים העיקריים: בכלל יש תקופת הישרדות של 14 יום, גיל סיום הכיסוי הוא 85 (לעומת 67 ב-AIG), בכלל הכיסוי מסתיים לאחר תשלום ראשון בלבד, וב-AIG יש גם פיצוי חודשי, אשפוז וניתוח (מעבר לפיצוי העיקרי).",
+   "material_differences": [
+    {
+     "topic": "תקופת הישרדות",
+     "document_a": "לא מוזכרת תקופת הישרדות בנספח.",
+     "document_b": "נדרשת תקופת הישרדות של 14 יום לאחר גילוי מחלת הסרטן או סרטן מוקדם."
+    },
+    {
+     "topic": "גיל סיום הכיסוי",
+     "document_a": "הכיסוי מסתיים בגיל 67 (או 18 לילד, המוקדם מביניהם).",
+     "document_b": "הכיסוי מסתיים בגיל 85."
+    },
+    {
+     "topic": "סיום הכיסוי לאחר תביעה",
+     "document_a": "הכיסוי מסתיים לאחר תשלום תגמולי אבחון, אך ניתן להמשיך ולקבל תגמולים חודשיים, אשפוז וניתוח בהתאם לתנאים.",
+     "document_b": "הכיסוי מסתיים לחלוטין לאחר תשלום תגמולי הביטוח בגין מקרה סרטן ראשון."
+    },
+    {
+     "topic": "כיסויים נוספים מעבר לפיצוי העיקרי",
+     "document_a": "כולל גם תגמולים חודשיים (עד 12 חודשים), תגמולי אשפוז (מהיום הרביעי ועד 180 ימים), ותגמולי ניתוח (פעם אחת בלבד).",
+     "document_b": "לא מכוסה בנספח."
+    },
+    {
+     "topic": "פיצוי לסרטן מוקדם",
+     "document_a": "לא מוזכר פיצוי לסרטן מוקדם.",
+     "document_b": "פיצוי חד פעמי בשיעור 15% מסכום הביטוח ועד 50,000 ₪, רק אם טרם שולם פיצוי מלא."
+    }
+   ],
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): AIG has no early-cancer payment; the text said both have it."
+  },
+  {
+   "document_id": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "matched_document_id": "directinsurance:directinsurance/health/9273.pdf",
+   "auditor_reasoning": "בשני הנספחים האירוע העיקרי הוא אבחון מחלת סרטן ממארת במהלך תקופת הביטוח, לאחר תקופת אכשרה, לפי הגדרה דומה של סרטן, ומנגנון התגמול העיקרי הוא פיצוי חד-פעמי בסכום הביטוח שנקבע במפרט. פיצוי חלקי לסרטן מוקדם (15% מסכום הביטוח, פעם אחת) יש רק אצל ביטוח ישיר. ההבדלים העיקריים: אצל AIG יש גם כיסויים נוספים (תגמולים חודשיים, אשפוז וניתוח), גיל סיום הכיסוי נמוך יותר (67 לעומת 75), אצל ביטוח ישיר יש תקופת הישרדות של 14 ימים, והכיסוי מסתיים לחלוטין אחרי תשלום התביעה הראשית.",
+   "material_differences": [
+    {
+     "topic": "כיסויים נוספים מעבר לפיצוי העיקרי",
+     "document_a": "יש כיסויים נוספים: תגמולים חודשיים עד 12 חודשים או כפיצוי חד פעמי, תגמולי אשפוז (מהיום הרביעי עד 180 ימים), תגמולי ניתוח (פעם אחת בלבד).",
+     "document_b": "אין כיסויים נוספים מעבר לפיצוי העיקרי, למעט פיצוי חלקי לסרטן מוקדם."
+    },
+    {
+     "topic": "גיל סיום הכיסוי",
+     "document_a": "הכיסוי מסתיים בגיל 67 (או 18 לילד, המוקדם מביניהם).",
+     "document_b": "הכיסוי מסתיים בתום שנת הביטוח שבה מלאו למבוטח 75 שנים."
+    },
+    {
+     "topic": "תקופת הישרדות",
+     "document_a": "לא קיימת תקופת הישרדות בנספח.",
+     "document_b": "קיימת תקופת הישרדות של 14 ימים לאחר אבחון המחלה."
+    },
+    {
+     "topic": "סיום הכיסוי לאחר תשלום תביעה עיקרית",
+     "document_a": "הכיסוי מסתיים עם אישור התביעה לתגמולי אבחון, אך ניתן להמשיך ולתבוע תגמולים חודשיים, אשפוז וניתוח בהתאם לתנאים.",
+     "document_b": "הפוליסה מסתיימת לחלוטין לאחר תשלום סכום הביטוח עקב קרות מקרה ביטוח."
+    },
+    {
+     "topic": "פיצוי חלקי לסרטן מוקדם",
+     "document_a": "לא מכוסה בנספח.",
+     "document_b": "15% מסכום הביטוח, פעם אחת בלבד בתקופת הביטוח (כולל חידושים), לפני מקרה ביטוח עיקרי: CIS בשד, סרטן ערמונית שטופל בניתוח, CIN3 בצוואר הרחם."
+    }
+   ],
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): AIG has no early-cancer payment; the text said both have 15%."
+  },
+  {
+   "document_id": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "matched_document_id": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-סרטן-1.pdf",
+   "auditor_reasoning": "בשני הנספחים האירוע העיקרי הוא גילוי מחלת סרטן (לפי הגדרה רפואית דומה), המזכה בפיצוי חד-פעמי בסכום הביטוח. בשניהם קיימים גם כיסויים משניים: ב-AIG יש פיצוי חודשי, אשפוז וניתוח, ובהראל יש פיצוי חלקי לסרטן מוקדם ופיצוי למקרה שני של סרטן. ההבדלים העיקריים: בהראל יש תקופת הישרדות של 14 יום, גיל סיום הכיסוי הוא 75 (לעומת 67 ב-AIG), ויש פיצוי חלקי לסרטן מוקדם (15% מסכום הביטוח, פעם אחת בלבד, בניכוי מהפיצוי המלא). ב-AIG יש גם פיצוי חודשי, אשפוז וניתוח, אך אין פיצוי לסרטן מוקדם ואין תקופת הישרדות.",
+   "material_differences": [
+    {
+     "topic": "תקופת הישרדות",
+     "document_a": "לא קיימת תקופת הישרדות בנספח.",
+     "document_b": "קיימת תקופת הישרדות של 14 יום לאחר קרות מקרה הביטוח."
+    },
+    {
+     "topic": "גיל סיום הכיסוי",
+     "document_a": "הכיסוי מסתיים בגיל 67 או בגיל 18 לילד, המוקדם מביניהם.",
+     "document_b": "הכיסוי מסתיים ביום ההולדת ה-75 של המבוטח."
+    },
+    {
+     "topic": "פיצוי חלקי לסרטן מוקדם",
+     "document_a": "לא מכוסה בנספח.",
+     "document_b": "פיצוי חד-פעמי של 15% מסכום הביטוח, פעם אחת בלבד, עבור CARCINOMA IN SITU של סרטן השד או ניתוח לטיפול בסרטן הערמונית, בניכוי מהפיצוי המלא."
+    },
+    {
+     "topic": "פיצוי חודשי, אשפוז וניתוח",
+     "document_a": "מכוסה: פיצוי חודשי עד 12 חודשים או חד-פעמי, תגמולי אשפוז (עד 180 ימים), תגמולי ניתוח (פעם אחת בלבד).",
+     "document_b": "לא מכוסה בנספח."
+    },
+    {
+     "topic": "פיצוי למקרה שני של סרטן",
+     "document_a": "לא מכוסה בנספח.",
+     "document_b": "פיצוי חד-פעמי נוסף של 100% מסכום הביטוח במקרה שני של סרטן לאחר 5 שנים מהמקרה הראשון, בכפוף לתנאים."
+    }
+   ],
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): AIG has no deductible (hospital benefit from day 4) and Harel has no hospital benefit."
+  },
+  {
+   "document_id": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "matched_document_id": "menorah:menorah/health/קרן+לחיים+762-(1).pdf",
+   "auditor_reasoning": "בשני הנספחים האירוע העיקרי הוא אבחון מחלת סרטן (שאינו טרום-סרטני) לפי הגדרה דומה, והתגמול העיקרי הוא פיצוי חד-פעמי בשיעור 100% מסכום הביטוח. בשניהם יש כיסויים משניים, אבל שונים: ב-AIG תגמול חודשי, אשפוז וניתוח; במנורה פיצוי חלקי לסרטן מוקדם ופיצוי למקרה שני. ההבדלים העיקריים: במנורה יש תקופת הישרדות של 10 ימים, גיל סיום הכיסוי הוא 75 (לעומת 67 ב-AIG), במנורה ניתן פיצוי נוסף על מקרה סרטן שני, וב-AIG יש גם פיצוי חודשי, אשפוז וניתוח (שאינם קיימים במנורה).",
+   "material_differences": [
+    {
+     "topic": "תקופת הישרדות",
+     "document_a": "לא קיימת תקופת הישרדות בנספח.",
+     "document_b": "קיימת תקופת הישרדות של 10 ימים לאחר קרות מקרה הביטוח."
+    },
+    {
+     "topic": "גיל סיום הכיסוי",
+     "document_a": "הכיסוי מסתיים בגיל 67 (או 18 לילד, המוקדם מביניהם).",
+     "document_b": "הכיסוי מסתיים בגיל 75."
+    },
+    {
+     "topic": "פיצוי על מקרה סרטן שני/הישנות",
+     "document_a": "לא מוזכר כיסוי למקרה סרטן שני או הישנות.",
+     "document_b": "ניתן פיצוי נוסף בגין גילוי מחלת סרטן נוספת לאחר 5 שנות החלמה, בכפוף לתנאים."
+    },
+    {
+     "topic": "פיצוי חודשי, אשפוז וניתוח",
+     "document_a": "מכוסים: פיצוי חודשי עד 12 חודשים, תגמולי אשפוז (מהיום הרביעי, עד 180 ימים), תגמולי ניתוח (פעם אחת בלבד).",
+     "document_b": "לא מכוסים פיצוי חודשי, אשפוז או ניתוח."
+    },
+    {
+     "topic": "פיצוי חלקי לסרטן מוקדם/Carcinoma in Situ",
+     "document_a": "לא מוזכר פיצוי חלקי לסרטן מוקדם או Carcinoma in Situ.",
+     "document_b": "קיים פיצוי חד-פעמי: 20% מסכום הביטוח ל-Carcinoma in Situ בשד או ניתוח לסרטן הערמונית (Gleason Score עד 6), 10% ל-Carcinoma in Situ בצוואר הרחם. הפיצוי משולם בנוסף לפיצוי המלא."
+    }
+   ],
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): AIG has no early-cancer payment; the text said both have it."
   },
   {
    "document_id": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
@@ -1934,14 +2170,9 @@
      "topic": "אישור מוקדם מהחברה",
      "document_a": "לא נדרש אישור מוקדם מהחברה לצורך קבלת טיפול.",
      "document_b": "נדרש אישור מוקדם מהחברה לצורך קבלת טיפול רפואי."
-    },
-    {
-     "topic": "תקופת הביטוח והתחדשות",
-     "document_a": "לא נמצא מידע על תקופת הביטוח או חידוש.",
-     "document_b": "תקופת הביטוח מתחדשת כל שנתיים, והמבטח רשאי לשנות את התנאים או את דמי הביטוח בחידוש."
     }
    ],
-   "why": "2026-12-20 page audit round 3 (10 more appendices, PDF-verified): Harel 514 consult cap is per consultation."
+   "why": "2026-12-20 page audit round 3 (10 more appendices, PDF-verified): Harel 514 consult cap is per consultation. | standard two-year renewal row is not a difference (renewal rule)."
   },
   {
    "document_id": "ayalon:ayalon/health/pol_1329_oct_2024.pdf",
@@ -2448,6 +2679,39 @@
   },
   {
    "document_id": "clal:clal/health/20-1075-0621-medical-pizuy-lesartan-giluy-naot_002-2.pdf",
+   "matched_document_id": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "auditor_reasoning": "בשני הנספחים האירוע העיקרי הוא גילוי מחלת הסרטן במהלך תקופת הביטוח, לאחר תקופת אכשרה, לפי הגדרה דומה של סרטן, והתגמול העיקרי הוא פיצוי חד-פעמי בסכום הביטוח שנקבע. פיצוי חלקי לסרטן מוקדם יש רק אצל כלל: 15% מסכום הביטוח ועד 50,000 ₪, ורק אם טרם שולם פיצוי מלא. ההבדלים העיקריים: בכלל יש תקופת הישרדות של 14 יום, גיל סיום הכיסוי הוא 85 (לעומת 67 ב-AIG), בכלל הכיסוי מסתיים לאחר תשלום ראשון בלבד, וב-AIG יש גם פיצוי חודשי, אשפוז וניתוח (מעבר לפיצוי העיקרי).",
+   "material_differences": [
+    {
+     "topic": "תקופת הישרדות",
+     "document_a": "נדרשת תקופת הישרדות של 14 יום לאחר גילוי מחלת הסרטן או סרטן מוקדם.",
+     "document_b": "לא מוזכרת תקופת הישרדות בנספח."
+    },
+    {
+     "topic": "גיל סיום הכיסוי",
+     "document_a": "הכיסוי מסתיים בגיל 85.",
+     "document_b": "הכיסוי מסתיים בגיל 67 (או 18 לילד, המוקדם מביניהם)."
+    },
+    {
+     "topic": "סיום הכיסוי לאחר תביעה",
+     "document_a": "הכיסוי מסתיים לחלוטין לאחר תשלום תגמולי הביטוח בגין מקרה סרטן ראשון.",
+     "document_b": "הכיסוי מסתיים לאחר תשלום תגמולי אבחון, אך ניתן להמשיך ולקבל תגמולים חודשיים, אשפוז וניתוח בהתאם לתנאים."
+    },
+    {
+     "topic": "כיסויים נוספים מעבר לפיצוי העיקרי",
+     "document_a": "לא מכוסה בנספח.",
+     "document_b": "כולל גם תגמולים חודשיים (עד 12 חודשים), תגמולי אשפוז (מהיום הרביעי ועד 180 ימים), ותגמולי ניתוח (פעם אחת בלבד)."
+    },
+    {
+     "topic": "פיצוי לסרטן מוקדם",
+     "document_a": "פיצוי חד פעמי בשיעור 15% מסכום הביטוח ועד 50,000 ₪, רק אם טרם שולם פיצוי מלא.",
+     "document_b": "לא מוזכר פיצוי לסרטן מוקדם."
+    }
+   ],
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): AIG has no early-cancer payment; the text said both have it."
+  },
+  {
+   "document_id": "clal:clal/health/20-1075-0621-medical-pizuy-lesartan-giluy-naot_002-2.pdf",
    "matched_document_id": "phoenix:phoenix/health/nispach5630_0825.pdf",
    "auditor_reasoning": "בשני הנספחים (כלל והפניקס) האירוע העיקרי הוא גילוי מחלת הסרטן לראשונה במהלך תקופת הביטוח, כאשר בשניהם נדרש שהגילוי יתרחש לאחר תקופת אכשרה, והפיצוי הוא חד-פעמי לפי סכום הביטוח שנקבע בדף פרטי הביטוח. בשני הנספחים יש גם פיצוי חלקי בגין סרטן מוקדם בשיעור של 15% מסכום הביטוח ועד 50,000 ₪. ההבדלים העיקריים: בכלל הכיסוי מסתיים בגיל 85 ובפניקס בגיל 75 (או 69 לאחר מקרה ביטוח ראשון); בפניקס יש אפשרות לפיצוי גם במקרה של סרטן שני, וכן הרחבות של שיפוי הוצאות טיפול בחו\"ל וליווי פסיכולוגי, שאינן קיימות בכלל; בכלל קיימת תקופת הישרדות של 14 יום לאחר גילוי המחלה, ובפניקס לא נדרשת תקופת הישרדות.",
    "material_differences": [
@@ -2916,9 +3180,9 @@
   {
    "document_id": "clal:clal/life/1395-שוהם-נגיש-תנאים-כלליים.pdf",
    "matched_document_id": "hachshara:hachshara/life/zoufywmg_1763726347_-מונגש-ביטוח_חיים_להלוואה_לדיור_לאדם_עם_מוגבלות_מקצרת_חיים_112020.pdf",
-   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מותו של המבוטח מכל סיבה שהיא לאחר תקופת אכשרה, כאשר מדובר בביטוח חיים למשכנתא לאנשים עם מוגבלות מקצרת חיים. מנגנון התגמול העיקרי בשני הנספחים הוא פיצוי חד-פעמי למוטב הבלתי חוזר (הבנק) בגובה יתרת ההלוואה, בכפוף לתקרה של 500,000 ₪ או מחצית יתרת ההלוואה, לפי הנמוך. אין כיסויים משניים משותפים מעבר לאירוע העיקרי. ההבדלים העיקריים הם בניסוח תנאי החיתום, אופן חידוש הפוליסה.",
+   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מותו של המבוטח מכל סיבה שהיא לאחר תקופת אכשרה, כאשר מדובר בביטוח חיים למשכנתא לאנשים עם מוגבלות מקצרת חיים. מנגנון התגמול העיקרי בשני הנספחים הוא פיצוי חד-פעמי למוטב הבלתי חוזר (הבנק) בגובה יתרת ההלוואה, בכפוף לתקרה של 500,000 ₪ או מחצית יתרת ההלוואה, לפי הנמוך. אין כיסויים משניים משותפים מעבר לאירוע העיקרי. לא נמצאו הבדלים מהותיים בין הנספחים.",
    "material_differences": [],
-   "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Hachshara 665/1: the 3-year clause is the non-disclosure remedy limit, not a pre-existing exclusion - row removed."
+   "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Hachshara 665/1: the 3-year clause is the non-disclosure remedy limit, not a pre-existing exclusion - row removed. | no difference row left; the closing sentence claimed differences nobody can see."
   },
   {
    "document_id": "clal:clal/life/1395-שוהם-נגיש-תנאים-כלליים.pdf",
@@ -2972,9 +3236,9 @@
   {
    "document_id": "clal:clal/life/שוהם-בפרמיה-משתנה-1394-1.pdf",
    "matched_document_id": "menorah:menorah/life/ריסק-משכנתא-נספח-689.pdf",
-   "auditor_reasoning": "בשני הנספחים (כלל ומנורה) האירוע העיקרי הוא מות המבוטח במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי בגובה הגבוה מבין סכום הביטוח או יתרת ההלוואה לסילוק. אין כיסויים משניים שמופיעים בשני הנספחים. ההבדלים העיקריים הם אופן חלוקת התגמול במקרה שסכום הביטוח גבוה מיתרת ההלוואה (במנורה יש חלוקה בין המלווה למוטב נוסף, בכלל לא צוין חלוקה כזו), וניסוח שונה של תנאי החידוש והפסקת הכיסוי, אך בפועל הכיסוי מסתיים לאחר תשלום התביעה בשניהם.",
+   "auditor_reasoning": "בשני הנספחים (כלל ומנורה) האירוע העיקרי הוא מות המבוטח במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי בגובה הגבוה מבין סכום הביטוח או יתרת ההלוואה לסילוק. אין כיסויים משניים שמופיעים בשני הנספחים. לא נמצאו הבדלים מהותיים בין הנספחים.",
    "material_differences": [],
-   "why": "2026-12-20 page audit round 3 (10 more appendices, PDF-verified): Clal also pays the difference to the beneficiary (3.3)."
+   "why": "2026-12-20 page audit round 3 (10 more appendices, PDF-verified): Clal also pays the difference to the beneficiary (3.3). | no difference row left; the closing sentence claimed differences nobody can see."
   },
   {
    "document_id": "clal:clal/life/שוהם-בפרמיה-משתנה-1394-1.pdf",
@@ -2986,9 +3250,9 @@
   {
    "document_id": "clal:clal/life/שוהם-בפרמיה-משתנה-1394-1.pdf",
    "matched_document_id": "phoenix:phoenix/life/7704_nispach_112020.pdf",
-   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מות המבוטח במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי בגובה יתרת ההלוואה או סכום הביטוח, לפי הגבוה מביניהם. אין כיסויים משניים משותפים מעבר לכך. ההבדלים העיקריים הם בתקופת האכשרה (בכלל אין תקופת אכשרה, בהפניקס לא מוזכרת תקופת אכשרה), במבנה חידוש הפוליסה, ובפירוט חריג ההתאבדות (בהפניקס החריג חל גם על הגדלת סכום הביטוח).",
+   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מות המבוטח במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי בגובה יתרת ההלוואה או סכום הביטוח, לפי הגבוה מביניהם. אין כיסויים משניים משותפים מעבר לכך. לא נמצאו הבדלים מהותיים בין הנספחים: באף אחד מהם אין תקופת אכשרה, וחריג ההתאבדות בשניהם חל גם על הגדלת סכום הביטוח.",
    "material_differences": [],
-   "why": "2026-12-20 page audit round 3 (10 more appendices, PDF-verified): no qualifying period in either."
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): no qualifying period in either; Clal 1394's suicide clause also covers an increased sum (4.1/3.4.3)."
   },
   {
    "document_id": "directinsurance:directinsurance/health/6372.pdf",
@@ -3254,6 +3518,39 @@
     }
    ],
    "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): 2026-12-20 Clal 4253: surgery only via agreement provider (3.1.2ג); SHABAN deductible is reimbursement (3.4). eligibility/renewal rows not material."
+  },
+  {
+   "document_id": "directinsurance:directinsurance/health/9273.pdf",
+   "matched_document_id": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "auditor_reasoning": "בשני הנספחים האירוע העיקרי הוא אבחון מחלת סרטן ממארת במהלך תקופת הביטוח, לאחר תקופת אכשרה, לפי הגדרה דומה של סרטן, ומנגנון התגמול העיקרי הוא פיצוי חד-פעמי בסכום הביטוח שנקבע במפרט. פיצוי חלקי לסרטן מוקדם (15% מסכום הביטוח, פעם אחת) יש רק אצל ביטוח ישיר. ההבדלים העיקריים: אצל AIG יש גם כיסויים נוספים (תגמולים חודשיים, אשפוז וניתוח), גיל סיום הכיסוי נמוך יותר (67 לעומת 75), אצל ביטוח ישיר יש תקופת הישרדות של 14 ימים, והכיסוי מסתיים לחלוטין אחרי תשלום התביעה הראשית.",
+   "material_differences": [
+    {
+     "topic": "כיסויים נוספים מעבר לפיצוי העיקרי",
+     "document_a": "אין כיסויים נוספים מעבר לפיצוי העיקרי, למעט פיצוי חלקי לסרטן מוקדם.",
+     "document_b": "יש כיסויים נוספים: תגמולים חודשיים עד 12 חודשים או כפיצוי חד פעמי, תגמולי אשפוז (מהיום הרביעי עד 180 ימים), תגמולי ניתוח (פעם אחת בלבד)."
+    },
+    {
+     "topic": "גיל סיום הכיסוי",
+     "document_a": "הכיסוי מסתיים בתום שנת הביטוח שבה מלאו למבוטח 75 שנים.",
+     "document_b": "הכיסוי מסתיים בגיל 67 (או 18 לילד, המוקדם מביניהם)."
+    },
+    {
+     "topic": "תקופת הישרדות",
+     "document_a": "קיימת תקופת הישרדות של 14 ימים לאחר אבחון המחלה.",
+     "document_b": "לא קיימת תקופת הישרדות בנספח."
+    },
+    {
+     "topic": "סיום הכיסוי לאחר תשלום תביעה עיקרית",
+     "document_a": "הפוליסה מסתיימת לחלוטין לאחר תשלום סכום הביטוח עקב קרות מקרה ביטוח.",
+     "document_b": "הכיסוי מסתיים עם אישור התביעה לתגמולי אבחון, אך ניתן להמשיך ולתבוע תגמולים חודשיים, אשפוז וניתוח בהתאם לתנאים."
+    },
+    {
+     "topic": "פיצוי חלקי לסרטן מוקדם",
+     "document_a": "15% מסכום הביטוח, פעם אחת בלבד בתקופת הביטוח (כולל חידושים), לפני מקרה ביטוח עיקרי: CIS בשד, סרטן ערמונית שטופל בניתוח, CIN3 בצוואר הרחם.",
+     "document_b": "לא מכוסה בנספח."
+    }
+   ],
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): AIG has no early-cancer payment; the text said both have 15%."
   },
   {
    "document_id": "directinsurance:directinsurance/health/9273.pdf",
@@ -3540,6 +3837,19 @@
    "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מות המבוטח מכל סיבה במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי: הגבוה מבין יתרת ההלוואה לפי דף פרטי הביטוח לבין יתרת ההלוואה המעודכנת בספרי המלווה (כולל עמלת פירעון מוקדם ותשלומים בפיגור של עד 12 חודשים). המוטב הבלתי חוזר (המלווה) מקבל את יתרת ההלוואה, והעודף משולם למוטבים האחרים. בשני הנספחים אין כיסויים משניים. בשניהם חריג התאבדות בשנה הראשונה. אין הבדלים מהותיים בין הנספחים.",
    "material_differences": [],
    "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Migdal 541108103 vs Direct 62/03: no real differences."
+  },
+  {
+   "document_id": "directinsurance:directinsurance/life/9198.pdf",
+   "matched_document_id": "phoenix:phoenix/life/7704_nispach_112020.pdf",
+   "auditor_reasoning": "בשני הנספחים האירוע העיקרי הוא מות המבוטח מכל סיבה שהיא במהלך תקופת הביטוח, למעט התאבדות בשנה הראשונה, והתגמול העיקרי הוא פיצוי חד-פעמי בסכום הגבוה מבין יתרת ההלוואה לסילוקין בפועל לבין סכום הביטוח בדף פרטי הביטוח. בשני הנספחים, אם יתרת ההלוואה נמוכה מסכום הביטוח, ההפרש משולם למוטב נוסף. אין כיסויים משניים משותפים. ההבדל העיקרי הוא בסיום הכיסוי כשיש יותר ממבוטח אחד: אצל הפניקס תשלום בגין מבוטח אחד מבטל את הכיסוי של המבוטח הנוסף (עם אפשרות להמשך ביטוח בתנאים חדשים); אצל ביטוח ישיר זה לא מצוין.",
+   "material_differences": [
+    {
+     "topic": "סיום הכיסוי לאחר תשלום תביעה",
+     "document_a": "לא מצוין שהכיסוי או הפוליסה מסתיימים אחרי תשלום תביעה.",
+     "document_b": "הכיסוי מסתיים לאחר תשלום תגמולי ביטוח בגין מקרה ביטוח של מבוטח אחד בפוליסה; אם קיימים מבוטחים נוספים, הכיסוי שלהם מבוטל אך ניתן להציע להם המשכיות ביטוח בתנאים חדשים."
+    }
+   ],
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): PDF 2.3: Phoenix may NOT change terms; the 'may change terms' row came from a wrong answer."
   },
   {
    "document_id": "hachshara:hachshara/health/h2aoejay_1765266811_משלים_שבן_ללא_השתתפות_עצמית_כולל_גילוי_נאות_הכשרה535-_72024.pdf",
@@ -3889,9 +4199,9 @@
   {
    "document_id": "hachshara:hachshara/life/zl1efujk_1763885142_מגן_משכנתא_ללא_ביטוח_דירה_112022-מונגש.pdf",
    "matched_document_id": "menorah:menorah/life/ריסק-משכנתא-נספח-689.pdf",
-   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מות המבוטח במהלך תקופת הביטוח, מכל סיבה שהיא, והתגמול העיקרי הוא פיצוי חד-פעמי בסכום הגבוה מבין סכום הביטוח לבין יתרת ההלוואה המעודכנת. בשני הנספחים אין כיסויים משניים או הרחבות מעבר למקרה המוות. ההבדלים העיקריים הם באופן חידוש הפוליסה, בזכות לשינוי תנאים ובחריגים למצב רפואי קודם.",
+   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מות המבוטח במהלך תקופת הביטוח, מכל סיבה שהיא, והתגמול העיקרי הוא פיצוי חד-פעמי בסכום הגבוה מבין סכום הביטוח לבין יתרת ההלוואה המעודכנת. בשני הנספחים אין כיסויים משניים או הרחבות מעבר למקרה המוות. לא נמצאו הבדלים מהותיים בין הנספחים.",
    "material_differences": [],
-   "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Hachshara 665/1: the 3-year clause is the non-disclosure remedy limit, not a pre-existing exclusion - row removed."
+   "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Hachshara 665/1: the 3-year clause is the non-disclosure remedy limit, not a pre-existing exclusion - row removed. | no difference row left; the closing sentence claimed differences nobody can see."
   },
   {
    "document_id": "hachshara:hachshara/life/zl1efujk_1763885142_מגן_משכנתא_ללא_ביטוח_דירה_112022-מונגש.pdf",
@@ -3903,20 +4213,9 @@
   {
    "document_id": "hachshara:hachshara/life/zl1efujk_1763885142_מגן_משכנתא_ללא_ביטוח_דירה_112022-מונגש.pdf",
    "matched_document_id": "phoenix:phoenix/life/7704_nispach_112020.pdf",
-   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מות המבוטח מכל סיבה שהיא במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי בסכום הגבוה מבין יתרת ההלוואה המבוטחת לבין סכום הביטוח שנקבע בדף פרטי הביטוח. בשני הנספחים אין כיסויים משניים או הרחבות מעבר למקרה המוות. ההבדלים העיקריים הם בניסוח החריגים (למשל חריג מצב רפואי קודם בהכשרה), ובפרטים טכניים כמו אופן חישוב גיל הכניסה, אך לא במהות הכיסוי או מנגנון התשלום.",
-   "material_differences": [
-    {
-     "topic": "אופן חישוב גיל הכניסה וסיום הכיסוי",
-     "document_a": "לא נמצא מידע על אופן חישוב גיל הכניסה או סיום הכיסוי.",
-     "document_b": "גיל הכניסה נקבע לפי גילו ביום הראשון לחודש תחילת הביטוח, יחושב בשנים שלמות עם תוספת שנה מעל שישה חודשים; סיום הכיסוי לפי תום תקופת הביטוח כפי שנקבע בדף פרטי הביטוח."
-    },
-    {
-     "topic": "חריג התאבדות",
-     "document_a": "מקרה ביטוח שנגרם במתכוון על ידי מוטב. חריג משותף לשני הנספחים: התאבדות המבוטח בתוך שנה מיום תחילת הביטוח או מיום חידוש הפוליסה לאחר ביטולה, בין אם המבוטח היה שפוי בדעתו ובין אם לאו.",
-     "document_b": "אין חריג נוסף בנספח. חריג משותף לשני הנספחים: התאבדות מוחרגת אם היא מתרחשת בתוך שנה ממועד תחילת הביטוח, או בתוך שנה ממועד חידוש הפוליסה, או בתוך שנה ממועד הגדלת סכום הביטוח, אלא אם כן צוין אחרת."
-    }
-   ],
-   "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Hachshara 665/1: the 3-year clause is the non-disclosure remedy limit, not a pre-existing exclusion - row removed."
+   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מות המבוטח מכל סיבה שהיא במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי בסכום הגבוה מבין יתרת ההלוואה המבוטחת לבין סכום הביטוח שנקבע בדף פרטי הביטוח. בשני הנספחים אין כיסויים משניים או הרחבות מעבר למקרה המוות. לא נמצאו הבדלים מהותיים בין הנספחים: בשניהם חריג התאבדות בשנה הראשונה וחריג מות המבוטח בידי מוטב, ואין באף אחד מהם חריג מצב רפואי קודם.",
+   "material_differences": [],
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): both exclude suicide in year 1 and beneficiary-caused death (Phoenix 3.3, Hachshara 9.1); Hachshara 665 has no pre-existing exclusion; age calculation is not a difference."
   },
   {
    "document_id": "hachshara:hachshara/life/zlfpnmce_1764183956_ביטוח_משכנתא_גרסה_102007_הדפסה_102011מונגש.pdf",
@@ -3951,9 +4250,9 @@
   {
    "document_id": "hachshara:hachshara/life/zoufywmg_1763726347_-מונגש-ביטוח_חיים_להלוואה_לדיור_לאדם_עם_מוגבלות_מקצרת_חיים_112020.pdf",
    "matched_document_id": "clal:clal/life/1395-שוהם-נגיש-תנאים-כלליים.pdf",
-   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מותו של המבוטח מכל סיבה שהיא לאחר תקופת אכשרה, כאשר מדובר בביטוח חיים למשכנתא לאנשים עם מוגבלות מקצרת חיים. מנגנון התגמול העיקרי בשני הנספחים הוא פיצוי חד-פעמי למוטב הבלתי חוזר (הבנק) בגובה יתרת ההלוואה, בכפוף לתקרה של 500,000 ₪ או מחצית יתרת ההלוואה, לפי הנמוך. אין כיסויים משניים משותפים מעבר לאירוע העיקרי. ההבדלים העיקריים הם בניסוח תנאי החיתום, אופן חידוש הפוליסה.",
+   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מותו של המבוטח מכל סיבה שהיא לאחר תקופת אכשרה, כאשר מדובר בביטוח חיים למשכנתא לאנשים עם מוגבלות מקצרת חיים. מנגנון התגמול העיקרי בשני הנספחים הוא פיצוי חד-פעמי למוטב הבלתי חוזר (הבנק) בגובה יתרת ההלוואה, בכפוף לתקרה של 500,000 ₪ או מחצית יתרת ההלוואה, לפי הנמוך. אין כיסויים משניים משותפים מעבר לאירוע העיקרי. לא נמצאו הבדלים מהותיים בין הנספחים.",
    "material_differences": [],
-   "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Hachshara 665/1: the 3-year clause is the non-disclosure remedy limit, not a pre-existing exclusion - row removed."
+   "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Hachshara 665/1: the 3-year clause is the non-disclosure remedy limit, not a pre-existing exclusion - row removed. | no difference row left; the closing sentence claimed differences nobody can see."
   },
   {
    "document_id": "hachshara:hachshara/life/zoufywmg_1763726347_-מונגש-ביטוח_חיים_להלוואה_לדיור_לאדם_עם_מוגבלות_מקצרת_חיים_112020.pdf",
@@ -4123,14 +4422,9 @@
      "topic": "אישור מוקדם מהחברה",
      "document_a": "נדרש אישור מוקדם מהחברה לצורך קבלת טיפול רפואי.",
      "document_b": "לא נדרש אישור מוקדם מהחברה לצורך קבלת טיפול."
-    },
-    {
-     "topic": "תקופת הביטוח והתחדשות",
-     "document_a": "תקופת הביטוח מתחדשת כל שנתיים, והמבטח רשאי לשנות את התנאים או את דמי הביטוח בחידוש.",
-     "document_b": "לא נמצא מידע על תקופת הביטוח או חידוש."
     }
    ],
-   "why": "2026-12-20 page audit round 3 (10 more appendices, PDF-verified): Harel 514 consult cap is per consultation."
+   "why": "2026-12-20 page audit round 3 (10 more appendices, PDF-verified): Harel 514 consult cap is per consultation. | standard two-year renewal row is not a difference (renewal rule)."
   },
   {
    "document_id": "harel:harel/health/תנאי פוליסה לניתוחים Upgrade כיסוי משלים שבן לניתוחים ולטיפולים מחליפי ניתוח בישראל.pdf",
@@ -4252,6 +4546,39 @@
     }
    ],
    "why": "2026-12-20 gold-harness consistency fix (stale round-2 fix vs round-3 PDF facts): Menorah 903 5.1/5.2: psychological treatment and pathology second opinion abroad are covered at 80% - a coverage row, not a deductible; partner has neither."
+  },
+  {
+   "document_id": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-סרטן-1.pdf",
+   "matched_document_id": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "auditor_reasoning": "בשני הנספחים האירוע העיקרי הוא גילוי מחלת סרטן (לפי הגדרה רפואית דומה), המזכה בפיצוי חד-פעמי בסכום הביטוח. בשניהם קיימים גם כיסויים משניים: ב-AIG יש פיצוי חודשי, אשפוז וניתוח, ובהראל יש פיצוי חלקי לסרטן מוקדם ופיצוי למקרה שני של סרטן. ההבדלים העיקריים: בהראל יש תקופת הישרדות של 14 יום, גיל סיום הכיסוי הוא 75 (לעומת 67 ב-AIG), ויש פיצוי חלקי לסרטן מוקדם (15% מסכום הביטוח, פעם אחת בלבד, בניכוי מהפיצוי המלא). ב-AIG יש גם פיצוי חודשי, אשפוז וניתוח, אך אין פיצוי לסרטן מוקדם ואין תקופת הישרדות.",
+   "material_differences": [
+    {
+     "topic": "תקופת הישרדות",
+     "document_a": "קיימת תקופת הישרדות של 14 יום לאחר קרות מקרה הביטוח.",
+     "document_b": "לא קיימת תקופת הישרדות בנספח."
+    },
+    {
+     "topic": "גיל סיום הכיסוי",
+     "document_a": "הכיסוי מסתיים ביום ההולדת ה-75 של המבוטח.",
+     "document_b": "הכיסוי מסתיים בגיל 67 או בגיל 18 לילד, המוקדם מביניהם."
+    },
+    {
+     "topic": "פיצוי חלקי לסרטן מוקדם",
+     "document_a": "פיצוי חד-פעמי של 15% מסכום הביטוח, פעם אחת בלבד, עבור CARCINOMA IN SITU של סרטן השד או ניתוח לטיפול בסרטן הערמונית, בניכוי מהפיצוי המלא.",
+     "document_b": "לא מכוסה בנספח."
+    },
+    {
+     "topic": "פיצוי חודשי, אשפוז וניתוח",
+     "document_a": "לא מכוסה בנספח.",
+     "document_b": "מכוסה: פיצוי חודשי עד 12 חודשים או חד-פעמי, תגמולי אשפוז (עד 180 ימים), תגמולי ניתוח (פעם אחת בלבד)."
+    },
+    {
+     "topic": "פיצוי למקרה שני של סרטן",
+     "document_a": "פיצוי חד-פעמי נוסף של 100% מסכום הביטוח במקרה שני של סרטן לאחר 5 שנים מהמקרה הראשון, בכפוף לתנאים.",
+     "document_b": "לא מכוסה בנספח."
+    }
+   ],
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): AIG has no deductible (hospital benefit from day 4) and Harel has no hospital benefit."
   },
   {
    "document_id": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-סרטן-1.pdf",
@@ -4470,9 +4797,9 @@
   {
    "document_id": "menorah:menorah/health/השתלות-וטיפולים-מיוחדים-מחוץ-לישראל-704.pdf",
    "matched_document_id": "phoenix:phoenix/health/nispach-6788-0124.pdf",
-   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מצב רפואי של המבוטח שמחייב ביצוע השתלה או טיפול מיוחד מחוץ לישראל, כאשר בשניהם נדרשת חוות דעת של רופא מומחה בישראל והתקיימות שניים מתוך ארבעה תנאים דומים. מנגנון התגמול העיקרי בשני הנספחים הוא שיפוי (החזר הוצאות בפועל עד תקרה) עבור ההשתלה או הטיפול המיוחד, עם אותם סוגי תגמולים נלווים (פיצוי חד-פעמי, קצבה חודשית, גמלת החלמה). בשני הנספחים קיימים גם פיצוי חד-פעמי להשתלה שבוצעה ללא השתתפות המבטח, קצבה חודשית למועמד להשתלה, וגמלת החלמה חודשית לאחר השתלה. ההבדלים העיקריים הם בכך שבמנורה מצוין במפורש מספר מקרי הביטוח שניתן לקבל (ללא הגבלה, עד התקרה לכל מקרה), ובמנורה מפורטת תקופת הביטוח (מתחדשת כל שנתיים) וזכות המבטח לשנות תנאים, בעוד בהפניקס מידע זה לא נמצא.",
+   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מצב רפואי של המבוטח שמחייב ביצוע השתלה או טיפול מיוחד מחוץ לישראל, כאשר בשניהם נדרשת חוות דעת של רופא מומחה בישראל והתקיימות שניים מתוך ארבעה תנאים דומים. מנגנון התגמול העיקרי בשני הנספחים הוא שיפוי (החזר הוצאות בפועל עד תקרה) עבור ההשתלה או הטיפול המיוחד, עם אותם סוגי תגמולים נלווים (פיצוי חד-פעמי, קצבה חודשית, גמלת החלמה). בשני הנספחים קיימים גם פיצוי חד-פעמי להשתלה שבוצעה ללא השתתפות המבטח, קצבה חודשית למועמד להשתלה, וגמלת החלמה חודשית לאחר השתלה. לא נמצאו הבדלים מהותיים בין הנספחים.",
    "material_differences": [],
-   "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Menorah 704 vs Phoenix 6788: both 'not found' rows not material."
+   "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Menorah 704 vs Phoenix 6788: both 'not found' rows not material. | no difference row left; the closing sentence claimed differences nobody can see."
   },
   {
    "document_id": "menorah:menorah/health/ניתוחים-בישראל-709-מונגש.pdf",
@@ -4522,6 +4849,39 @@
     }
    ],
    "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): 2026-12-20 Clal 4253: surgery only via agreement provider (3.1.2ג); SHABAN deductible is reimbursement (3.4). both agreement-only."
+  },
+  {
+   "document_id": "menorah:menorah/health/קרן+לחיים+762-(1).pdf",
+   "matched_document_id": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "auditor_reasoning": "בשני הנספחים האירוע העיקרי הוא אבחון מחלת סרטן (שאינו טרום-סרטני) לפי הגדרה דומה, והתגמול העיקרי הוא פיצוי חד-פעמי בשיעור 100% מסכום הביטוח. בשניהם יש כיסויים משניים, אבל שונים: ב-AIG תגמול חודשי, אשפוז וניתוח; במנורה פיצוי חלקי לסרטן מוקדם ופיצוי למקרה שני. ההבדלים העיקריים: במנורה יש תקופת הישרדות של 10 ימים, גיל סיום הכיסוי הוא 75 (לעומת 67 ב-AIG), במנורה ניתן פיצוי נוסף על מקרה סרטן שני, וב-AIG יש גם פיצוי חודשי, אשפוז וניתוח (שאינם קיימים במנורה).",
+   "material_differences": [
+    {
+     "topic": "תקופת הישרדות",
+     "document_a": "קיימת תקופת הישרדות של 10 ימים לאחר קרות מקרה הביטוח.",
+     "document_b": "לא קיימת תקופת הישרדות בנספח."
+    },
+    {
+     "topic": "גיל סיום הכיסוי",
+     "document_a": "הכיסוי מסתיים בגיל 75.",
+     "document_b": "הכיסוי מסתיים בגיל 67 (או 18 לילד, המוקדם מביניהם)."
+    },
+    {
+     "topic": "פיצוי על מקרה סרטן שני/הישנות",
+     "document_a": "ניתן פיצוי נוסף בגין גילוי מחלת סרטן נוספת לאחר 5 שנות החלמה, בכפוף לתנאים.",
+     "document_b": "לא מוזכר כיסוי למקרה סרטן שני או הישנות."
+    },
+    {
+     "topic": "פיצוי חודשי, אשפוז וניתוח",
+     "document_a": "לא מכוסים פיצוי חודשי, אשפוז או ניתוח.",
+     "document_b": "מכוסים: פיצוי חודשי עד 12 חודשים, תגמולי אשפוז (מהיום הרביעי, עד 180 ימים), תגמולי ניתוח (פעם אחת בלבד)."
+    },
+    {
+     "topic": "פיצוי חלקי לסרטן מוקדם/Carcinoma in Situ",
+     "document_a": "קיים פיצוי חד-פעמי: 20% מסכום הביטוח ל-Carcinoma in Situ בשד או ניתוח לסרטן הערמונית (Gleason Score עד 6), 10% ל-Carcinoma in Situ בצוואר הרחם. הפיצוי משולם בנוסף לפיצוי המלא.",
+     "document_b": "לא מוזכר פיצוי חלקי לסרטן מוקדם או Carcinoma in Situ."
+    }
+   ],
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): AIG has no early-cancer payment; the text said both have it."
   },
   {
    "document_id": "menorah:menorah/health/קרן+לחיים+762-(1).pdf",
@@ -4980,16 +5340,16 @@
   {
    "document_id": "menorah:menorah/life/ריסק-משכנתא-נספח-689.pdf",
    "matched_document_id": "clal:clal/life/שוהם-בפרמיה-משתנה-1394-1.pdf",
-   "auditor_reasoning": "בשני הנספחים (כלל ומנורה) האירוע העיקרי הוא מות המבוטח במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי בגובה הגבוה מבין סכום הביטוח או יתרת ההלוואה לסילוק. אין כיסויים משניים שמופיעים בשני הנספחים. ההבדלים העיקריים הם אופן חלוקת התגמול במקרה שסכום הביטוח גבוה מיתרת ההלוואה (במנורה יש חלוקה בין המלווה למוטב נוסף, בכלל לא צוין חלוקה כזו), וניסוח שונה של תנאי החידוש והפסקת הכיסוי, אך בפועל הכיסוי מסתיים לאחר תשלום התביעה בשניהם.",
+   "auditor_reasoning": "בשני הנספחים (כלל ומנורה) האירוע העיקרי הוא מות המבוטח במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי בגובה הגבוה מבין סכום הביטוח או יתרת ההלוואה לסילוק. אין כיסויים משניים שמופיעים בשני הנספחים. לא נמצאו הבדלים מהותיים בין הנספחים.",
    "material_differences": [],
-   "why": "2026-12-20 page audit round 3 (10 more appendices, PDF-verified): Clal also pays the difference to the beneficiary (3.3)."
+   "why": "2026-12-20 page audit round 3 (10 more appendices, PDF-verified): Clal also pays the difference to the beneficiary (3.3). | no difference row left; the closing sentence claimed differences nobody can see."
   },
   {
    "document_id": "menorah:menorah/life/ריסק-משכנתא-נספח-689.pdf",
    "matched_document_id": "hachshara:hachshara/life/zl1efujk_1763885142_מגן_משכנתא_ללא_ביטוח_דירה_112022-מונגש.pdf",
-   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מות המבוטח במהלך תקופת הביטוח, מכל סיבה שהיא, והתגמול העיקרי הוא פיצוי חד-פעמי בסכום הגבוה מבין סכום הביטוח לבין יתרת ההלוואה המעודכנת. בשני הנספחים אין כיסויים משניים או הרחבות מעבר למקרה המוות. ההבדלים העיקריים הם באופן חידוש הפוליסה, בזכות לשינוי תנאים ובחריגים למצב רפואי קודם.",
+   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מות המבוטח במהלך תקופת הביטוח, מכל סיבה שהיא, והתגמול העיקרי הוא פיצוי חד-פעמי בסכום הגבוה מבין סכום הביטוח לבין יתרת ההלוואה המעודכנת. בשני הנספחים אין כיסויים משניים או הרחבות מעבר למקרה המוות. לא נמצאו הבדלים מהותיים בין הנספחים.",
    "material_differences": [],
-   "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Hachshara 665/1: the 3-year clause is the non-disclosure remedy limit, not a pre-existing exclusion - row removed."
+   "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Hachshara 665/1: the 3-year clause is the non-disclosure remedy limit, not a pre-existing exclusion - row removed. | no difference row left; the closing sentence claimed differences nobody can see."
   },
   {
    "document_id": "menorah:menorah/life/ריסק-משכנתא-נספח-689.pdf",
@@ -4997,6 +5357,13 @@
    "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מות המבוטח מכל סיבה במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי: הגבוה מבין יתרת ההלוואה לפי דף פרטי הביטוח לבין יתרת ההלוואה המעודכנת בספרי המלווה (כולל עמלת פירעון מוקדם ותשלומים בפיגור של עד 12 חודשים). המוטב הבלתי חוזר (המלווה) מקבל את יתרת ההלוואה, והעודף משולם למוטבים האחרים. בשני הנספחים אין כיסויים משניים. בשניהם, כשיש כמה מבוטחים, מות אחד מהם מסיים את הפוליסה. אין הבדלים מהותיים בין הנספחים.",
    "material_differences": [],
    "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Migdal 541108103 vs Menorah 689: Migdal 6.5 also ends the policy for all and offers a replacement; claims row not material."
+  },
+  {
+   "document_id": "menorah:menorah/life/ריסק-משכנתא-נספח-689.pdf",
+   "matched_document_id": "phoenix:phoenix/life/7704_nispach_112020.pdf",
+   "auditor_reasoning": "בשני הנספחים האירוע העיקרי הוא מות המבוטח במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי בסכום הגבוה מבין סכום הביטוח לבין יתרת ההלוואה המבוטחת, כולל פיגורים ועמלת פירעון מוקדם. בשניהם, אם סכום הביטוח גבוה מיתרת ההלוואה, ההפרש משולם למוטב נוסף. אין כיסויים משניים משותפים מעבר לכך. לא נמצאו הבדלים מהותיים בין הנספחים.",
+   "material_differences": [],
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): Phoenix underwrites (PDF 2.2) like Menorah ('חיתום ככל שנדרשו'); age calculation is not a limit."
   },
   {
    "document_id": "migdal:migdal/health/23633_bituah_nituhim_israel.pdf",
@@ -5917,9 +6284,9 @@
   {
    "document_id": "phoenix:phoenix/health/nispach-6788-0124.pdf",
    "matched_document_id": "menorah:menorah/health/השתלות-וטיפולים-מיוחדים-מחוץ-לישראל-704.pdf",
-   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מצב רפואי של המבוטח שמחייב ביצוע השתלה או טיפול מיוחד מחוץ לישראל, כאשר בשניהם נדרשת חוות דעת של רופא מומחה בישראל והתקיימות שניים מתוך ארבעה תנאים דומים. מנגנון התגמול העיקרי בשני הנספחים הוא שיפוי (החזר הוצאות בפועל עד תקרה) עבור ההשתלה או הטיפול המיוחד, עם אותם סוגי תגמולים נלווים (פיצוי חד-פעמי, קצבה חודשית, גמלת החלמה). בשני הנספחים קיימים גם פיצוי חד-פעמי להשתלה שבוצעה ללא השתתפות המבטח, קצבה חודשית למועמד להשתלה, וגמלת החלמה חודשית לאחר השתלה. ההבדלים העיקריים הם בכך שבמנורה מצוין במפורש מספר מקרי הביטוח שניתן לקבל (ללא הגבלה, עד התקרה לכל מקרה), ובמנורה מפורטת תקופת הביטוח (מתחדשת כל שנתיים) וזכות המבטח לשנות תנאים, בעוד בהפניקס מידע זה לא נמצא.",
+   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מצב רפואי של המבוטח שמחייב ביצוע השתלה או טיפול מיוחד מחוץ לישראל, כאשר בשניהם נדרשת חוות דעת של רופא מומחה בישראל והתקיימות שניים מתוך ארבעה תנאים דומים. מנגנון התגמול העיקרי בשני הנספחים הוא שיפוי (החזר הוצאות בפועל עד תקרה) עבור ההשתלה או הטיפול המיוחד, עם אותם סוגי תגמולים נלווים (פיצוי חד-פעמי, קצבה חודשית, גמלת החלמה). בשני הנספחים קיימים גם פיצוי חד-פעמי להשתלה שבוצעה ללא השתתפות המבטח, קצבה חודשית למועמד להשתלה, וגמלת החלמה חודשית לאחר השתלה. לא נמצאו הבדלים מהותיים בין הנספחים.",
    "material_differences": [],
-   "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Menorah 704 vs Phoenix 6788: both 'not found' rows not material."
+   "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Menorah 704 vs Phoenix 6788: both 'not found' rows not material. | no difference row left; the closing sentence claimed differences nobody can see."
   },
   {
    "document_id": "phoenix:phoenix/health/nispach5630_0825.pdf",
@@ -6343,27 +6710,29 @@
   {
    "document_id": "phoenix:phoenix/life/7704_nispach_112020.pdf",
    "matched_document_id": "clal:clal/life/שוהם-בפרמיה-משתנה-1394-1.pdf",
-   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מות המבוטח במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי בגובה יתרת ההלוואה או סכום הביטוח, לפי הגבוה מביניהם. אין כיסויים משניים משותפים מעבר לכך. ההבדלים העיקריים הם בתקופת האכשרה (בכלל אין תקופת אכשרה, בהפניקס לא מוזכרת תקופת אכשרה), במבנה חידוש הפוליסה, ובפירוט חריג ההתאבדות (בהפניקס החריג חל גם על הגדלת סכום הביטוח).",
+   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מות המבוטח במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי בגובה יתרת ההלוואה או סכום הביטוח, לפי הגבוה מביניהם. אין כיסויים משניים משותפים מעבר לכך. לא נמצאו הבדלים מהותיים בין הנספחים: באף אחד מהם אין תקופת אכשרה, וחריג ההתאבדות בשניהם חל גם על הגדלת סכום הביטוח.",
    "material_differences": [],
-   "why": "2026-12-20 page audit round 3 (10 more appendices, PDF-verified): no qualifying period in either."
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): no qualifying period in either; Clal 1394's suicide clause also covers an increased sum (4.1/3.4.3)."
+  },
+  {
+   "document_id": "phoenix:phoenix/life/7704_nispach_112020.pdf",
+   "matched_document_id": "directinsurance:directinsurance/life/9198.pdf",
+   "auditor_reasoning": "בשני הנספחים האירוע העיקרי הוא מות המבוטח מכל סיבה שהיא במהלך תקופת הביטוח, למעט התאבדות בשנה הראשונה, והתגמול העיקרי הוא פיצוי חד-פעמי בסכום הגבוה מבין יתרת ההלוואה לסילוקין בפועל לבין סכום הביטוח בדף פרטי הביטוח. בשני הנספחים, אם יתרת ההלוואה נמוכה מסכום הביטוח, ההפרש משולם למוטב נוסף. אין כיסויים משניים משותפים. ההבדל העיקרי הוא בסיום הכיסוי כשיש יותר ממבוטח אחד: אצל הפניקס תשלום בגין מבוטח אחד מבטל את הכיסוי של המבוטח הנוסף (עם אפשרות להמשך ביטוח בתנאים חדשים); אצל ביטוח ישיר זה לא מצוין.",
+   "material_differences": [
+    {
+     "topic": "סיום הכיסוי לאחר תשלום תביעה",
+     "document_a": "הכיסוי מסתיים לאחר תשלום תגמולי ביטוח בגין מקרה ביטוח של מבוטח אחד בפוליסה; אם קיימים מבוטחים נוספים, הכיסוי שלהם מבוטל אך ניתן להציע להם המשכיות ביטוח בתנאים חדשים.",
+     "document_b": "לא מצוין שהכיסוי או הפוליסה מסתיימים אחרי תשלום תביעה."
+    }
+   ],
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): PDF 2.3: Phoenix may NOT change terms; the 'may change terms' row came from a wrong answer."
   },
   {
    "document_id": "phoenix:phoenix/life/7704_nispach_112020.pdf",
    "matched_document_id": "hachshara:hachshara/life/zl1efujk_1763885142_מגן_משכנתא_ללא_ביטוח_דירה_112022-מונגש.pdf",
-   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מות המבוטח מכל סיבה שהיא במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי בסכום הגבוה מבין יתרת ההלוואה המבוטחת לבין סכום הביטוח שנקבע בדף פרטי הביטוח. בשני הנספחים אין כיסויים משניים או הרחבות מעבר למקרה המוות. ההבדלים העיקריים הם בניסוח החריגים (למשל חריג מצב רפואי קודם בהכשרה), ובפרטים טכניים כמו אופן חישוב גיל הכניסה, אך לא במהות הכיסוי או מנגנון התשלום.",
-   "material_differences": [
-    {
-     "topic": "אופן חישוב גיל הכניסה וסיום הכיסוי",
-     "document_a": "גיל הכניסה נקבע לפי גילו ביום הראשון לחודש תחילת הביטוח, יחושב בשנים שלמות עם תוספת שנה מעל שישה חודשים; סיום הכיסוי לפי תום תקופת הביטוח כפי שנקבע בדף פרטי הביטוח.",
-     "document_b": "לא נמצא מידע על אופן חישוב גיל הכניסה או סיום הכיסוי."
-    },
-    {
-     "topic": "חריג התאבדות",
-     "document_a": "אין חריג נוסף בנספח. חריג משותף לשני הנספחים: התאבדות מוחרגת אם היא מתרחשת בתוך שנה ממועד תחילת הביטוח, או בתוך שנה ממועד חידוש הפוליסה, או בתוך שנה ממועד הגדלת סכום הביטוח, אלא אם כן צוין אחרת.",
-     "document_b": "מקרה ביטוח שנגרם במתכוון על ידי מוטב. חריג משותף לשני הנספחים: התאבדות המבוטח בתוך שנה מיום תחילת הביטוח או מיום חידוש הפוליסה לאחר ביטולה, בין אם המבוטח היה שפוי בדעתו ובין אם לאו."
-    }
-   ],
-   "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Hachshara 665/1: the 3-year clause is the non-disclosure remedy limit, not a pre-existing exclusion - row removed."
+   "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מות המבוטח מכל סיבה שהיא במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי בסכום הגבוה מבין יתרת ההלוואה המבוטחת לבין סכום הביטוח שנקבע בדף פרטי הביטוח. בשני הנספחים אין כיסויים משניים או הרחבות מעבר למקרה המוות. לא נמצאו הבדלים מהותיים בין הנספחים: בשניהם חריג התאבדות בשנה הראשונה וחריג מות המבוטח בידי מוטב, ואין באף אחד מהם חריג מצב רפואי קודם.",
+   "material_differences": [],
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): both exclude suicide in year 1 and beneficiary-caused death (Phoenix 3.3, Hachshara 9.1); Hachshara 665 has no pre-existing exclusion; age calculation is not a difference."
   },
   {
    "document_id": "phoenix:phoenix/life/7704_nispach_112020.pdf",
@@ -6371,6 +6740,13 @@
    "auditor_reasoning": "האירוע העיקרי בשני הנספחים הוא מות המבוטח מכל סיבה במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי: הגבוה מבין יתרת ההלוואה לפי דף פרטי הביטוח לבין יתרת ההלוואה המעודכנת בספרי המלווה (כולל עמלת פירעון מוקדם ותשלומים בפיגור של עד 12 חודשים). המוטב הבלתי חוזר (המלווה) מקבל את יתרת ההלוואה, והעודף משולם למוטבים האחרים. בשני הנספחים אין כיסויים משניים. אין הבדלים מהותיים בין הנספחים.",
    "material_differences": [],
    "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Harel 481 vs Phoenix 7704: all 3 rows false (same calc incl. fee+arrears, both declining sums, age row = age definition)."
+  },
+  {
+   "document_id": "phoenix:phoenix/life/7704_nispach_112020.pdf",
+   "matched_document_id": "menorah:menorah/life/ריסק-משכנתא-נספח-689.pdf",
+   "auditor_reasoning": "בשני הנספחים האירוע העיקרי הוא מות המבוטח במהלך תקופת הביטוח, והתגמול העיקרי הוא פיצוי חד-פעמי בסכום הגבוה מבין סכום הביטוח לבין יתרת ההלוואה המבוטחת, כולל פיגורים ועמלת פירעון מוקדם. בשניהם, אם סכום הביטוח גבוה מיתרת ההלוואה, ההפרש משולם למוטב נוסף. אין כיסויים משניים משותפים מעבר לכך. לא נמצאו הבדלים מהותיים בין הנספחים.",
+   "material_differences": [],
+   "why": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): Phoenix underwrites (PDF 2.2) like Menorah ('חיתום ככל שנדרשו'); age calculation is not a limit."
   },
   {
    "document_id": "phoenix:phoenix/life/7704_nispach_112020.pdf",
@@ -9989,7 +10365,7 @@
    "status": "dropped",
    "final_score": 0.763157894736842,
    "auditor_verdict": "different_coverage",
-   "auditor_reasoning": "אצל הכשרה האירוע העיקרי הוא גילוי סרטן השד או הרחם בלבד, בעוד שאצל הפניקס האירוע העיקרי הוא גילוי כל סוגי הסרטן (למעט החריגים), כך שהכיסוי של הכשרה צר יותר. מנגנון התגמול העיקרי בשני הנספחים הוא פיצוי חד-פעמי (סכום ביטוח) בגין מקרה הביטוח העיקרי, גם אם אצל הכשרה הוא מחולק ל-12 תשלומים חודשיים. בשני הנספחים קיימים כיסויים משניים כמו פיצוי חלקי בגין סרטן מוקדם, אך אצל הכשרה לא נמצא כיסוי כזה בתשובות. ההבדלים העיקריים: אצל הכשרה הכיסוי מוגבל לסרטן השד והרחם בלבד, מסתיים בגיל 65, ויש תקופת הישרדות של 30 יום; אצל הפניקס הכיסוי לכל סוגי הסרטן, מסתיים בגיל 75, אין תקופת הישרדות, ויש כיסויים נוספים כמו פיצוי לסרטן מוקדם ושיפוי הוצאות טיפול בחו\"ל וליווי פסיכולוגי.",
+   "auditor_reasoning": "אצל הכשרה האירוע העיקרי הוא גילוי סרטן השד או הרחם בלבד, בעוד שאצל הפניקס האירוע העיקרי הוא גילוי כל סוגי הסרטן (למעט החריגים), כך שהכיסוי של הכשרה צר יותר. מנגנון התגמול העיקרי בשני הנספחים הוא פיצוי חד-פעמי (סכום ביטוח) בגין מקרה הביטוח העיקרי, גם אם אצל הכשרה הוא מחולק ל-12 תשלומים חודשיים. פיצוי חלקי בגין סרטן מוקדם יש רק אצל הפניקס. ההבדלים העיקריים: אצל הכשרה הכיסוי מוגבל לסרטן השד והרחם בלבד, מסתיים בגיל 65, ויש תקופת הישרדות של 30 יום; אצל הפניקס הכיסוי לכל סוגי הסרטן, מסתיים בגיל 75, אין תקופת הישרדות, ויש כיסויים נוספים כמו פיצוי לסרטן מוקדם ושיפוי הוצאות טיפול בחו\"ל וליווי פסיכולוגי.",
    "material_differences": [
     {
      "topic": "תחום הכיסוי (אירוע עיקרי)",
@@ -10019,7 +10395,10 @@
    ],
    "judge": null,
    "judge_model": null,
-   "note": "2026-12-20 page audit round 2: appendix had no comparison on the page; judge rejected every candidate (narrower coverage) - shown as 'rejected because'."
+   "note": "2026-12-20 page audit round 2: appendix had no comparison on the page; judge rejected every candidate (narrower coverage) - shown as 'rejected because'.",
+   "score_breakdown": {
+    "manual_fix": "2026-12-21 page audit round 8 (3 appendices, PDF-verified): Hachshara 49 has no early-cancer payment; the text said both have it."
+   }
   },
   {
    "document_id": "hachshara:hachshara/health/pbqpuk3d_מאבק-בסרטן.pdf",

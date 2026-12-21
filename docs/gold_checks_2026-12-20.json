@@ -410,6 +410,119 @@
     "65"
    ],
    "must_not": []
+  },
+  {
+   "doc": "phoenix:phoenix/life/7704_nispach_112020.pdf",
+   "name": "הפניקס 7704",
+   "question_id": "base.policy_term_renewal",
+   "pattern": "23 חידוש / זכות לשנות",
+   "must": [],
+   "must_not": [
+    "(?<!אינה )(?<!אינו )(?<!לא תהא )רשאי(?:ת)? לשנות"
+   ]
+  },
+  {
+   "doc": "migdal:migdal/health/23635_bituah_hashtalot_tipulim_hull.pdf",
+   "name": "מגדל 2350, 2351, 541111174",
+   "question_id": "base.policy_term_renewal",
+   "pattern": "23 חידוש / זכות לשנות",
+   "must": [
+    "שנתיים|24 חודשים"
+   ],
+   "must_not": [
+    "אין מידע",
+    "(?<!אינה )(?<!אינו )(?<!לא תהא )רשאי(?:ת)? לשנות"
+   ]
+  },
+  {
+   "doc": "harel:harel/health/תנאי-פוליסת-השתלות-וטיפולים-מיוחדים-בחול-2.pdf",
+   "name": "הראל 512",
+   "question_id": "base.policy_term_renewal",
+   "pattern": "23 חידוש / זכות לשנות",
+   "must": [
+    "שנתיים"
+   ],
+   "must_not": [
+    "(?<!אינה )(?<!אינו )(?<!לא תהא )רשאי(?:ת)? לשנות"
+   ]
+  },
+  {
+   "doc": "hachshara:hachshara/health/i2fm1qa0_1765272820_השתלות_וטיפולים_מיוחדים_מחוץ_לישראל_532_מעודכן.pdf",
+   "name": "הכשרה 532",
+   "question_id": "base.policy_term_renewal",
+   "pattern": "23 חידוש / זכות לשנות",
+   "must": [
+    "שנתיים"
+   ],
+   "must_not": [
+    "(?<!אינה )(?<!אינו )(?<!לא תהא )רשאי(?:ת)? לשנות"
+   ]
+  },
+  {
+   "doc": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "name": "AIG AIG-BITACHON-LACHAIM",
+   "question_id": "base.benefit_type",
+   "pattern": "24 סכום קבוע = פיצוי",
+   "must": [],
+   "must_not": [
+    "שיפוי"
+   ]
+  },
+  {
+   "doc": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "name": "AIG AIG-BITACHON-LACHAIM",
+   "question_id": "base.deductible_exists",
+   "pattern": "24 יום רביעי אינו השתתפות",
+   "must": [],
+   "must_not": [
+    "השתתפות עצמית של 3"
+   ]
+  },
+  {
+   "doc": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "name": "AIG AIG-BITACHON-LACHAIM",
+   "question_id": "critical_illness.excluded_states",
+   "pattern": "25 רשימה עברית/לטינית",
+   "must": [
+    "Squamous|SCC",
+    "קפושי"
+   ],
+   "must_not": [
+    "Basal[^.;\\n]{0,60}אלא אם",
+    "MGUS[^.;\\n]{0,20}של העור"
+   ]
+  },
+  {
+   "doc": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "name": "AIG AIG-BITACHON-LACHAIM",
+   "question_id": "base.insured_event",
+   "pattern": "26 אירוע ולא הגדרה כללית",
+   "must": [
+    "סרטן"
+   ],
+   "must_not": [
+    "מערכת עובדות"
+   ]
+  },
+  {
+   "doc": "phoenix:phoenix/life/7704_nispach_112020.pdf",
+   "name": "הפניקס 7704",
+   "question_id": "base.exclusions",
+   "pattern": "27 מוות בידי מוטב",
+   "must": [
+    "מוטב"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "phoenix:phoenix/life/7704_nispach_112020.pdf",
+   "name": "הפניקס 7704",
+   "question_id": "mortgage.target_population",
+   "pattern": "28 'ללא חיתום' מומצא",
+   "must": [],
+   "must_not": [
+    "ללא (?:דרישת )?חיתום"
+   ]
   }
  ],
  "matches": [
@@ -622,6 +735,76 @@
    "pattern": "22 'אין' מול תשובה",
    "row_regex": "הפחת",
    "side_regex": "אין הפחת"
+  },
+  {
+   "doc": "migdal:migdal/health/23635_bituah_hashtalot_tipulim_hull.pdf",
+   "name": "מגדל 2350, 2351, 541111174",
+   "partner": "harel:harel/health/תנאי-פוליסת-השתלות-וטיפולים-מיוחדים-בחול-2.pdf",
+   "partner_name": "הראל 512",
+   "kind": "no_row",
+   "pattern": "23 חידוש / זכות לשנות",
+   "row_regex": "חידוש|תקופת|שינוי תנאים",
+   "side_regex": null
+  },
+  {
+   "doc": "migdal:migdal/health/23635_bituah_hashtalot_tipulim_hull.pdf",
+   "name": "מגדל 2350, 2351, 541111174",
+   "partner": "hachshara:hachshara/health/i2fm1qa0_1765272820_השתלות_וטיפולים_מיוחדים_מחוץ_לישראל_532_מעודכן.pdf",
+   "partner_name": "הכשרה 532",
+   "kind": "no_row",
+   "pattern": "23 חידוש / זכות לשנות",
+   "row_regex": "חידוש|תקופת|שינוי תנאים",
+   "side_regex": null
+  },
+  {
+   "doc": "phoenix:phoenix/life/7704_nispach_112020.pdf",
+   "name": "הפניקס 7704",
+   "partner": "directinsurance:directinsurance/life/9198.pdf",
+   "partner_name": "ביטוח ישיר 62/03",
+   "kind": "no_row",
+   "pattern": "23 חידוש / זכות לשנות",
+   "row_regex": "שינוי תנאים",
+   "side_regex": null
+  },
+  {
+   "doc": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "name": "AIG AIG-BITACHON-LACHAIM",
+   "partner": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-סרטן-1.pdf",
+   "partner_name": "הראל 541",
+   "kind": "no_row",
+   "pattern": "24 יום רביעי אינו השתתפות",
+   "row_regex": "השתתפות עצמית",
+   "side_regex": null
+  },
+  {
+   "doc": "phoenix:phoenix/life/7704_nispach_112020.pdf",
+   "name": "הפניקס 7704",
+   "partner": "menorah:menorah/life/ריסק-משכנתא-נספח-689.pdf",
+   "partner_name": "מנורה 689",
+   "kind": "no_row",
+   "pattern": "28 'ללא חיתום' מומצא",
+   "row_regex": "חיתום",
+   "side_regex": null
+  },
+  {
+   "doc": "phoenix:phoenix/life/7704_nispach_112020.pdf",
+   "name": "הפניקס 7704",
+   "partner": "hachshara:hachshara/life/zl1efujk_1763885142_מגן_משכנתא_ללא_ביטוח_דירה_112022-מונגש.pdf",
+   "partner_name": "הכשרה 665",
+   "kind": "no_row",
+   "pattern": "27 מוות בידי מוטב",
+   "row_regex": "התאבדות|מוטב",
+   "side_regex": null
+  },
+  {
+   "doc": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
+   "name": "AIG AIG-BITACHON-LACHAIM",
+   "partner": "directinsurance:directinsurance/health/9273.pdf",
+   "partner_name": "ביטוח ישיר 220/01",
+   "kind": "has_row",
+   "pattern": "29 'בשניהם' על כיסוי של צד אחד",
+   "row_regex": "סרטן מוקדם|פיצוי חלקי",
+   "side_regex": null
   }
  ]
 }

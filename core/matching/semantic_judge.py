@@ -245,6 +245,13 @@ _SYSTEM_PROMPT = """\
 - דרישה שהניתוח יבוצע בבית חולים פרטי או במרפאה פרטית בישראל אינה הגבלה לנותני \
 שירות בהסכם.
 - "אין" מול "לא מוזכר" (שני הצדדים בלי הנושא) אינו הבדל.
+- תקופת ביטוח וחידוש: "מתחדשת כל שנתיים" מול "לכל החיים, מתחדשת כל שנתיים", מול \
+"24 חודשים", או מול נספח שלא מציין (כולם לפי התנאים הכלליים) - אינו הבדל. גם \
+"המבטח רשאי לשנות בחידוש" מול "לא מצוין" אינו הבדל. הבדל רק כשצד אחד בהסדר אחר: \
+לכל החיים בלי חידוש, 5 שנים, צמוד לביטוח היסודי או להלוואה, או איסור מפורש לשנות.
+- בנימוק, "בשניהם" / "בשני הנספחים" על כיסוי משני (פיצוי חלקי, מקרה שני, תגמול \
+חודשי) - רק כשהתשובות של שני הצדדים מציינות אותו. כיסוי שיש רק לצד אחד - כתוב \
+"רק אצל X".
 - חריג מצב רפואי קודם שמפנה לתנאים הכלליים: כתוב "לפי התנאים הכלליים, המשך אינו \
 מפורט בנספח", לעולם לא "ללא הגבלת זמן".
 - "לאחר 3 שנים החברה לא תהיה זכאית לתרופות" (אי-גילוי) אינו חריג מצב רפואי \
@@ -751,6 +758,7 @@ class JudgeVerdict(BaseModel):
                 (not a and not b)
                 or is_near_identical_list_row(a, b, d.topic)
                 or is_same_period_row(a, b, d.topic)
+                or is_same_renewal_row(a, b, d.topic)
                 or is_both_absent_row(a, b)
             ):
                 continue
@@ -793,6 +801,34 @@ def is_same_period_row(a: str, b: str, topic: str) -> bool:
     if not ma or ma != mb:
         return False
     return all(bool(rx.search(a)) == bool(rx.search(b)) for rx in _PERIOD_ANCHORS)
+
+
+# 2026-12-21 page audit (Migdal 2350 transplants): ~55 rows on the page set
+# "renews every two years" against "no information" or against "for life,
+# renews every two years", and "the insurer may change terms on renewal"
+# against "not stated". Every post-2016 health appendix renews every two
+# years under its general conditions; none of the four appendices checked
+# gives (or denies) a right to change terms in the appendix itself. A term /
+# renewal row is a difference only when one side has another regime: a
+# lifetime policy without renewal, a five-year term, a term tied to the basic
+# policy or to a loan.
+_RENEWAL_TOPIC = re.compile(r"תקופת (?:ה)?(?:ביטוח|פוליסה|נספח)|חידוש|התחדשות|שינוי (?:ה)?תנאים|זכות (?:ה)?שינוי")
+_RENEWAL_NOT_TOPIC = re.compile(r"מקרי ביטוח|מקרה ביטוח|אכשרה|המתנה|הישרדות")
+_TWO_YEAR = re.compile(r"שנתיים|24 חודשים")
+_RENEWAL_SILENT = re.compile(r"לא (?:נמצא|מוזכר|צוין|מצוין|מופיע|מפורט)|אין (?:מידע|התייחסות|ציון)")
+_OTHER_REGIME = re.compile(
+    r"אין חידוש|ללא חידוש|לא (?:ת|י)חודש|חמש שנים|5 שנים|שלוש שנים|3 שנים|הביטוח היסודי|פירעון|הלוואה|תקופה קצובה"
+)
+
+
+def is_same_renewal_row(a: str, b: str, topic: str) -> bool:
+    if not _RENEWAL_TOPIC.search(topic or "") or _RENEWAL_NOT_TOPIC.search(topic or ""):
+        return False
+
+    def standard(text: str) -> bool:
+        return not _OTHER_REGIME.search(text) and bool(_TWO_YEAR.search(text) or _RENEWAL_SILENT.search(text))
+
+    return standard(a) and standard(b) and bool(_TWO_YEAR.search(a) or _TWO_YEAR.search(b))
 
 
 class JudgeAnswer(BaseModel):
@@ -1113,7 +1149,25 @@ def parse_judge_response(message_text: str, doc_a: DocumentJudgeInfo, doc_b: Doc
         " ".join(a.answer or "" for a in doc_b.answers),
     )
     verdict.material_differences = name_unmentioned_shared_suicide(verdict.material_differences, doc_a, doc_b)
+    if verdict.verdict == "same_coverage" and not verdict.material_differences:
+        verdict.reasoning = drop_unsupported_difference_sentence(verdict.reasoning)
     return apply_side_names(verdict, *side_names(doc_a, doc_b))
+
+
+# 2026-12-21 page audit: 10 same-coverage pairs had no difference row left
+# (the code backstops dropped renewal / wording rows) but the summary still
+# said "the main differences are renewal wording, the right to change terms,
+# the surplus split" - claims the reader cannot see anywhere and that were
+# false. With no row left, the closing sentence says so.
+_DIFF_SENTENCE = re.compile(r"ההבדל(?:ים)? העיקרי(?:ים)?")
+NO_DIFFERENCES = "לא נמצאו הבדלים מהותיים בין הנספחים."
+
+
+def drop_unsupported_difference_sentence(reasoning: str) -> str:
+    m = _DIFF_SENTENCE.search(reasoning or "")
+    if not m or re.search(r"לא נמצאו|אין הבדלים", reasoning[m.start():]):
+        return reasoning
+    return reasoning[: m.start()] + NO_DIFFERENCES
 
 
 def submit_judge_batch(

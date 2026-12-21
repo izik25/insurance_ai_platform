@@ -690,3 +690,46 @@ def test_network_regex_matches_singular_doctor() -> None:
 
     assert _NETWORK_ONLY.search("אצל רופא/מוסד שבהסכם עם החברה")
     assert _NETWORK_ONLY.search("אצל רופא שבהסכם")
+
+
+@pytest.mark.parametrize(
+    "topic,a,b",
+    [
+        ("תקופת הביטוח", "24 חודשים, מתחדשת כל שנתיים.", "לכל החיים, מתחדשת כל שנתיים בהתאם לסעיף 6 לתנאים הכלליים."),
+        ("תקופת הביטוח וזכות לשינוי תנאים", "תקופת הביטוח היא 24 חודשים, מתחדשת כל שנתיים; אין מידע מפורש על זכות המבטח לשנות תנאים.",
+         "תקופת הביטוח מתחדשת כל שנתיים. המבטח רשאי לשנות את התנאים או דמי הביטוח בחידוש."),
+        ("תקופת הביטוח והתחדשות", "לא נמצא מידע על תקופת הביטוח או חידוש.", "תקופת הביטוח מתחדשת כל שנתיים."),
+    ],
+)
+def test_standard_two_year_renewal_rows_are_dropped(topic: str, a: str, b: str) -> None:
+    from core.matching.semantic_judge import is_same_renewal_row
+
+    assert is_same_renewal_row(a, b, topic)
+    assert is_same_renewal_row(b, a, topic)
+
+
+@pytest.mark.parametrize(
+    "topic,a,b",
+    [
+        ("תקופת הביטוח", "תקופת הביטוח היא לכל החיים, אין חידוש אוטומטי.", "תקופת הביטוח מתחדשת כל שנתיים."),
+        ("תקופת הביטוח והתחדשות", "הנספח תקף לחמש שנים, מתחדש בתנאים שייקבעו.", "24 חודשים, מתחדשת כל שנתיים."),
+        ("תקופת הביטוח", "כל עוד הביטוח היסודי בתוקף, עם חידוש אוטומטי.", "24 חודשים, מתחדשת כל שנתיים."),
+        ("משך תקופת הביטוח", "הכיסוי לכל החיים; החברה רשאית לשנות תנאים באישור המפקח.", "הפוליסה מתחדשת כל שנתיים."),
+        ("מספר מקרי ביטוח בתקופת הביטוח", "עד 3 מקרי ביטוח, מרווח שנתיים.", "עד 2 מקרי ביטוח, מרווח שנתיים."),
+        ("שינוי תנאים", "לא מצוין במפורש.", "הפניקס רשאית לשנות תנאים בחידוש."),
+    ],
+)
+def test_other_renewal_regimes_stay(topic: str, a: str, b: str) -> None:
+    from core.matching.semantic_judge import is_same_renewal_row
+
+    assert not is_same_renewal_row(a, b, topic)
+
+
+def test_difference_sentence_without_rows_is_replaced() -> None:
+    from core.matching.semantic_judge import NO_DIFFERENCES, drop_unsupported_difference_sentence
+
+    r = "האירוע זהה. ההבדלים העיקריים הם בניסוח תנאי החידוש."
+    assert drop_unsupported_difference_sentence(r) == "האירוע זהה. " + NO_DIFFERENCES
+    kept = "האירוע זהה. לא נמצאו הבדלים מהותיים בין הנספחים."
+    assert drop_unsupported_difference_sentence(kept) == kept
+    assert drop_unsupported_difference_sentence("האירוע זהה.") == "האירוע זהה."
