@@ -51,7 +51,11 @@ table.list, table.grid { width: 100%; border-collapse: collapse; font-size: .92r
 .list th, .grid th { color: var(--muted); font-weight: 600; font-size: .8rem; }
 .list td.name { min-width: 240px; }
 .list tr:hover td { background: var(--sunk); }
-.grid td.diff { background: var(--warn-soft); }
+/* No yellow (client, 2026-12-21: "confusing"): a cell that differs from the selected appendix gets a small red ✗, an identical one a small green ✓. */
+.grid td.diff:not(:nth-child(2))::before { content: "✗"; display: block; color: var(--bad); font-weight: 700; }
+.mk-same { color: var(--ok); font-weight: 700; white-space: nowrap; }
+.mk-diff { color: var(--bad); font-weight: 700; margin-inline-end: 6px; }
+.mk-unclear { color: var(--muted); font-weight: 700; }
 /* Advantages (client, 2026-12-21): green = better here (an item only this side has, a higher sum, a shorter period); red = an exclusion/limitation only this side has. */
 .grid td.adv { background: var(--ok-soft); box-shadow: inset 3px 0 0 var(--ok); }
 .sh li.plus { color: var(--ok); font-weight: 700; } .sh li.plus::marker { content: "+ "; }
@@ -200,7 +204,9 @@ const EV = { same: "אירוע עיקרי זהה", narrower_in_a: "האירוע 
 const PAY = { same: "מנגנון תשלום זהה", different: "מנגנון תשלום שונה", unclear: "מנגנון תשלום לא ברור" };
 const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else e.setAttribute(k, v); } for (const c of kids) if (c != null) e.append(c); return e; };
 const fmt = v => v == null || v === "" ? "—" : (VAL[v] || (typeof v === "number" ? (Number.isInteger(v) ? v.toLocaleString("he-IL") : v.toLocaleString("he-IL", { maximumFractionDigits: 2 })) : String(v)));
-const title = d => d.num ? `#${d.no} · ${d.co} · נספח ${d.num}` : `#${d.no} · ${d.co} · ${d.name}`;
+/* d.no: row number in the list; an exact twin (d.ref) is never listed and has none - no "#undefined". */
+const noP = d => d.no ? `#${d.no} · ` : "";
+const title = d => d.num ? `${noP(d)}${d.co} · נספח ${d.num}` : `${noP(d)}${d.co} · ${d.name}`;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ---------- PDF viewer ---------- */
@@ -403,7 +409,7 @@ const kindBag = (d, kind, ...extra) => bagOf(...extra, ...Object.entries(d.qa).f
 const REFERS = /תנאים ה?כלליים|חריגים ה?כלליים|פרק החריגים|דף פרטי|הפוליסה הבסיסית|פוליסת הבסיס/;
 /* Points that are not themselves an advantage / a drawback: a pointer to other terms, "there is no ...", and in a
    cover list a restriction ("once only", "not covered", "on condition") - those are never marked. */
-const SKIP_PT = { bad: p => REFERS.test(p) || isNeg(p), good: p => REFERS.test(p) || isNeg(p) || /בלבד|פעם אחת|לא מכוס|אינו מכוס|אינה מכוס|לא כולל|לא חל על|מוחרג|למעט|בתנאי/.test(p) };
+const SKIP_PT = { bad: p => REFERS.test(p) || isNeg(p), good: p => REFERS.test(p) || isNeg(p) || /בלבד|פעם אחת|לא מכוס|אינו מכוס|אינה מכוס|לא כולל|לא חל על|מוחרג|למעט|בתנאי|אכשר|המתנ|הישרד/.test(p) };
 function markAdvantages(tp, cells, ds) {
   const A = tp.adv; if (!A || !ds[0] || cells[0].empty && cells[0].key.has == null) return;
   const others = cells.map((c, i) => i && ds[i] && !(c.empty && c.key.has == null) ? i : 0).filter(Boolean);
@@ -541,14 +547,14 @@ function togglePanel(label, build) {
   });
   return { btn, panel };
 }
-const colHead = d => `#${d.no} ${d.co}`;
-const sideHead = (label, d) => [el("div", { class: "label", text: label }), el("strong", { text: d.co }), el("div", { class: "num hname muted", text: d.num ? `#${d.no} · נספח ${d.num}` : `#${d.no}` })];
+const colHead = d => d.no ? `#${d.no} ${d.co}` : d.co;
+const sideHead = (label, d) => [el("div", { class: "label", text: label }), el("strong", { text: d.co }), el("div", { class: "num hname muted", text: d.num ? `${noP(d)}נספח ${d.num}` : d.no ? `#${d.no}` : "" })];
 const SUMNOTE = "כל נושא מרכז במקום אחד את התשובה מהנספח ואת הערך שחולץ ממנו. ההשוואה היא תמיד מול הנספח שבחרת (העמודה הראשונה).";
 const legend = () => el("div", { class: "legend" },
   el("span", {}, el("i", { style: "background:var(--ok-soft);box-shadow:inset 3px 0 0 var(--ok)" }), "ירוק: יתרון – יש כאן ואין בצד השני, סכום גבוה יותר, תקופה קצרה יותר"),
   el("span", { style: "color:var(--ok);font-weight:700" }, "+ סעיף ירוק: כיסוי או הרחבה שיש רק כאן"),
   el("span", { style: "color:var(--bad);font-weight:600" }, "− סעיף אדום: חריג או סייג שיש רק כאן"),
-  el("span", {}, el("i", { style: "background:var(--warn-soft)" }), "צהוב: שונה, בלי צד עדיף ברור"));
+  el("span", {}, el("b", { class: "mk-same", text: "✓ זהה" }), " / ", el("b", { style: "color:var(--bad)", text: "✗" }), " שונה מהנספח שבחרת"));
 
 /* ---------- list view ---------- */
 let coFilter = new Set(), catFilter = "", query = "";
@@ -676,7 +682,7 @@ function overview(doc, results) {
   results.forEach(({ coId, res }) => {
     if (!res) { heads.push([el("strong", { text: COS[coId] }), el("div", { class: "muted", text: "לא נמצא נספח מקביל" })]); return; }
     const c = res.cand;
-    heads.push([el("strong", { text: COS[coId] }), el("div", { class: "num", text: c.num ? `#${c.no} · נספח ${c.num}` : `#${c.no}` }), el("div", { class: "hname muted", text: c.name })]);
+    heads.push([el("strong", { text: COS[coId] }), el("div", { class: "num", text: [c.no ? `#${c.no}` : null, c.num ? `נספח ${c.num}` : null].filter(Boolean).join(" · ") }), el("div", { class: "hname muted", text: c.name })]);
   });
   const ds = [doc, ...results.map(r => r.res ? r.res.cand : null)];
   const R = i => i ? results[i - 1].res : null;
@@ -684,10 +690,14 @@ function overview(doc, results) {
   const single = results.length === 1;
   const live = results.map(r => r.res).filter(Boolean);
   /* Side by side (client, 2026-12-13): the selected appendix's column states the thing ("פיצוי חד-פעמי"), each parallel's
-     column says "✓ זהה" or "≠ שונה" and what it has instead - one row per point of the judge's summary (o.sp, made by
+     column says "✓ זהה", or a red ✗ and what it has instead (no "שונה" word, client 2026-12-21) - one row per point of the judge's summary (o.sp, made by
      scripts/split_review_summaries.py). No verdict row: the header already shows whether a parallel was found. */
-  const same = () => el("span", { class: "chip same", text: "✓ זהה" });
-  const differs = (label, text) => el("div", { class: "vs" }, el("span", { class: "chip neq", text: label || "≠ שונה" }), text ? el("div", { text }) : null);
+  const same = () => el("span", { class: "mk-same", text: "✓ זהה" });
+  const differs = (label, text) => {
+    if (label && label.startsWith("?")) return el("div", { class: "vs" }, el("span", { class: "mk-unclear", text: label }), text ? el("div", { text }) : null);
+    const lab = (label || "").replace(/^≠\s*/, "").replace(/^שונה$/, "");
+    return el("div", {}, el("span", { class: "mk-diff", text: "✗" }), lab ? el("strong", { text: text ? `${lab}: ` : lab }) : null, text || null);
+  };
   const EVK = { same: null, narrower_in_a: "≠ כאן האירוע רחב יותר", narrower_in_b: "≠ כאן האירוע צר יותר", different: "≠ אירוע שונה", unclear: "? לא ברור" };
   const PAYK = { same: null, different: "≠ מנגנון שונה", unclear: "? לא ברור" };
   /* The judge's own event / payment labels decide "same" for the first two points; the point's text says what differs. */
@@ -716,13 +726,13 @@ function overview(doc, results) {
     const better = i => { const ps = pts(i); if (!ps || !isDiff(i)) return null; const d = ps.filter(p => p.b !== "="); return d.length ? sideWinner(t + " " + d.map(p => p.t).join(" "), { text: d.map(p => p.a).join(" · ") }, { text: d.map(p => p.b).join(" · ") }) : null; };
     pre.push({ l: t,
       win: i => winOf(better, results.length, i),
-      cls: i => (i ? isDiff(i) : results.some((x, k) => isDiff(k + 1))) ? "diff" : "",
       cell: i => {
         if (!i) return own.length > 1 ? own.map(p => el("div", { text: p.a })) : own[0].a;
         const r = R(i); if (!r) return null;
         const ps = pts(i);
         if (!ps) {
-          if (r.sp) return el("span", { class: "muted", text: "לא הוזכר" });
+          /* This pair's comparison did not raise the point (client didn't understand "לא הוזכר", 2026-12-21). */
+          if (r.sp) return el("span", { class: "muted", text: "לא נבדק מול חברה זו" });
           if (t === "אירוע מבוטח" && r.ev) return r.ev === "same" ? same() : differs(EVK[r.ev]);
           if (t === "מנגנון תשלום" && r.o.pay) return r.o.pay === "same" ? same() : differs(PAYK[r.o.pay]);
           return null;
@@ -758,12 +768,13 @@ function overview(doc, results) {
   };
   rows.forEach(row => pre.push({ l: row.label,
     win: i => winOf(diffBetter(row), results.length, i),
-    cls: i => (i ? row.cells[i - 1].length : row.own.length) ? "diff" : "",
     cell: i => {
       const lines = i ? row.cells[i - 1] : row.own;
       if (i && !results[i - 1].res) return null;
-      if (!lines || !lines.length) return el("span", { class: "muted", text: i ? "אין הבדל מהותי מול הנספח שבחרת" : "—" });
-      return lines.map(x => el("div", {}, x.topic !== row.label ? el("strong", { text: `${x.topic}: ` }) : null, shortView(x.text, x.sh, false)));
+      /* No material difference with this company on the topic = identical (client, 2026-12-21: "אין הבדל מהותי..." was unclear). */
+      if (!lines || !lines.length) return i ? same() : el("span", { class: "muted", text: "—" });
+      const body = lines.map(x => el("div", {}, x.topic !== row.label ? el("strong", { text: `${x.topic}: ` }) : null, shortView(x.text, x.sh, false)));
+      return i ? [el("span", { class: "mk-diff", text: "✗" }), ...body] : body;
     } }));
   return el("article", { class: "panel", style: "display:grid;gap:10px" },
     el("h2", { text: results.length === 1 ? `טבלת סיכום: הנספח שבחרת מול ${COS[results[0].coId]}` : "טבלת סיכום: הנספח שבחרת מול כל החברות" }),
