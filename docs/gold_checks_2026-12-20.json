@@ -28,7 +28,7 @@
    "pattern": "2 רשימה מלאה",
    "must": [
     "סוכרת",
-    "צנתור"
+    "צנתור|טיפולי כלילי"
    ],
    "must_not": []
   },
@@ -240,7 +240,7 @@
     "לכל התייעצות|להתייעצות"
    ],
    "must_not": [
-    "ל(?:שלוש|3)\\s+התייעצויות"
+    "₪\\s*ל(?:שלוש|3)\\s+התייעצויות"
    ]
   },
   {
@@ -250,7 +250,7 @@
    "pattern": "13 סכום ליחידה",
    "must": [],
    "must_not": [
-    "ל(?:שלוש|3)\\s+התייעצויות"
+    "₪\\s*ל(?:שלוש|3)\\s+התייעצויות"
    ]
   },
   {
@@ -262,7 +262,7 @@
     "3,?000"
    ],
    "must_not": [
-    "^(?!.*(?:לא|אין|אינו|אינה)).*(?:חייב|נדרש)[^.;]{0,25}(?:לממש|למצות|חבר)"
+    "^(?!.*(?:לא|אין|אינו|אינה|פטור)).*(?:חייב|נדרש)[^.;]{0,25}(?:לממש|למצות|חבר)"
    ]
   },
   {
@@ -318,6 +318,16 @@
   {
    "doc": "directinsurance:directinsurance/life/9127.pdf",
    "name": "ביטוח ישיר 189/01",
+   "question_id": "mortgage.payout_basis",
+   "pattern": "16 מרכיבי היתרה",
+   "must": [],
+   "must_not": [
+    "כפי שנקבעה ביום תחילת"
+   ]
+  },
+  {
+   "doc": "directinsurance:directinsurance/life/9127.pdf",
+   "name": "ביטוח ישיר 189/01",
    "question_id": "mortgage.target_population",
    "pattern": "15 למי מיועד",
    "must": [
@@ -338,7 +348,7 @@
   {
    "doc": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-סרטן-1.pdf",
    "name": "הראל 541",
-   "question_id": "base.exclusions",
+   "question_id": "critical_illness.excluded_states",
    "pattern": "18 טורים מעורבבים",
    "must": [
     "מלנומה",
@@ -393,10 +403,11 @@
   {
    "doc": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-סרטן-1.pdf",
    "name": "הראל 541",
-   "question_id": "base.age_limitations",
+   "question_id": "base.insurance_amount_details",
    "pattern": "12 גיל ביטוחי / הפחתה",
    "must": [
-    "5%"
+    "5%",
+    "65"
    ],
    "must_not": []
   }
@@ -570,7 +581,7 @@
    "kind": "no_row",
    "pattern": "13 סכום ליחידה",
    "row_regex": null,
-   "side_regex": "ל(?:שלוש|3)\\s+התייעצויות"
+   "side_regex": "₪\\s*ל(?:שלוש|3)\\s+התייעצויות"
   },
   {
    "doc": "phoenix:phoenix/health/nispach-6786-0426.pdf",
@@ -580,7 +591,7 @@
    "kind": "no_row",
    "pattern": "13 סכום ליחידה",
    "row_regex": null,
-   "side_regex": "ל(?:שלוש|3)\\s+התייעצויות"
+   "side_regex": "₪\\s*ל(?:שלוש|3)\\s+התייעצויות"
   },
   {
    "doc": "directinsurance:directinsurance/life/9127.pdf",

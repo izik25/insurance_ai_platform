@@ -623,3 +623,70 @@ def test_list_answers_reach_the_judge_whole() -> None:
     first, second = [line for line in text.splitlines() if line.startswith("- ")]
     assert "אלצהיימר" in first
     assert "אלצהיימר" not in second and len(second) < _MAX_ANSWER_CHARS + 100
+
+
+def test_shaban_layer_alone_is_not_a_narrower_event() -> None:
+    # 2026-12-21 re-run: 30 surgery page pairs dropped over the SHABAN layer.
+    v = JudgeVerdict(
+        core_insured_event="narrower_in_b",
+        core_payment_mechanism="same",
+        reasoning='האירוע העיקרי בשני הנספחים הוא ביצוע ניתוח בישראל, אך אצל הכשרה הכיסוי מוגבל לרובד משלים שב"ן - '
+        "המבוטח חייב למצות קודם את זכויותיו בשב\"ן. ההבדלים העיקריים: השתתפות עצמית.",
+    )
+    assert v.verdict == "same_coverage"
+
+
+def test_missing_second_event_alone_is_not_a_narrower_event() -> None:
+    # Ayalon 529 vs Clal 2670: "Clal has no second cancer event" is a difference.
+    v = JudgeVerdict(
+        core_insured_event="narrower_in_b",
+        core_payment_mechanism="same",
+        reasoning="בשני הנספחים האירוע העיקרי הוא גילוי מחלת סרטן. באיילון ניתן לקבל פיצוי גם במקרה שני, "
+        "בעוד בכלל הכיסוי מסתיים לאחר מקרה ראשון. ההבדלים העיקריים: מקרה שני.",
+    )
+    assert v.verdict == "same_coverage"
+
+
+def test_population_restriction_stays_narrower_even_with_shaban_words() -> None:
+    v = JudgeVerdict(
+        core_insured_event="narrower_in_a",
+        core_payment_mechanism="same",
+        reasoning='הכיסוי אצל א מיועד רק לילדים, והוא משלים שב"ן. ההבדלים העיקריים: גיל.',
+    )
+    assert v.verdict == "different_coverage"
+
+
+def test_network_backstop_ignores_minor_ages_in_difference_list() -> None:
+    v = JudgeVerdict(
+        core_insured_event="narrower_in_b",
+        core_payment_mechanism="same",
+        reasoning="בשני הנספחים האירוע העיקרי הוא ניתוח בישראל, אך אצל מגדל הכיסוי רק אצל רופא או מוסד רפואי "
+        "שיש להם הסדר עם החברה. ההבדלים העיקריים: סיום לקטינים בגיל 18.",
+    )
+    assert v.verdict == "same_coverage"
+
+
+def test_direct_payment_vs_refund_is_the_same_indemnity() -> None:
+    v = JudgeVerdict(
+        core_insured_event="same",
+        core_payment_mechanism="different",
+        reasoning="האירוע העיקרי הוא ניתוח בישראל. מנגנון התגמול בכלל הוא שיפוי הוצאות בפועל, בעוד שבהראל "
+        "מדובר בשיפוי ישיר לספק השירות בלבד. ההבדלים העיקריים: תקרות.",
+    )
+    assert v.verdict == "same_coverage"
+
+
+def test_lump_sum_vs_indemnity_stays_different() -> None:
+    v = JudgeVerdict(
+        core_insured_event="same",
+        core_payment_mechanism="different",
+        reasoning="אצל א שיפוי ישיר לספק, אצל ב פיצוי חד-פעמי במקום שיפוי. ההבדלים העיקריים: סכום.",
+    )
+    assert v.verdict == "different_coverage"
+
+
+def test_network_regex_matches_singular_doctor() -> None:
+    from core.matching.semantic_judge import _NETWORK_ONLY
+
+    assert _NETWORK_ONLY.search("אצל רופא/מוסד שבהסכם עם החברה")
+    assert _NETWORK_ONLY.search("אצל רופא שבהסכם")

@@ -365,10 +365,16 @@ def drop_false_frequency_claims(
 # appendices, all dropped as narrower until this matched them too).
 _NETWORK_ONLY = re.compile(
     r"נותני? (?:ה)?שירות (?:ש)?ב(?:הסכם|הסדר)|ספקים? (?:ש)?ב(?:הסכם|הסדר)|רשת (?:ה)?הסכמים"
-    r"|(?:רופאים?|מוסדות|מוסד רפואי|ספקי|נותני שירות)[^.;]{0,30}?"
+    r"|(?:רופא(?:ים)?|מוסדות|מוסד(?: רפואי)?|ספקי|נותני שירות)[^.;]{0,30}?"
     r"(?:ש)?(?:יש (?:ל(?:מבטח|חברה) )?(?:עמו|עמם|איתו|איתם) |שיש עמם |ש?ב)(?:הסדר|הסכם)"
     r"|ספקי (?:ה)?הסדר|בהסדר בלבד"
+    # Migdal 2358 vs Ayalon 1331 (2026-12-21): "רופא או מוסד רפואי שיש להם הסדר עם החברה"
+    r"|(?:רופא(?:ים)?|מוסדות|מוסד(?: רפואי)?|נותני שירות)[^.;]{0,30}?שיש (?:להם|לו|לה) (?:הסדר|הסכם)"
 )
+# Clal 4055 vs Harel 514 (2026-12-21): paying the provider directly and
+# refunding the insured are both expense indemnity - one mechanism.
+_DIRECT_PAYMENT = re.compile(r"(?:שיפוי|תשלום) ישיר|ישירות ל(?:ספק|נותן|מוסד|רופא)|ישיר לספק")
+_LUMP_OR_ANNUITY = re.compile(r"חד[- ]פעמי|קצב|תשלומים חודשיים|פיצוי יומי")
 # AIG MAX mortgage (2026-12-03): "AIG also pays half the death benefit in
 # advance on a terminal illness" was read as a broader core event against
 # Harel 481 / Migdal 20444 but as a secondary benefit against five others.
@@ -390,6 +396,14 @@ _WIDER_GEOGRAPHY_ONLY = re.compile(
 )
 # "מוגבלות" only as a population ("אנשים עם מוגבלות"): "התייעצויות מוגבלות
 # בתקרה" blocked the in-network backstop for Harel 462 vs Direct 200/01.
+# 2026-12-21 paid re-run: once the SHABAN layer and the second-event
+# conditions had their own questions, the judge called SHABAN-complement vs
+# first-shekel surgery policies (30 page pairs - Harel's own policy lets the
+# insured switch between them "ברצף ביטוחי") and "no second cancer event"
+# (Ayalon 529 vs Clal 2670 / Direct 220) a narrower or different main event.
+# Both are differences to show, by the prompt's own rule.
+_SHABAN_LAYER = re.compile(r'משלים שב"ן|מיצוי (?:ה)?זכויות(?: [א-ת]+)? ב?שב"ן|מהשקל הראשון|ללא תלות בשב"ן|רק (?:מעבר|לאחר)[^.]{0,30}שב"ן')
+_SECONDARY_BENEFIT = re.compile(r"מקרה שני|הישנות|סרטן מוקדם")
 _SCOPE_NARROWING = re.compile(
     # "רשימה סגורה של נותני שירות" is a provider restriction, not a closed
     # list of surgeries (Harel 462 vs Direct, 2026-12-20).
@@ -634,6 +648,11 @@ class MaterialDifference(BaseModel):
     document_b: str
 
 
+def _core_part(reasoning: str | None) -> str:
+    """The reasoning's explanation of the core event - before its list of differences."""
+    return (reasoning or "").split("ההבדלים העיקריים")[0]
+
+
 class JudgeVerdict(BaseModel):
     """The verdict is computed in code from the two core axes, never taken
     from the model directly: asked for an overall verdict, the model (given
@@ -666,7 +685,10 @@ class JudgeVerdict(BaseModel):
         elif (
             self.core_insured_event in ("narrower_in_a", "narrower_in_b")
             and _NETWORK_ONLY.search(self.reasoning or "")
-            and not _SCOPE_NARROWING.search(self.reasoning or "")
+            # Only the core-event part: "סיום לקטינים" among the listed
+            # differences is not a population restriction (Phoenix 1609 vs
+            # Migdal 2360, 2026-12-21 re-run).
+            and not _SCOPE_NARROWING.search(_core_part(self.reasoning))
         ):
             # Migdal 2360 (round 2): "narrower" only because service must be
             # from in-network providers - a provider restriction, not a
@@ -684,12 +706,33 @@ class JudgeVerdict(BaseModel):
             and not _SCOPE_NARROWING.search(self.reasoning or "")
         ):
             self.core_insured_event = "same"
+        elif (
+            self.core_insured_event in ("narrower_in_a", "narrower_in_b", "different")
+            and _SHABAN_LAYER.search(_core_part(self.reasoning))
+            and not _SCOPE_NARROWING.search(_core_part(self.reasoning))
+            and not _CLOSED_ORGAN_OR_SURGERY_LIST.search(_core_part(self.reasoning))
+        ):
+            self.core_insured_event = "same"
+        elif (
+            self.core_insured_event in ("narrower_in_a", "narrower_in_b")
+            and _SECONDARY_BENEFIT.search(_core_part(self.reasoning))
+            and not _SCOPE_NARROWING.search(_core_part(self.reasoning))
+            and not _CLOSED_ORGAN_OR_SURGERY_LIST.search(_core_part(self.reasoning))
+        ):
+            self.core_insured_event = "same"
         elif self.core_insured_event == "same" and _CLOSED_ORGAN_OR_SURGERY_LIST.search(self.reasoning or ""):
             # Menorah 128 (round 2): the judge wrote "Menorah's organ list is
             # closed" yet answered "same" for 2 of 8 pairs. A closed list of
             # organs/surgeries against an open one is narrower by the rule in
             # the prompt (disease lists are exempt - every CI appendix has one).
             self.core_insured_event = "narrower_in_a"
+        if (
+            self.core_payment_mechanism == "different"
+            and _DIRECT_PAYMENT.search(_core_part(self.reasoning))
+            and _core_part(self.reasoning).count("שיפוי") >= 2
+            and not _LUMP_OR_ANNUITY.search(_core_part(self.reasoning))
+        ):
+            self.core_payment_mechanism = "same"
         event, payment = self.core_insured_event, self.core_payment_mechanism
         if event in ("narrower_in_a", "narrower_in_b", "different") or payment == "different":
             self.verdict = "different_coverage"

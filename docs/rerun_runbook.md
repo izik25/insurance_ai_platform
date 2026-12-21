@@ -76,6 +76,9 @@ $PY scripts/reapply_manual_fixes.py docs/agent_audit_2026-12-20_fixes.json --onl
 $PY scripts/match_documents_v2.py --document-ids-file docs/review_page_ids_2026-12-20.txt --audit-file data/processed/match_audit_rerun.json
 ```
 - פרומפט השופט השתנה, ולכן המטמון לא עוזר: כל זוג נשפט מחדש.
+- **אחרי השופט, לפני ההחזרה:** להריץ `export_review_data.py` לקובץ זמני ולבדוק אילו זוגות נעלמו. ב-21.12 כללים חדשים בפרומפט העלימו 53 זוגות נכונים.
+  - אם התיקון הוא בקוד בלבד (`_derive_verdict`), מריצים שוב את אותה פקודה. כל הזוגות יוצאים מהמטמון ב-$0 ונגזרים מחדש.
+  - אחרי כל הרצה כזו חוזרים לשלב 6. `match_documents_v2` דורס את שורות ההתאמה.
 - **בדיקה – לפני שמחזירים תיקונים ידניים:**
   `$PY scripts/eval_gold_set.py docs/gold_checks_2026-12-20.json --qa-source model --matches data/processed/match_audit_rerun.json --json-out data/processed/gold_eval_rerun.json`
   - כך נמדד מה השופט עשה **בעצמו**, וזו התשובה לשאלה "האם הקוד באמת תיקן".
@@ -104,7 +107,7 @@ $PY scripts/split_review_summaries.py frontend/public/review.html --dry # כמה
 ## 8. פריסה
 העתקה ל-`C:\Users\izik\Desktop\polydata-review\index.html` (וקובצי PDF חדשים אם יש), commit ו-push בשני המאגרים, ואימות ב-curl שהאתר החי מעודכן.
 
-## עלות משוערת (לפי הריצה של 20.12 על אותם 78 מסמכים, כ-$25)
+## עלות משוערת (לפי הריצה של 20.12 על אותם 78 מסמכים, כ-$25; פיילוט 21.12 בפועל כ-$20–$25 בלי קיצור ונקודות)
 | שלב | הערכה |
 |---|---|
 | תשובות, כל השאלות, 78 מסמכים | $4–$8 |
