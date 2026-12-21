@@ -523,6 +523,119 @@
    "must_not": [
     "ללא (?:דרישת )?חיתום"
    ]
+  },
+  {
+   "doc": "aig:aig/life/hsinnl3l_פוליסת-חיים-למשכנתא-max-112024.pdf",
+   "name": "AIG MORTGAGE-MAX",
+   "question_id": "base.cap_exists",
+   "pattern": "31 סכום מינימום (הגבוה מביניהם) הוצג כתקרה",
+   "must": [
+    "הגבוה"
+   ],
+   "must_not": [
+    "תקרת (?:התגמול|הפיצוי)"
+   ]
+  },
+  {
+   "doc": "aig:aig/life/hsinnl3l_פוליסת-חיים-למשכנתא-max-112024.pdf",
+   "name": "AIG MORTGAGE-MAX",
+   "question_id": "base.accident_war_military_exclusions",
+   "pattern": "32 חריג של הרחבה הוצג כחריג של כל הפוליסה",
+   "must": [
+    "הרחבה|הרחבת"
+   ],
+   "must_not": [
+    "זכאות ממשלתית"
+   ]
+  },
+  {
+   "doc": "aig:aig/life/hsinnl3l_פוליסת-חיים-למשכנתא-max-112024.pdf",
+   "name": "AIG MORTGAGE-MAX",
+   "question_id": "base.congenital_preexisting_exclusions",
+   "pattern": "32 חריג של הרחבה הוצג כחריג של כל הפוליסה",
+   "must": [
+    "הרחבה|הרחבת"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "aig:aig/life/hsinnl3l_פוליסת-חיים-למשכנתא-max-112024.pdf",
+   "name": "AIG MORTGAGE-MAX",
+   "question_id": "mortgage.target_population",
+   "pattern": "28 'ללא חיתום' מומצא",
+   "must": [
+    "אינו אומר"
+   ],
+   "must_not": [
+    "ללא דרישת חיתום",
+    "מיועד[^.]*ללא"
+   ]
+  },
+  {
+   "doc": "hachshara:hachshara/life/zlfpnmce_1764183956_ביטוח_משכנתא_גרסה_102007_הדפסה_102011מונגש.pdf",
+   "name": "הכשרה 710",
+   "question_id": "base.congenital_preexisting_exclusions",
+   "pattern": "32 חריג של הרחבה הוצג כחריג של כל הפוליסה",
+   "must": [
+    "פרק|ויתור|שחרור"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "phoenix:phoenix/health/nispach-5282-0425.pdf",
+   "name": "הפניקס 5282",
+   "question_id": "base.accident_war_military_exclusions",
+   "pattern": "32 חריג תאונות דרכים מומצא",
+   "must": [],
+   "must_not": [
+    "תאונות? דרכים"
+   ]
+  },
+  {
+   "doc": "phoenix:phoenix/health/nispach-5282-0425.pdf",
+   "name": "הפניקס 5282",
+   "question_id": "base.cap_exists",
+   "pattern": "33 תקרת 100% לזוג אירועים הוצגה כתקרה כוללת",
+   "must": [
+    "רק על"
+   ],
+   "must_not": [
+    "סך תגמולי הביטוח הכולל"
+   ]
+  },
+  {
+   "doc": "phoenix:phoenix/health/nispach-5282-0425.pdf",
+   "name": "הפניקס 5282",
+   "question_id": "critical_illness.full_event_list",
+   "pattern": "34 אירועים בסכום מופחת ברשימת המקרים המלאה",
+   "must": [
+    "בסכום מופחת"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "menorah:menorah/health/ניתוחים-בישראל-709-מונגש.pdf",
+   "name": "מנורה 709",
+   "question_id": "base.benefit_type",
+   "pattern": "36 החזר השתתפות שב\"ן הוצג כ'לא מכוסה' או כפיצוי",
+   "must": [
+    "שיפוי"
+   ],
+   "must_not": [
+    "פיצוי חד-פעמי"
+   ]
+  },
+  {
+   "doc": "menorah:menorah/health/ניתוחים-בישראל-709-מונגש.pdf",
+   "name": "מנורה 709",
+   "question_id": "base.extensions_exist",
+   "pattern": "35 מוצרים אחרים בעמוד הגילוי הנאות נספרו ככיסוי",
+   "must": [
+    "מוצרים אחרים"
+   ],
+   "must_not": [
+    "כיסוי ניתוחים משלים"
+   ]
   }
  ],
  "matches": [
@@ -804,6 +917,86 @@
    "kind": "has_row",
    "pattern": "29 'בשניהם' על כיסוי של צד אחד",
    "row_regex": "סרטן מוקדם|פיצוי חלקי",
+   "side_regex": null
+  },
+  {
+   "doc": "aig:aig/life/hsinnl3l_פוליסת-חיים-למשכנתא-max-112024.pdf",
+   "name": "AIG MORTGAGE-MAX",
+   "partner": "directinsurance:directinsurance/life/9198.pdf",
+   "partner_name": "ביטוח ישיר 62/03",
+   "kind": "no_row",
+   "pattern": "32 חריג של הרחבה הוצג כחריג של כל הפוליסה",
+   "row_regex": "מלחמה",
+   "side_regex": null
+  },
+  {
+   "doc": "aig:aig/life/hsinnl3l_פוליסת-חיים-למשכנתא-max-112024.pdf",
+   "name": "AIG MORTGAGE-MAX",
+   "partner": "menorah:menorah/life/ריסק-משכנתא-נספח-689.pdf",
+   "partner_name": "מנורה 689",
+   "kind": "no_row",
+   "pattern": "32 חריג של הרחבה הוצג כחריג של כל הפוליסה",
+   "row_regex": "מלחמה",
+   "side_regex": null
+  },
+  {
+   "doc": "phoenix:phoenix/health/nispach-5282-0425.pdf",
+   "name": "הפניקס 5282",
+   "partner": "ayalon:ayalon/health/polisa_1346.pdf",
+   "partner_name": "איילון 1346",
+   "kind": "no_row",
+   "pattern": "33 הפחתת גיל 70 משותפת הוצגה כהבדל",
+   "row_regex": "גיל הפחתת|הפחתת סכום",
+   "side_regex": null
+  },
+  {
+   "doc": "phoenix:phoenix/health/nispach-5282-0425.pdf",
+   "name": "הפניקס 5282",
+   "partner": "ayalon:ayalon/health/polisa_1346.pdf",
+   "partner_name": "איילון 1346",
+   "kind": "has_row",
+   "pattern": "33 מגבלת 3 מקרים באיילון",
+   "row_regex": "עד 3 מקרי",
+   "side_regex": null
+  },
+  {
+   "doc": "phoenix:phoenix/health/nispach-5282-0425.pdf",
+   "name": "הפניקס 5282",
+   "partner": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-זהב-1.pdf",
+   "partner_name": "הראל 466",
+   "kind": "has_row",
+   "pattern": "33 סיום כיסוי אחרי מקרה שני בהראל",
+   "row_regex": "סיום הכיסוי",
+   "side_regex": null
+  },
+  {
+   "doc": "phoenix:phoenix/health/nispach-5282-0425.pdf",
+   "name": "הפניקס 5282",
+   "partner": "migdal:migdal/health/25770_polisa_mazor_murhav_mungash.pdf",
+   "partner_name": "מגדל 2146",
+   "kind": "has_row",
+   "pattern": "33 פיצוי מוגדל 150% במגדל",
+   "row_regex": "150%",
+   "side_regex": null
+  },
+  {
+   "doc": "menorah:menorah/health/ניתוחים-בישראל-709-מונגש.pdf",
+   "name": "מנורה 709",
+   "partner": "clal:clal/health/20-1110-0526-nituhim-beisrael-vemahlifim_hangasha.pdf",
+   "partner_name": "כלל 4253",
+   "kind": "no_row",
+   "pattern": "36 החזר השתתפות שב\"ן הוצג כ'לא מכוסה' או כפיצוי",
+   "row_regex": "שב\"ן",
+   "side_regex": "לא מכוסה|אין (?:החזר|כיסוי)"
+  },
+  {
+   "doc": "menorah:menorah/health/ניתוחים-בישראל-709-מונגש.pdf",
+   "name": "מנורה 709",
+   "partner": "harel:harel/health/גילוי-נאות-כיסוי-לניתוחים-ולטיפולים-מחליפי-ניתוח-בישראל-מהשקל-הראשון.pdf",
+   "partner_name": "הראל 515",
+   "kind": "no_row",
+   "pattern": "36 הגדרת ניתוח שאינה בנספח הראל",
+   "row_regex": "הגדרת \"?ניתוח",
    "side_regex": null
   }
  ]
