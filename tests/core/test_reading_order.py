@@ -70,3 +70,62 @@ def test_trailing_comma_attaches_to_its_word() -> None:
 
     words = [_w(10, "הסכום"), _w(40, ","), _w(50, "שרכשת"), _w(90, "15,000")]
     assert _visual_line(words) == "15,000 שרכשת, הסכום"
+
+
+# --- two-column pages (agent audit 2026-12-21, Harel 541) -------------------
+
+def _line(text: str, x_right: float, y: float, char_w: float = 5.0) -> dict:
+    """A rawdict-like line whose characters are laid right to left from x_right."""
+    chars = []
+    x = x_right
+    for ch in text:
+        chars.append({"c": ch, "bbox": (x - char_w, y, x, y + 10)})
+        x -= char_w
+    return {"bbox": (x, y, x_right, y + 10), "spans": [{"chars": chars}]}
+
+
+_RIGHT = "מקרה הביטוח אינו כולל גידולים שפירים כלל"  # 40 chars, 200 points wide
+_LEFT = "הרחבת תשלום בגובה חמישה עשר אחוז מהסכום"
+
+
+def _two_columns(right_x: float = 550, left_x: float = 260, rows: int = 12) -> list[dict]:
+    lines = []
+    for r in range(rows):
+        y = 100 + r * 14
+        lines.append(_line(f"{_RIGHT}", right_x, y))  # PyMuPDF emits them
+        lines.append(_line(f"{_LEFT}", left_x, y))  # interleaved by y
+    return lines
+
+
+def test_two_column_page_reads_right_column_then_left() -> None:
+    from core.pdf_processing.reading_order import _column_page_text, _find_gutter
+
+    lines = _two_columns()
+    lines[0] = _line("ימין ראשון " + _RIGHT[11:], 550, 100)
+    lines[1] = _line("שמאל ראשון " + _LEFT[11:], 260, 100)
+    gutter = _find_gutter(lines, 595, 842)
+    assert gutter is not None and 260 < gutter < 350
+    out = [ln for ln in _column_page_text(lines, gutter, 842).splitlines() if ln]
+    assert out[0].startswith("ימין ראשון")
+    assert out[12].startswith("שמאל ראשון")
+    assert all(_RIGHT[11:] in ln for ln in out[:12])
+    assert all(_LEFT[11:] in ln for ln in out[12:])
+
+
+def test_unequal_columns_are_a_table_not_two_columns() -> None:
+    # Direct 92/01: "סוג הוצאות | תגמולי הביטוח | אופן התשלום" - read row by row.
+    from core.pdf_processing.reading_order import _find_gutter
+
+    lines = []
+    for r in range(14):
+        y = 100 + r * 14
+        lines.append(_line(_RIGHT, 550, y))
+        lines.append(_line(_LEFT[:20], 260, y))  # 100 points wide vs 200
+    assert _find_gutter(lines, 595, 842) is None
+
+
+def test_single_column_page_has_no_gutter() -> None:
+    from core.pdf_processing.reading_order import _find_gutter
+
+    lines = [_line(_RIGHT + " " + _LEFT, 550, 100 + r * 14, char_w=6.0) for r in range(14)]
+    assert _find_gutter(lines, 595, 842) is None

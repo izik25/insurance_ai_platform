@@ -153,6 +153,17 @@ category_questions:
     - question_id: critical_illness.partial_offset
       text_he: כשמשולם פיצוי חלקי (למשל סרטן מוקדם) ואחר כך אותו מצב מזכה בתשלום מלא - האם הפיצוי החלקי מנוכה מהתשלום המלא, או משולם בנוסף לו?
       expected_type: text
+    # Added 2026-12-21 (Harel 541 check): repeat_compensation is yes/no, so the
+    # second-event conditions were shortened to "5 years after the first case"
+    # (Harel: 5 years from the signs disappearing AND from the last treatment,
+    # clean imaging; the policy ends after it), and no question asked how the
+    # premium moves (Harel: changes every 5 years until 65, then fixed).
+    - question_id: critical_illness.second_event_conditions
+      text_he: אם משולם פיצוי נוסף על מקרה שני או הישנות - מה הסכום, וכל התנאים לזכאות - כמה שנים צריכות לעבור וממה הן נספרות (מהאבחון, מהיעלמות סימני המחלה או מסיום הטיפול), בדיקות שנדרשות, והאם הכיסוי מסתיים אחרי התשלום?
+      expected_type: text
+    - question_id: critical_illness.premium_structure
+      text_he: האם דמי הביטוח קבועים לכל תקופת הביטוח או משתנים - לפי גיל, כל כמה שנים ועד איזה גיל?
+      expected_type: text
 
   health.critical_illness.cancer:
     - question_id: critical_illness.disease_definitions
@@ -181,6 +192,17 @@ category_questions:
     # Added 2026-12-20 night (round 3) - see the general category.
     - question_id: critical_illness.partial_offset
       text_he: כשמשולם פיצוי חלקי (למשל סרטן מוקדם) ואחר כך אותו מצב מזכה בתשלום מלא - האם הפיצוי החלקי מנוכה מהתשלום המלא, או משולם בנוסף לו?
+      expected_type: text
+    # Added 2026-12-21 (Harel 541 check): repeat_compensation is yes/no, so the
+    # second-event conditions were shortened to "5 years after the first case"
+    # (Harel: 5 years from the signs disappearing AND from the last treatment,
+    # clean imaging; the policy ends after it), and no question asked how the
+    # premium moves (Harel: changes every 5 years until 65, then fixed).
+    - question_id: critical_illness.second_event_conditions
+      text_he: אם משולם פיצוי נוסף על מקרה שני או הישנות - מה הסכום, וכל התנאים לזכאות - כמה שנים צריכות לעבור וממה הן נספרות (מהאבחון, מהיעלמות סימני המחלה או מסיום הטיפול), בדיקות שנדרשות, והאם הכיסוי מסתיים אחרי התשלום?
+      expected_type: text
+    - question_id: critical_illness.premium_structure
+      text_he: האם דמי הביטוח קבועים לכל תקופת הביטוח או משתנים - לפי גיל, כל כמה שנים ועד איזה גיל?
       expected_type: text
 
   health.surgeries.israel:

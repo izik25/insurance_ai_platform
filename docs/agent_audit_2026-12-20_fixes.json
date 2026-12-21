@@ -698,6 +698,14 @@
    "why": "2026-12-20 agent audit (10 sampled pairs): PDF-verified hand fix."
   },
   {
+   "document_id": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-סרטן-1.pdf",
+   "question_id": "critical_illness.partial_states_covered",
+   "status": "FOUND",
+   "answer_text": "כן, 15% מסכום הביטוח, פעם אחת בלבד, בשני מצבים בלבד (סעיף 2.1): CARCINOMA IN SITU של סרטן השד, או ניתוח לטיפול בסרטן הערמונית (גם כשהגידול אינו עומד בהגדרת סרטן). הסכום מנוכה מסכום הביטוח למקרה סרטן ואינו בנוסף אליו - יחד עד 100% מסכום הביטוח. אין תקרה בשקלים. שאר המצבים המוקדמים (CIS אחר כולל צוואר הרחם, מלנומה דקה מ-0.75 מ\"מ, BCC/SCC, ערמונית עד Gleason 6 ועוד) מוחרגים לגמרי.",
+   "evidence_text": "הרחבת תשלום למקרי סרטן המפורטים להלן בגובה 15% מסכום הביטוח: CARCINOMA IN SITU, מלנומה בעובי פחות מ2 מ\"מ, מחלות עור מסוג Basal Cell וHyperkeratosis, מחלות עור מסוג Squamous Cell אלא אם כן התפשטו, סרטן תירואיד שבו לא הוסרה כל הבלוטה, גידולים במעי או בכיס השתן שאינם מחייבים טיפול תרופתי, MGUS מוקדמת, גידולים שטחיים על פני העור בלבד, CARCINOMA IN SITU של סרטן שד בלבד.",
+   "why": "2026-12-21 Harel 541 check (PDF-verified, protected rows): the round-6 number fix kept a scrambled-column answer that listed the EXCLUSIONS (melanoma, BCC, MGUS...) as 15% cover; PDF 2.1: only breast CIS or prostate surgery, deducted, once."
+  },
+  {
    "document_id": "harel:harel/life/תנאי-פוליסת-ביטוח-חיים-להבטחת-המשכנתה.pdf",
    "question_id": "base.cap_exists",
    "status": "FOUND",
@@ -4574,11 +4582,11 @@
     },
     {
      "topic": "הפחתת סכום הביטוח לפי גיל",
-     "document_a": "אין הפחתת סכום ביטוח לפי גיל.",
+     "document_a": "סכום הביטוח מוקטן מגיל 65 בכל שנה ב-5% מהסכום שהיה בתוקף לפני גיל 65, עד תום הביטוח (גיל 75); ההפחתה לא חלה על מי שהצטרף לראשונה מגיל 65 ומעלה.",
      "document_b": "מגיל 70 סכום הביטוח והפרמיה מופחתים אוטומטית ב-50%."
     }
    ],
-   "why": "2026-12-20 page audit round 3 (10 more appendices, PDF-verified): missing reduction row."
+   "why": "2026-12-21 Harel 541 check (PDF-verified, protected rows): Harel 541 side said 'no age reduction'; PDF 5.2 + its own QA: 5% a year from 65, not for joiners at 65+."
   },
   {
    "document_id": "harel:harel/health/תנאי-פוליסת-השתלות-וטיפולים-מיוחדים-בחול-2.pdf",
@@ -6378,10 +6386,10 @@
     {
      "topic": "הפחתת סכום הביטוח לפי גיל",
      "document_a": "מגיל 70 סכום הביטוח והפרמיה מופחתים אוטומטית ב-50%.",
-     "document_b": "אין הפחתת סכום ביטוח לפי גיל."
+     "document_b": "סכום הביטוח מוקטן מגיל 65 בכל שנה ב-5% מהסכום שהיה בתוקף לפני גיל 65, עד תום הביטוח (גיל 75); ההפחתה לא חלה על מי שהצטרף לראשונה מגיל 65 ומעלה."
     }
    ],
-   "why": "2026-12-20 page audit round 3 (10 more appendices, PDF-verified): missing reduction row."
+   "why": "2026-12-21 Harel 541 check (PDF-verified, protected rows): Harel 541 side said 'no age reduction'; PDF 5.2 + its own QA: 5% a year from 65, not for joiners at 65+."
   },
   {
    "document_id": "phoenix:phoenix/health/nispach5630_0825.pdf",

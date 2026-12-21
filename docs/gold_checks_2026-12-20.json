@@ -334,6 +334,71 @@
    "must_not": [
     "^(?!.*גיל).*15\\s*שנ"
    ]
+  },
+  {
+   "doc": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-סרטן-1.pdf",
+   "name": "הראל 541",
+   "question_id": "base.exclusions",
+   "pattern": "18 טורים מעורבבים",
+   "must": [
+    "מלנומה",
+    "CIN|צוואר הרחם"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-סרטן-1.pdf",
+   "name": "הראל 541",
+   "question_id": "base.extensions_exist",
+   "pattern": "18 טורים מעורבבים",
+   "must": [],
+   "must_not": [
+    "15%[^.;]{0,60}מקרה שני"
+   ]
+  },
+  {
+   "doc": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-סרטן-1.pdf",
+   "name": "הראל 541",
+   "question_id": "critical_illness.second_event_conditions",
+   "pattern": "19 תנאי מקרה שני",
+   "must": [
+    "טיפול",
+    "הדמיה"
+   ],
+   "must_not": [
+    "אכשרה"
+   ]
+  },
+  {
+   "doc": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-סרטן-1.pdf",
+   "name": "הראל 541",
+   "question_id": "critical_illness.premium_structure",
+   "pattern": "20 מבנה פרמיה",
+   "must": [
+    "5 שנים|חמש שנים",
+    "65"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-סרטן-1.pdf",
+   "name": "הראל 541",
+   "question_id": "base.accident_war_military_exclusions",
+   "pattern": "21 השתתפות פעילה",
+   "must": [
+    "השתתפות פעילה"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-סרטן-1.pdf",
+   "name": "הראל 541",
+   "question_id": "base.age_limitations",
+   "pattern": "12 גיל ביטוחי / הפחתה",
+   "must": [
+    "5%"
+   ],
+   "must_not": []
   }
  ],
  "matches": [
@@ -526,6 +591,26 @@
    "pattern": "16 מרכיבי היתרה",
    "row_regex": "מרכיבי התשלום|הגדרת יתרת ההלוואה|רכיבי היתרה",
    "side_regex": "^(?![\\s\\S]*(?:פיגור|עמל))[\\s\\S]*$"
+  },
+  {
+   "doc": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-סרטן-1.pdf",
+   "name": "הראל 541",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "18 טורים מעורבבים",
+   "row_regex": "סרטן מוקדם|טרום",
+   "side_regex": "15%[^.;]{0,120}(?:מלנומה|Basal|MGUS)"
+  },
+  {
+   "doc": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-סרטן-1.pdf",
+   "name": "הראל 541",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "22 'אין' מול תשובה",
+   "row_regex": "הפחת",
+   "side_regex": "אין הפחת"
   }
  ]
 }

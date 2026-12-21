@@ -123,20 +123,131 @@ def _line_words(line: dict) -> list[Word]:
     return words
 
 
+def _line_text(line: dict) -> str:
+    stream = "".join(c["c"] for span in line["spans"] for c in span["chars"])
+    if _HEBREW.search(stream) and _DIGIT.search(stream):
+        return _visual_line(_line_words(line))
+    return stream
+
+
+# Two-column pages (Harel 541/466/462, Menorah 319/689/128, Direct 92/01 -
+# 8 of the 78 review-page PDFs, agent audit 2026-12-21). PyMuPDF keeps most
+# lines to one column but emits them in y order across BOTH columns, and
+# merges a few lines that share a baseline into one line spanning the page,
+# so the right column's exclusion list came out interleaved with the left
+# column's early-cancer clause and the model listed exclusions as 15%
+# coverage. On such a page each band of lines is read right column first,
+# then left column (Hebrew order); lines that span the gutter are split at
+# it, and a line printed across the gutter (a full-width title) ends a band.
+_COLUMN_MIN_GUTTER = 6.0  # points of empty width between the columns
+_COLUMN_MIN_HEBREW = 300  # Hebrew letters on each side - prose, not a table
+_MARGIN = 70.0  # header/footer zone, left in place
+
+
+def _chars(line: dict) -> list[dict]:
+    return [c for span in line["spans"] for c in span["chars"] if c["c"].strip()]
+
+
+def _widest_gap(chars: list[dict], lo: int, hi: int) -> tuple[int, float | None]:
+    """The widest x band in [lo, hi) that no character covers: (width, middle)."""
+    if hi <= lo:
+        return 0, None
+    covered = [False] * (hi - lo)
+    for c in chars:
+        for x in range(max(lo, int(c["bbox"][0])), min(hi, int(c["bbox"][2]) + 1)):
+            covered[x - lo] = True
+    best_len, best_mid, run = 0, None, 0
+    for i, cov in enumerate(covered):
+        run = 0 if cov else run + 1
+        if run > best_len:
+            best_len, best_mid = run, lo + i - run / 2
+    return best_len, best_mid
+
+
+def _find_gutter(lines: list[dict], width: float, height: float) -> float | None:
+    body = [c for line in lines for c in _chars(line) if _MARGIN < c["bbox"][1] < height - _MARGIN]
+    best_len, best_mid = _widest_gap(body, int(width * 0.38), int(width * 0.62))
+    if best_mid is None or best_len < _COLUMN_MIN_GUTTER:
+        return None
+    # A table (Direct 92/01's "סוג הוצאות | תגמולי הביטוח | אופן התשלום") is
+    # already read row by row, and a split would tear its rows apart. Two prose
+    # columns are equally wide (Harel 541: 232 / 231 points; that table: 116 /
+    # 228) and have no second gap in their middle (section numbers hang at
+    # their edge, so the edges are not checked).
+    widths = []
+    for side in ([c for c in body if c["bbox"][2] < best_mid], [c for c in body if c["bbox"][0] > best_mid]):
+        if not side:
+            return None
+        x0 = min(c["bbox"][0] for c in side)
+        x1 = max(c["bbox"][2] for c in side)
+        widths.append(x1 - x0)
+        inner, _ = _widest_gap(side, int(x0 + (x1 - x0) * 0.25), int(x1 - (x1 - x0) * 0.25))
+        if inner >= _COLUMN_MIN_GUTTER:
+            return None
+    if min(widths) < 0.75 * max(widths):
+        return None
+    left = sum(1 for c in body if c["bbox"][2] < best_mid and _HEBREW.match(c["c"]))
+    right = sum(1 for c in body if c["bbox"][0] > best_mid and _HEBREW.match(c["c"]))
+    if left < _COLUMN_MIN_HEBREW or right < _COLUMN_MIN_HEBREW:
+        return None
+    return best_mid
+
+
+def _sub_line(line: dict, keep) -> dict:
+    return {"bbox": line["bbox"], "spans": [{"chars": [c for c in span["chars"] if keep(c)]} for span in line["spans"]]}
+
+
+def _column_page_text(lines: list[dict], gutter: float, height: float) -> str:
+    def centre(c: dict) -> float:
+        return (c["bbox"][0] + c["bbox"][2]) / 2
+
+    out: list[str] = []
+    band_right: list[tuple[float, float, dict]] = []
+    band_left: list[tuple[float, float, dict]] = []
+
+    def flush() -> None:
+        for part in (band_right, band_left):
+            for _y, _x, ln in sorted(part, key=lambda t: (round(t[0]), -t[1])):
+                text = _line_text(ln)
+                if text.strip():
+                    out.append(text)
+            part.clear()
+
+    header: list[str] = []
+    footer: list[str] = []
+    for line in sorted(lines, key=lambda ln: ln["bbox"][1]):
+        chars = _chars(line)
+        y0 = line["bbox"][1]
+        if not chars:
+            continue  # an empty line must not end the band
+        if y0 < _MARGIN or y0 > height - _MARGIN:
+            (header if y0 < _MARGIN else footer).append(_line_text(line))
+            continue
+        if any(c["bbox"][0] < gutter < c["bbox"][2] for c in chars):
+            flush()  # printed across the gutter: a full-width line
+            out.append(_line_text(line))
+            continue
+        right = [c for c in chars if centre(c) > gutter]
+        left = [c for c in chars if centre(c) <= gutter]
+        if right:
+            band_right.append((y0, max(c["bbox"][2] for c in right), _sub_line(line, lambda c: centre(c) > gutter)))
+        if left:
+            band_left.append((y0, max(c["bbox"][2] for c in left), _sub_line(line, lambda c: centre(c) <= gutter)))
+    flush()
+    out = header + out + footer
+    return "\n".join(out) + ("\n" if out else "")
+
+
 def visual_page_text(page) -> str:  # page: fitz.Page
     """The page's text with each Hebrew line that holds a digit rebuilt from
     its characters' positions; every other line is kept exactly as PyMuPDF's
-    plain text has it."""
+    plain text has it. A two-column page is read column by column."""
+    blocks = [b for b in page.get_text("rawdict", flags=fitz.TEXTFLAGS_TEXT)["blocks"] if b.get("type") == 0]
+    lines = [line for block in blocks for line in block["lines"]]
+    gutter = _find_gutter(lines, page.rect.width, page.rect.height)
+    if gutter is not None:
+        return _column_page_text(lines, gutter, page.rect.height)
     blocks_out: list[str] = []
-    for block in page.get_text("rawdict", flags=fitz.TEXTFLAGS_TEXT)["blocks"]:
-        if block.get("type") != 0:
-            continue
-        lines_out: list[str] = []
-        for line in block["lines"]:
-            stream = "".join(c["c"] for span in line["spans"] for c in span["chars"])
-            if _HEBREW.search(stream) and _DIGIT.search(stream):
-                lines_out.append(_visual_line(_line_words(line)))
-            else:
-                lines_out.append(stream)
-        blocks_out.append("\n".join(lines_out))
+    for block in blocks:
+        blocks_out.append("\n".join(_line_text(line) for line in block["lines"]))
     return "\n".join(blocks_out) + ("\n" if blocks_out else "")
