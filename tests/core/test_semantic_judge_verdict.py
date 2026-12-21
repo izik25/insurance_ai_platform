@@ -733,3 +733,30 @@ def test_difference_sentence_without_rows_is_replaced() -> None:
     kept = "האירוע זהה. לא נמצאו הבדלים מהותיים בין הנספחים."
     assert drop_unsupported_difference_sentence(kept) == kept
     assert drop_unsupported_difference_sentence("האירוע זהה.") == "האירוע זהה."
+
+
+def test_disclosure_summary_absence_is_not_a_difference() -> None:
+    """Harel 516 (audit 2026-12-21): a "גילוי נאות" summary does not list the war
+    exclusion; that is unknown, not "no exclusion"."""
+    from core.matching.semantic_judge import (
+        SUMMARY_SIDE_TEXT, DocumentJudgeInfo, MaterialDifference, is_disclosure_summary, mark_summary_absences,
+    )
+
+    summary = DocumentJudgeInfo(company_id="harel", appendix_name="גילוי נאות - ניתוחים וטיפולים מחליפי ניתוח בישראל")
+    full = DocumentJudgeInfo(company_id="aig", appendix_name="פוליסת ניתוחים בישראל משלים שבן")
+    assert is_disclosure_summary(summary) and not is_disclosure_summary(full)
+    assert not is_disclosure_summary(DocumentJudgeInfo(company_id="migdal", appendix_name="אינטל מדיק גילוי נאות ופוליסה"))
+    rows = [
+        MaterialDifference(topic="חריגים למלחמה", document_a="לא מוזכרים חריגים כאלה במסמך.", document_b="יש חריג מלחמה."),
+        MaterialDifference(topic="חריג מום מלידה", document_a="לא מצוין חריג כזה.", document_b="לא מצוין חריג למום מלידה."),
+        MaterialDifference(topic="השתתפות עצמית", document_a="5,000 ₪ לניתוח.", document_b="אין השתתפות עצמית."),
+    ]
+    out = mark_summary_absences(rows, summary, full)
+    assert [d.topic for d in out] == ["חריגים למלחמה", "השתתפות עצמית"]
+    assert out[0].document_a == SUMMARY_SIDE_TEXT and out[0].document_b == "יש חריג מלחמה."
+    assert out[1].document_b == "אין השתתפות עצמית."  # the full policy's own "none" stays
+    flipped = mark_summary_absences(
+        [MaterialDifference(topic="חריגים", document_a="יש חריג מלחמה.", document_b="לא נמצא במסמך")], full, summary)
+    assert flipped[0].document_b == SUMMARY_SIDE_TEXT
+    untouched = [MaterialDifference(topic="חריגים", document_a="לא מוזכר", document_b="יש")]
+    assert mark_summary_absences(untouched, full, full)[0].document_a == "לא מוזכר"

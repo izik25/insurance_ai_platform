@@ -288,6 +288,11 @@ _SYSTEM_PROMPT = """\
 וכתוב אותו.
 - הפחתת סכום ביטוח באותו גיל ובאותו שיעור בשני הצדדים אינה הבדל. אם רק סכומי משנה \
 מסוימים מופחתים אצל צד אחד ולא אצל השני - כתוב את זה בשורה של אותו כיסוי.
+- צד שמסומן "סוג המסמך: גילוי נאות (תמצית)" מפרט רק חלק מהתנאים. חריג, הגדרה, גיל \
+הצטרפות או הרחבה שלא מופיעים בתשובות שלו אינם "אין" - הם לא ידועים מהמסמך. אל תכתוב \
+שורת הבדל "יש מול אין/לא מוזכר" בגלל זה. אם אין הבדל אחר באותו נושא - אל תכתוב את השורה.
+- תקרה להתייעצות או לטיפול "אצל רופא שאין לגביו הסדר" חלה על רופא שלא בהסדר. אל \
+תכתוב שההתייעצות מכוסה "רק אצל רופא שבהסדר".
 """
 
 _JUDGE_JSON_SCHEMA = {
@@ -972,10 +977,54 @@ def apply_side_names(verdict: JudgeVerdict, name_a: str, name_b: str) -> JudgeVe
     return verdict
 
 
+# Harel 516 (audit 2026-12-21): a 3-page "גילוי נאות" summary compared with full
+# policy wordings gave ~34 of 89 rows "not mentioned at Harel vs exclusion X" -
+# read as "Harel has no war exclusion", while the summary itself says it is the
+# uniform policy. A summary side that only states absence is "not detailed here".
+_DISCLOSURE_SUMMARY = re.compile(r"גילוי\s+נאות|תמצית")
+_SUMMARY_SIDE_ABSENT = re.compile(
+    r"^\s*(?:לא\s+(?:מוזכר|מוזכרת|מוזכרים|מוזכרות|הוזכר|נזכר|נמצא|נמצאו|צוין|צוינה|מצוין|מצוינת|מפורט|מפורטת|מפורטים|פורטו|מופיע|מוגדר)"
+    r"|אין\s+(?:חריג|מידע|התייחסות|פירוט|אזכור|הגדרה|מגבלת)|לא\s+קיימ(?:ת|ים|ות)?\s+(?:חריג|מגבלת|הגדרה))")
+SUMMARY_SIDE_TEXT = "לא מפורט במסמך: זהו מסמך גילוי נאות (תמצית), והתנאים המלאים מופיעים בפוליסה עצמה."
+
+
+_WITH_FULL_POLICY = re.compile(r"ופוליסה|ותנאי|כולל\s+גילוי|ופוליסת")
+
+
+def is_disclosure_summary(info: DocumentJudgeInfo) -> bool:
+    """A "גילוי נאות" / "תמצית" document (1,061 of 1,082 such corpus docs are under 5
+    pages); not one that ships with the full wording ("גילוי נאות ופוליסה")."""
+    name = info.appendix_name or ""
+    return bool(_DISCLOSURE_SUMMARY.search(name) and not _WITH_FULL_POLICY.search(name))
+
+
+def mark_summary_absences(differences: list, doc_a: DocumentJudgeInfo, doc_b: DocumentJudgeInfo) -> list:
+    """On a disclosure-summary side, "not mentioned" is unknown, not "none": say so;
+    a row where both sides then say nothing definite is dropped."""
+    summary_a, summary_b = is_disclosure_summary(doc_a), is_disclosure_summary(doc_b)
+    if not (summary_a or summary_b):
+        return differences
+    kept = []
+    for d in differences:
+        if summary_a and _SUMMARY_SIDE_ABSENT.search(d.document_a or ""):
+            d.document_a = SUMMARY_SIDE_TEXT
+        if summary_b and _SUMMARY_SIDE_ABSENT.search(d.document_b or ""):
+            d.document_b = SUMMARY_SIDE_TEXT
+        if d.document_a == d.document_b == SUMMARY_SIDE_TEXT or (
+            SUMMARY_SIDE_TEXT in (d.document_a, d.document_b)
+            and _SUMMARY_SIDE_ABSENT.search(d.document_b if d.document_a == SUMMARY_SIDE_TEXT else d.document_a or "")
+        ):
+            continue
+        kept.append(d)
+    return kept
+
+
 def _format_side_v2(label: str, info: DocumentJudgeInfo) -> str:
     lines = [f"=== {label} (חברת {company_short_name(info.company_id)}) ==="]
     if info.appendix_name:
         lines.append(f"שם הנספח: {info.appendix_name}")
+    if is_disclosure_summary(info):
+        lines.append("סוג המסמך: גילוי נאות (תמצית) - לא כל התנאים מפורטים בו")
     if info.category_id:
         lines.append(f"קטגוריה: {info.category_id}")
     if info.fingerprint:
@@ -1158,6 +1207,7 @@ def parse_judge_response(message_text: str, doc_a: DocumentJudgeInfo, doc_b: Doc
         " ".join(a.answer or "" for a in doc_b.answers),
     )
     verdict.material_differences = name_unmentioned_shared_suicide(verdict.material_differences, doc_a, doc_b)
+    verdict.material_differences = mark_summary_absences(verdict.material_differences, doc_a, doc_b)
     if verdict.verdict == "same_coverage" and not verdict.material_differences:
         verdict.reasoning = drop_unsupported_difference_sentence(verdict.reasoning)
     return apply_side_names(verdict, *side_names(doc_a, doc_b))

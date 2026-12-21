@@ -649,3 +649,43 @@ def test_answer_that_already_denies_a_war_exclusion_is_kept() -> None:
     ))
     validate_answers(batch, "אין תקופת אכשרה למקרה ביטוח הנובע באופן ישיר מתאונה.")
     assert batch.answers[0].answer_text == answer
+
+
+def test_deductible_misread_as_a_refund_is_removed() -> None:
+    """Harel 516 (audit 2026-12-21): the 5,000 the insured pays became "פיצוי: החזר"."""
+    from core.questions.validation import drop_unsupported_claims
+
+    doc = "בגין ביצוע ניתוח קיימת השתתפות עצמית בגובה 5,000 ₪ (צמוד), כמפורט בסעיף 4.5."
+    answer = "שיפוי: הוצאות רפואיות עד התקרות; פיצוי: החזר השתתפות עצמית בגובה 5,000 ₪ צמוד למקרה ביטוח."
+    assert drop_unsupported_claims("base.benefit_type", answer, doc) == "שיפוי: הוצאות רפואיות עד התקרות"
+    real = doc + " המבטח ישפה את המבוטח בשל ההשתתפות העצמית ששילם בשב\"ן."
+    assert drop_unsupported_claims("base.benefit_type", answer, real) == answer
+    negated = "אין השתתפות עצמית, ולכן אין מקרים של ויתור או החזר השתתפות עצמית."
+    assert drop_unsupported_claims("surgeries.deductible_waiver", negated, "ללא השתתפות עצמית 5,000") == negated
+
+
+def test_template_insurer_may_change_sentence_is_removed() -> None:
+    from core.questions.validation import drop_unsupported_claims
+
+    doc = "מתחדשת כל שנתיים כמפורט בסעיף 10 לתוכנית תנאים כלליים."
+    answer = "תקופת הביטוח היא שנתיים; המבטח רשאי לשנות את התנאים או דמי הביטוח בחידוש."
+    assert drop_unsupported_claims("base.policy_term_renewal", answer, doc) == "תקופת הביטוח היא שנתיים."
+    joined = "מתחדשת כל שנתיים בהתאם לתנאים הכלליים, והמבטח רשאי לשנות את התנאים או דמי הביטוח בחידוש."
+    assert drop_unsupported_claims("base.policy_term_renewal", joined, doc) == "מתחדשת כל שנתיים בהתאם לתנאים הכלליים."
+    detailed = "החברה רשאית לשנות את הפרמיה בכפוף לאישור המפקח והודעה של 30 יום."
+    assert drop_unsupported_claims("base.policy_term_renewal", detailed, doc) == detailed
+    assert drop_unsupported_claims("base.policy_term_renewal", answer, doc + " החברה רשאית לשנות את דמי הביטוח.") == answer
+    assert drop_unsupported_claims("base.limitations", answer, doc) == answer
+
+
+def test_invented_congenital_exclusion_is_removed() -> None:
+    from core.questions.validation import drop_unsupported_claims
+
+    doc = "באירוע ביטוחי בגין מצב רפואי קודם וכן, במקרים המפורטים בסעיף 6 לתוכנית זו."
+    q = "base.congenital_preexisting_exclusions"
+    answer = "קיים חריג למצב רפואי קודם (כולל מחלות ומומים מלידה) המפורט בסעיף 6 לתוכנית."
+    assert drop_unsupported_claims(q, answer, doc) == (
+        "אין בנספח חריג למחלה או מום מלידה או למחלה תורשתית. קיים חריג למצב רפואי קודם המפורט בסעיף 6 לתוכנית.")
+    assert drop_unsupported_claims(q, answer, doc + " מום מלידה מוחרג.") == answer
+    denied = "אין חריג למום מלידה; קיים חריג מצב רפואי קודם."
+    assert drop_unsupported_claims(q, denied, doc) == denied

@@ -349,6 +349,86 @@ _HOSTILE_WORD = re.compile(r"איבה|טרור|לוחמה|פעולה צבאית|
 _WAR_PHRASE = re.compile(r"\s*ו?(?:ל?פעולות\s+|ל?חריגי?\s+)?מלחמה(?!תי)")
 _BALANCE_AT_START = re.compile(r"(יתרת ה?הלוואה)\s+(?:כפי\s+)?ש?נקבעה\s+ב(?:יום|מועד)\s+תחילת\s+(?:תקופת\s+)?ה?ביטוח")
 _BALANCE_AT_EVENT = re.compile(r"יתרת ה?הלוואה[\s\S]{0,300}?במועד\s+קרות\s+מקרה\s+ה?ביטוח")
+# Harel 516 (audit 2026-12-21): "פיצוי: החזר השתתפות עצמית בגובה 5,000 ₪" - the 5,000 is the
+# deductible the insured PAYS; the document refunds nothing.
+_REFUND_OF_DEDUCTIBLE = re.compile(r"(?:פיצוי|החזר|שיפוי)\s*:?\s*(?:בגין\s+|של\s+|על\s+)?(?:ה)?(?:החזר\s+)?השתתפות\s+(?:ה)?עצמית")
+_DOC_REFUNDS_DEDUCTIBLE = re.compile(
+    r"(?:החזר|שיפוי|ישפה|יחזיר|תחזיר|תשפה|להחזיר|לשפות)[^.\n]{0,60}השתתפות\s+(?:ה)?עצמית"
+    r"|השתתפות\s+(?:ה)?עצמית[^.\n]{0,30}(?:ששולמה|ששילם|שנשא|ששולם)")
+_NEGATED = re.compile(r"(?<![א-ת])(?:אין|לא|אינ[הו]|אינם|ללא)(?![א-ת])")
+_DETAILED_CLAIM = re.compile(r"הודעה|אישור|המפקח|רשות|סעיף|\d+\s*(?:יום|ימים|חודש)")
+_CONGENITAL_QUESTION = "base.congenital_preexisting_exclusions"
+_DOC_DEDUCTIBLE_AMOUNT = re.compile(r"השתתפות\s+(?:ה)?עצמית[^.]{0,40}?(\d{1,3}(?:,\d{3})+|\d{3,})")
+_CONGENITAL_WORD = re.compile(r"מלידה|מולד|תורשת")
+_CONGENITAL_IN_DOC = re.compile(r"מלידה|מולד|תורשת|גנטי")
+_CONGENITAL_DENIED = re.compile(r"(?:אין|לא|אינ[הו]|אינם)[^.;]{0,40}(?:מלידה|מולד|תורשת)")
+_CONGENITAL_ASIDE = re.compile(r"\s*\((?:כולל|לרבות)[^)]*(?:מלידה|מולד|תורשת)[^)]*\)")
+_NO_CONGENITAL = "אין בנספח חריג למחלה או מום מלידה או למחלה תורשתית. "
+# Harel 516: "the insurer may change the terms or the premium at renewal" - not in the document
+# (pattern 24 again, despite the prompt rule).
+_RENEWAL_QUESTION = "base.policy_term_renewal"
+_INSURER_MAY_CHANGE = re.compile(
+    r"(?:המבטח|המבטחת|החברה|חברת הביטוח)\s+(?:רשאי|רשאית|זכאי|זכאית)\s+(?:[א-ת]+\s+){0,2}(?:לשנות|לעדכן)")
+_INSURER_MAY_CHANGE_PART = re.compile(
+    r"(?<![א-ת])ו?(?:המבטח|המבטחת|החברה|חברת הביטוח)\s+(?:רשאי|רשאית|זכאי|זכאית)\s+(?:[א-ת]+\s+){0,2}"
+    r"(?:לשנות|לעדכן)[^.;\n]*[.;]?")
+_DOC_MAY_CHANGE = re.compile(
+    r"(?:רשאי|רשאית|זכאי|זכאית|זכות)[^.]{0,150}(?:לשנות|לעדכן|שינוי|עדכון|להתאים|ישתנ|ישונ)"
+    r"|(?:לשנות|לעדכן|שינוי|עדכון|ישתנ|ישונ)[^.]{0,150}(?:רשאי|רשאית|זכאי|זכאית)")
+_BARE_NUMBER = re.compile(r"\s*(?:\d{1,2}[.)]|\(\d{1,2}\))\s*")
+
+
+def _drop_clauses(text: str, bad) -> str:
+    """`text` without the clauses `bad(clause)` flags (with a list number left bare before one)."""
+    lines = []
+    for line in text.split("\n"):
+        kept = []
+        for c in _CLAUSE.findall(line):
+            if bad(c):
+                if kept and _BARE_NUMBER.fullmatch(kept[-1]):
+                    kept.pop()
+                continue
+            kept.append(c)
+        line = "".join(kept).strip()
+        if re.search(r"[א-ת]{2,}", _LIST_NUMBER_START.sub("", line)):
+            lines.append(line)
+    return "\n".join(lines).strip(" ,;:\n")
+
+
+def drop_unsupported_claims(question_id: str, answer_text: str, document_text: str) -> str:
+    """Remove three claims the model makes without the document saying them (audit 2026-12-21)."""
+    text = answer_text or ""
+    # whitespace-flattened, and reversed too: a clause may break across lines, and
+    # a visual-order page reads backwards - both only make the rules more cautious.
+    flat = re.sub(r"\s+", " ", document_text or "")
+    doc = flat + " \n " + flat[::-1]
+    if _REFUND_OF_DEDUCTIBLE.search(text) and not _DOC_REFUNDS_DEDUCTIBLE.search(doc):
+        # only a "refund" of exactly the plan's own deductible amount: that is the
+        # deductible misread, never a real refund (those have no fixed amount)
+        deductibles = {m.group(1).replace(",", "") for m in _DOC_DEDUCTIBLE_AMOUNT.finditer(doc)}
+
+        def misread(clause: str) -> bool:
+            amounts = {n.replace(",", "") for n in _NUMBER.findall(clause)}
+            return bool(_REFUND_OF_DEDUCTIBLE.search(clause) and not _NEGATED.search(clause) and amounts & deductibles)
+        text = _drop_clauses(text, misread)
+    if question_id == _RENEWAL_QUESTION and _INSURER_MAY_CHANGE.search(text) and not _DOC_MAY_CHANGE.search(doc):
+        # the bare template sentence (it echoes the question); a clause with notice /
+        # approval / section details is quoted from somewhere and stays
+        def cut(m: re.Match) -> str:
+            return m.group(0) if _DETAILED_CLAIM.search(m.group(0)) else ""
+        text = re.sub(r"[ \t]{2,}", " ", _INSURER_MAY_CHANGE_PART.sub(cut, text)).strip(" ,;:\n")
+        if text and text[-1] not in ".?!":
+            text += "."
+    if (
+        question_id == _CONGENITAL_QUESTION
+        and _CONGENITAL_WORD.search(text)
+        and not _CONGENITAL_DENIED.search(text)
+        and not _CONGENITAL_IN_DOC.search(doc)
+    ):
+        text = _CONGENITAL_ASIDE.sub("", text)
+        text = _drop_clauses(text, _CONGENITAL_WORD.search)
+        text = _NO_CONGENITAL + text if text else _NO_CONGENITAL.strip()
+    return text
 
 
 def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str, str]:
@@ -466,6 +546,18 @@ def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str
                 # (definition 2); only the insured proportion is fixed at the start.
                 answer.answer_text = _BALANCE_AT_START.sub(r"\1 במועד קרות מקרה הביטוח", answer.answer_text)
                 reasons[answer.question_id] = "loan balance is the one at the insured event, as the document defines it"
+
+        if answer.status in ("FOUND", "AMBIGUOUS") and answer.answer_text:
+            fixed = drop_unsupported_claims(answer.question_id, answer.answer_text, document_text)
+            if fixed != answer.answer_text:
+                if fixed:
+                    answer.answer_text = fixed
+                    reasons[answer.question_id] = "removed a claim the document does not make (deductible refund / congenital / insurer may change)"
+                else:
+                    reasons[answer.question_id] = f"changed {answer.status}->NOT_FOUND: its only claim is not in the document"
+                    answer.status = "NOT_FOUND"
+                    answer.answer_text = None
+                    continue
 
         if answer.status in ("FOUND", "AMBIGUOUS") and answer.answer_text:
             without_suicide = drop_suicide_exclusion_clauses(answer.question_id, answer.answer_text)
