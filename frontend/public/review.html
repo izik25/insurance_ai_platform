@@ -52,6 +52,13 @@ table.list, table.grid { width: 100%; border-collapse: collapse; font-size: .92r
 .list td.name { min-width: 240px; }
 .list tr:hover td { background: var(--sunk); }
 .grid td.diff { background: var(--warn-soft); }
+/* Advantages (client, 2026-12-21): green = better here (an item only this side has, a higher sum, a shorter period); red = an exclusion/limitation only this side has. */
+.grid td.adv { background: var(--ok-soft); box-shadow: inset 3px 0 0 var(--ok); }
+.sh li.plus { color: var(--ok); font-weight: 700; } .sh li.plus::marker { content: "+ "; }
+.sh li.minus { color: var(--bad); font-weight: 600; } .sh li.minus::marker { content: "− "; }
+.sh .nums b.lead { color: var(--ok); background: var(--ok-soft); border-radius: 4px; padding: 0 5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .85rem; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-inline-end: 5px; }
 .chip.same { background: var(--ok-soft); color: var(--ok); }
 .chip.neq { background: var(--warn-soft); color: var(--warn); border: 1px solid currentColor; }
 .vs { display: grid; gap: 4px; justify-items: start; }
@@ -264,13 +271,15 @@ const joinV = (...xs) => xs.filter(x => x != null && x !== "").join(" · ") || n
 const ONE = { "שנים": "שנה אחת", "חודשים": "חודש אחד", "ימים": "יום אחד", "שבועות": "שבוע אחד", "פעמים": "פעם אחת" };
 const numText = n => n.v === 1 && ONE[n.u] ? ONE[n.u] : n.u === "%" ? `${fmt(n.v)}%` : n.u === "גיל" ? `גיל ${fmt(n.v)}` : n.u ? `${fmt(n.v)} ${n.u}` : fmt(n.v);
 const ynChip = has => el("span", { class: `chip ${has ? "yn-yes" : "yn-no"}`, text: has ? "✓ קיים" : "✗ אין" });
-/* yn: false for a difference or a summary, where a bare "✓ קיים" does not say what exists. */
+/* yn: false for a difference or a summary. The green "✓ קיים" chip is gone (client, 2026-12-21: not needed, the points say
+   what exists); only "✗ אין" stays. box._nums / box._pts keep the figure and point elements so advantages can be marked. */
 function shortView(text, sh, yn = true) {
   if (!sh) return el("div", { class: "clamp", text });
   const box = el("div", { class: "sh" });
-  if (sh.has != null && yn) box.append(el("div", {}, ynChip(sh.has)));
-  if (sh.nums && sh.nums.length) box.append(el("div", { class: "nums" }, ...sh.nums.map(n => el("div", {}, n.l ? el("span", { class: "muted", text: `${n.l}:` }) : null, el("b", { text: numText(n) })))));
-  if (sh.pts && sh.pts.length) box.append(el("ul", {}, ...sh.pts.map(p => el("li", { text: p }))));
+  box._nums = []; box._pts = [];
+  if (sh.has === false && yn) box.append(el("div", {}, ynChip(false)));
+  if (sh.nums && sh.nums.length) box.append(el("div", { class: "nums" }, ...sh.nums.map(n => { const b = el("b", { text: numText(n) }); box._nums.push({ n, b }); return el("div", {}, n.l ? el("span", { class: "muted", text: `${n.l}:` }) : null, b); })));
+  if (sh.pts && sh.pts.length) box.append(el("ul", {}, ...sh.pts.map(p => { const li = el("li", { text: p }); box._pts.push({ p, li }); return li; })));
   box.append(el("details", { class: "full" }, el("summary", { text: "הנוסח המלא" }), el("div", { text })));
   return box;
 }
@@ -280,33 +289,33 @@ const TOPICS = [
   { l: "סוג הכיסוי", v: d => d.catHe },
   { l: "אוכלוסיית יעד", v: d => d.fpFull.target_population ? fmt(d.fpFull.target_population) : null },
   { l: "מקרה הביטוח", q: ["base.insured_event"], c: ["insured_event"] },
-  { l: "מה מכוסה", q: ["base.covered_scope"] },
+  { l: "מה מכוסה", q: ["base.covered_scope"], adv: { list: "good" } },
   /* Own row (client review round 5): the conditions of each covered event (e.g. "two of four" for special treatment abroad) were shown nowhere. */
-  { l: "אירועים מכוסים ותנאיהם", q: ["base.covered_events"], c: ["covered_event"] },
-  { l: "הרחבות", q: ["base.extensions_exist"], c: ["extension"], yn: true },
+  { l: "אירועים מכוסים ותנאיהם", q: ["base.covered_events"], c: ["covered_event"], adv: { list: "good" } },
+  { l: "הרחבות", q: ["base.extensions_exist"], c: ["extension"], yn: true, adv: { has: "good", list: "good" } },
   /* Early-cancer / partial states sit next to the extensions, not at the bottom: the client read the comparison as "no early-cancer cover" (round 2). */
-  { l: "סרטן מוקדם / מצבים מוקדמים", q: ["critical_illness.partial_states_covered"], yn: true },
+  { l: "סרטן מוקדם / מצבים מוקדמים", q: ["critical_illness.partial_states_covered"], yn: true, adv: { has: "good", list: "good", num: { g: ["pct", "money"], d: 1 } } },
   /* "הגדרות מיוחדות" removed (client review round 2): its answer was only "yes" plus term names. */
   { g: "חריגים ומגבלות" },
-  { l: "חריגים", q: ["base.exclusions"], c: ["exclusion"] },
-  { l: "מקרים שבהם חריג לא חל", q: ["base.exceptions_to_exceptions"], yn: true },
-  { l: "סייגים", q: ["base.limitations"], c: ["limitation"] },
+  { l: "חריגים", q: ["base.exclusions"], c: ["exclusion"], adv: { list: "bad" } },
+  { l: "מקרים שבהם חריג לא חל", q: ["base.exceptions_to_exceptions"], yn: true, adv: { has: "good", list: "good" } },
+  { l: "סייגים", q: ["base.limitations"], c: ["limitation"], adv: { list: "bad" } },
   /* Added 2026-12-20 (agent audit): the judge missed these differences (P2, P7). */
   { l: "חריג מלידה / תורשתי / מצב קודם", q: ["base.congenital_preexisting_exclusions"] },
-  { l: "חריגי תאונות, מלחמה ושירות צבאי", q: ["base.accident_war_military_exclusions"] },
+  { l: "חריגי תאונות, מלחמה ושירות צבאי", q: ["base.accident_war_military_exclusions"], adv: { list: "bad" } },
   { g: "תקופות וגילאים" },
-  { l: "תקופת אכשרה", v: d => DAYS(d.fpFull.qualifying_period_days), q: ["base.qualifying_period_details", "base.qualifying_period_exists"], raw: "qualifying_period_raw", yn: true },
-  { l: "תקופת המתנה", v: d => DAYS(d.fpFull.waiting_period_days), q: ["base.waiting_period_details", "base.waiting_period_exists"], raw: "waiting_period_raw", yn: true },
-  { l: "תקופת הישרדות", v: d => DAYS(d.fpFull.survival_period_days), q: ["base.survival_period_details", "base.survival_period_exists"], raw: "survival_period_raw", yn: true },
-  { l: "גילאים", v: d => { const f = d.fpFull; return joinV(f.min_entry_age != null || f.max_entry_age != null ? `כניסה ${f.min_entry_age ?? "?"}–${f.max_entry_age ?? "?"}` : null, f.termination_age != null ? `סיום בגיל ${f.termination_age}` : null); }, q: ["base.age_limitations"], raw: "age_raw" },
+  { l: "תקופת אכשרה", v: d => DAYS(d.fpFull.qualifying_period_days), q: ["base.qualifying_period_details", "base.qualifying_period_exists"], raw: "qualifying_period_raw", yn: true, adv: { has: "bad", num: { g: ["time"], d: -1 }, fp: ["qualifying_period_days", -1] } },
+  { l: "תקופת המתנה", v: d => DAYS(d.fpFull.waiting_period_days), q: ["base.waiting_period_details", "base.waiting_period_exists"], raw: "waiting_period_raw", yn: true, adv: { has: "bad", num: { g: ["time"], d: -1 }, fp: ["waiting_period_days", -1] } },
+  { l: "תקופת הישרדות", v: d => DAYS(d.fpFull.survival_period_days), q: ["base.survival_period_details", "base.survival_period_exists"], raw: "survival_period_raw", yn: true, adv: { has: "bad", num: { g: ["time"], d: -1 }, fp: ["survival_period_days", -1] } },
+  { l: "גילאים", v: d => { const f = d.fpFull; return joinV(f.min_entry_age != null || f.max_entry_age != null ? `כניסה ${f.min_entry_age ?? "?"}–${f.max_entry_age ?? "?"}` : null, f.termination_age != null ? `סיום בגיל ${f.termination_age}` : null); }, q: ["base.age_limitations"], raw: "age_raw", adv: { fp: ["termination_age", 1, "גיל סיום הכיסוי מאוחר יותר"] } },
   { g: "תגמול" },
   /* No derived label here (client review round 5): "שיפוי הוצאות" above an answer that also lists lump-sum/monthly payments read as one type covering both. */
   { l: "סוג תגמול", q: ["base.benefit_type"] },
   { l: "חישוב התגמול", q: ["base.benefit_calculation"] },
   /* Money rows show the answer text only: one derived number per appendix loses which sub-coverage it belongs to (client review, 2026-11). */
-  { l: "סכום ביטוח", q: ["base.insurance_amount_details", "base.insurance_amount_exists"], cmp: true },
-  { l: "תקרות", q: ["base.cap_exists"], yn: true },
-  { l: "השתתפות עצמית", q: ["base.deductible_exists"], yn: true },
+  { l: "סכום ביטוח", q: ["base.insurance_amount_details", "base.insurance_amount_exists"], cmp: true, adv: { num: { g: ["money"], d: 1 } } },
+  { l: "תקרות", q: ["base.cap_exists"], yn: true, adv: { num: { g: ["money"], d: 1 } } },
+  { l: "השתתפות עצמית", q: ["base.deductible_exists"], yn: true, adv: { has: "bad", num: { g: ["money", "pct"], d: -1 } } },
   { g: "זכאות, תביעה וסיום" },
   { l: "תנאי זכאות", q: ["base.eligibility_conditions"] },
   { l: "תנאי תביעה", q: ["base.claim_requirements"], c: ["claim_requirement"] },
@@ -338,7 +347,8 @@ function topicCell(d, tp, side, opts) {
   const td = el("td"), chips = {};
   if (v && !numKey(sh)) td.append(el("div", { class: "sv", text: v }));
   if (a && a[0] === "AMBIGUOUS") td.append(el("span", { class: "chip st-warn", title: "המערכת לא בטוחה בתשובה הזו", text: "לא חד-משמעי" }));
-  if (text) td.append(a ? shortView(text, sh) : el("div", { class: "clamp", text }));
+  const view = text ? (a ? shortView(text, sh) : el("div", { class: "clamp", text })) : null;
+  if (view) td.append(view);
   if (codes.length) td.append(el("div", { class: "codes" }, ...codes.map(c => (chips[c] = el("span", { class: "chip", text: c })))));
   if (a && a[3]) {
     const tip = a[2] ? `ציטוט: "${a[2]}"` : "";
@@ -355,8 +365,132 @@ function topicCell(d, tp, side, opts) {
   }
   /* What the row compares across appendices: yes/no and the set of figures. */
   const key = { has: none ? false : sh ? sh.has : null, nums: numKey(sh) };
-  return { td, v, empty, chips, key };
+  return { td, v, empty, chips, key, view, text: text || "" };
 }
+
+/* ---------- advantages (client, 2026-12-21) ----------
+   "Where is each company better or worse": against the selected appendix (column 1), green marks what is better -
+   a point only this side has in a list where more is better (cover, extensions), the higher sum, the shorter
+   qualifying/waiting period, the later end age, having a cover the other lacks / lacking a deductible the other has.
+   An exclusion or limitation only this side has is red. Matching points across companies is by shared words,
+   so a point worded differently on both sides can be marked as "only here": the full wording is one click away. */
+const FINAL = { "ם": "מ", "ן": "נ", "ץ": "צ", "ף": "פ", "ך": "כ" };
+const STOPW = new Set(["של", "את", "על", "או", "עם", "לא", "אין", "כל", "גם", "רק", "אם", "עד", "מן", "בין", "לפי", "כמו", "אשר", "למעט", "כולל", "ללא", "הוא", "היא", "זה", "זו", "יש", "קיים", "קיימת", "מקרה", "מקרי", "ביטוח", "הביטוח", "המבוטח", "מבוטח", "תקופת", "תקופה", "פוליסה", "הפוליסה", "נספח", "הנספח", "כיסוי", "הכיסוי", "תגמול", "תגמולי", "סכום", "לאחר", "לפני", "במקרה", "בגין", "עקב"]);
+const words = s => String(s || "").replace(/[^\u05D0-\u05EAa-zA-Z0-9]+/g, " ").split(" ").filter(w => w.length > 1 && !STOPW.has(w));
+/* A word's stems: its first 4 letters, and the same without a one-letter prefix (ו/ה/ב/ל/מ/ש/כ). */
+const stems = w => { w = w.replace(/[םןץףך]/g, c => FINAL[c]); const v = [w.slice(0, 4)]; if (w.length > 4 && "והבלמשכ".includes(w[0])) v.push(w.slice(1, 5)); return v; };
+const bagOf = (...ss) => new Set(ss.flatMap(s => words(s).flatMap(stems)));
+const hasPoint = (bag, p) => { const ws = words(p); if (!ws.length) return true; const hit = ws.filter(w => stems(w).some(x => bag.has(x))).length; return hit > 0 && hit / ws.length >= 0.5; };
+const labelSim = (a, b) => { const A = words(a), B = bagOf(b); if (!A.length || !B.size) return 0; return A.filter(w => stems(w).some(x => B.has(x))).length / Math.max(A.length, words(b).length); };
+const UNIT = { "ימים": ["time", 1], "יום": ["time", 1], "שבועות": ["time", 7], "שבוע": ["time", 7], "חודשים": ["time", 30], "חודש": ["time", 30], "שנים": ["time", 365], "שנה": ["time", 365],
+  "₪": ["money", 1], 'ש"ח': ["money", 1], "ש״ח": ["money", 1], "שקלים": ["money", 1], "$": ["usd", 1], "%": ["pct", 1], "גיל": ["age", 1] };
+const numsOf = (view, g) => ((view && view._nums) || []).map(({ n, b }) => { const u = UNIT[n.u]; return u && u[0] === g && typeof n.v === "number" ? { v: n.v * u[1], l: n.l || "", b } : null; }).filter(Boolean);
+/* Pair each figure of side A with side B's figure of the same kind: the one whose label is clearly closest, or the only one. */
+function pairNums(A, B) {
+  const out = [];
+  A.forEach(x => {
+    const sims = B.map(y => labelSim(x.l, y.l)); const best = Math.max(0, ...sims);
+    const at = sims.filter(s => s === best).length === 1 && best >= 0.5 ? sims.indexOf(best) : A.length === 1 && B.length === 1 ? 0 : -1;
+    if (at >= 0) out.push([x, B[at]]);
+  });
+  return out;
+}
+/* A point counts as "only here" only when the other appendix has it in none of its answers of the same kind
+   (an exclusion listed under "war and military" on one side and under "exclusions" on the other is shared). */
+const KIND = { bad: /exclu|limitation|preexisting|congenital|war|waiting|qualifying/, good: /cover|extension|partial|event|benefit|scope|repeat|second|compensation|exceptions|calculation/ };
+const kindBag = (d, kind, ...extra) => bagOf(...extra, ...Object.entries(d.qa).filter(([q, a]) => KIND[kind].test(q) && a && a[1]).flatMap(([q, a]) => [a[1], ...(((d.qs || {})[q] || {}).pts || [])]));
+/* A side that only points to the general terms ("חריגים כלליים לפי התנאים הכלליים") is not compared item by item. */
+const REFERS = /תנאים ה?כלליים|חריגים ה?כלליים|פרק החריגים|דף פרטי|הפוליסה הבסיסית|פוליסת הבסיס/;
+/* Points that are not themselves an advantage / a drawback: a pointer to other terms, "there is no ...", and in a
+   cover list a restriction ("once only", "not covered", "on condition") - those are never marked. */
+const SKIP_PT = { bad: p => REFERS.test(p) || isNeg(p), good: p => REFERS.test(p) || isNeg(p) || /בלבד|פעם אחת|לא מכוס|אינו מכוס|אינה מכוס|לא כולל|לא חל על|מוחרג|למעט|בתנאי/.test(p) };
+function markAdvantages(tp, cells, ds) {
+  const A = tp.adv; if (!A || !ds[0] || cells[0].empty && cells[0].key.has == null) return;
+  const others = cells.map((c, i) => i && ds[i] && !(c.empty && c.key.has == null) ? i : 0).filter(Boolean);
+  if (!others.length) return;
+  const better = (x, y, d) => d > 0 ? x > y : x < y;
+  const won0 = [], lost0 = [];  /* won0: pairs the selected side wins as a whole (yes/no, fingerprint value) */
+  const winCell = (i, why) => { const td = cells[i].td; td.classList.remove("diff"); td.classList.add("adv"); td.title = why; };
+  const miss0 = new Map(), lead0 = new Map();
+  others.forEach(i => {
+    const a = cells[0], b = cells[i];
+    /* Yes/no decides the pair when the two differ: an extension one side lacks, a qualifying period one side does not have. */
+    if (A.has && a.key.has != null && b.key.has != null && a.key.has !== b.key.has) {
+      const aWins = A.has === "good" ? a.key.has : !a.key.has;
+      const why = A.has === "good" ? "יתרון: קיים כאן ואין בנספח שמולו" : "יתרון: אין כאן, ויש בנספח שמולו";
+      if (aWins) won0.push(i); else { lost0.push(i); winCell(i, why); }
+      return;
+    }
+    let numMarked = false;
+    if (A.list) {
+      const pa = (a.view && a.view._pts) || [], pb = (b.view && b.view._pts) || [];
+      if (a.text && b.text && (pa.length || pb.length)) {
+        const bagA = kindBag(ds[0], A.list, a.text, ...pa.map(x => x.p)), bagB = kindBag(ds[i], A.list, b.text, ...pb.map(x => x.p));
+        const refA = A.list === "bad" && REFERS.test(a.text), refB = A.list === "bad" && REFERS.test(b.text);
+        if (!refA) pb.forEach(x => { if (!SKIP_PT[A.list](x.p) && !hasPoint(bagA, x.p)) { x.li.classList.add(A.list === "good" ? "plus" : "minus"); x.li.title = A.list === "good" ? "יש רק כאן, לא בנספח שבחרת: יתרון" : "יש רק כאן, לא בנספח שבחרת: חיסרון"; } });
+        if (!refB) pa.forEach(x => { if (!SKIP_PT[A.list](x.p) && !hasPoint(bagB, x.p)) { if (!miss0.has(x)) miss0.set(x, []); miss0.get(x).push(ds[i].co); } });
+      }
+    }
+    if (A.num) A.num.g.forEach(g => pairNums(numsOf(a.view, g), numsOf(b.view, g)).forEach(([x, y]) => {
+      if (x.v === y.v) return;
+      numMarked = true;
+      if (better(y.v, x.v, A.num.d)) { y.b.classList.add("lead"); y.b.title = A.num.d > 0 ? "גבוה יותר: יתרון" : "קצר / נמוך יותר: יתרון"; lost0.push(i); }
+      else lead0.set(x, true);
+    }));
+    /* No figures side by side: compare the fingerprint value shown in the row (days, end age). */
+    if (A.fp && !numMarked) {
+      const [f, d, why] = A.fp; const va = ds[0].fpFull[f], vb = ds[i].fpFull[f];
+      if (typeof va === "number" && typeof vb === "number" && va !== vb && a.v && b.v) {
+        if (better(vb, va, d)) { lost0.push(i); winCell(i, why || "יתרון"); } else won0.push(i);
+      }
+    }
+  });
+  /* The selected appendix's side: a point any parallel lacks, a figure better than every parallel it was paired with. */
+  miss0.forEach((cos, x) => { x.li.classList.add(A.list === "good" ? "plus" : "minus"); x.li.title = `אין ב${[...new Set(cos)].join(", ב")}: ${A.list === "good" ? "יתרון" : "חיסרון"}`; });
+  if (!lost0.length) lead0.forEach((_, x) => { x.b.classList.add("lead"); x.b.title = A.num.d > 0 ? "גבוה יותר: יתרון" : "קצר / נמוך יותר: יתרון"; });
+  if (won0.length && !lost0.length) winCell(0, "יתרון מול הנספחים המקבילים");
+}
+/* Pair-level rows (summary points, material differences): which side is better, from the topic and the two wordings. */
+const TOPIC_DIR = [
+  /* Neutral first: these differ in kind, not in better/worse (a cover tied to the HMO plan, network rules, definitions). */
+  [/שב.ן|הסדר|הגדר|אישור|מנגנון|אירוע|שיעור|תנאי|חלוקת|ניכוי|מנוכה|מוטב|חד.פעמי|גיל כניס|הצטרפות/, null],
+  [/הפחת/, { ex: "bad" }],
+  [/חריג|סייג|החרג|מוחרג/, { ex: "bad" }],
+  [/אכשר|המתנ|הישרד/, { ex: "bad", num: { g: ["time"], d: -1 } }],
+  [/השתתפות/, { ex: "bad", num: { g: ["money", "pct"], d: -1 } }],
+  /* A cap limits the payment: none is better, a higher one is better. */
+  [/תקר/, { ex: "bad", num: { g: ["money"], d: 1 } }],
+  [/גיל סיום|סיום הכיסוי|גיל תום|גיל מרבי|גיל מקסימלי/, { num: { g: ["age"], d: 1 } }],
+  [/סכום|פיצוי|תגמול/, { ex: "good", num: { g: ["money", "pct"], d: 1 } }],
+  [/הרחב|סרטן מוקדם|מצבים מוקדמים|טרום|מקרה נוסף|מקרה שני|סרטן שני|הישנות|חוזר|כיסויים נוספים|כיסוי נוסף|כיסויים משניים|כיסוי משני|השתל|אשפוז|ליווי|חוות דעת|בדיקות סקר|הקדמת|אביזר|תרופות|טיפול מיוחד|מחליפי ניתוח|התייעצ|נכות|כושר עבודה|מחלה סופנית|בחו.ל/, { ex: "good" }],
+];
+/* "There is none" = the text opens with לא / אין / ללא ("הכיסוי אינו מותנה..." is not a "none"). "Not mentioned" is unknown, not "none". */
+const NEG = ["לא", "אין", "ללא"];
+const isNeg = t => { const t0 = String(t || "").trim(); return NEG.includes(t0.split(/\s+/)[0].replace(/[^\u05D0-\u05EA]/g, "")) && !/^לא (יעלה|יותר|יפחת|פחות|יאוחר|יוקדם|יותר)/.test(t0); };
+const UNKNOWN = /לא (הוזכר|מוזכר|מופיע|נמצא|צוינ|צוין|מצוינ|מצוין|מפורט|ברור|מוגדר)|אין (התייחסות|מידע|פירוט)|במסמך|בתמצית/;
+const NUM_RE = /(גיל\s*)?(\d[\d,]*(?:\.\d+)?)\s*(%|₪|ש"ח|ש״ח|שקלים|ימים|יום|שבועות|שבוע|חודשים|חודש|שנים|שנה)?/g;
+function oneNum(S, g) {
+  const vals = new Set();
+  ((S.sh && S.sh.nums) || []).forEach(n => { const u = UNIT[n.u]; if (u && u[0] === g && typeof n.v === "number") vals.add(n.v * u[1]); });
+  if (!vals.size) for (const m of String(S.text || "").matchAll(NUM_RE)) {
+    const u = m[1] ? UNIT["גיל"] : m[3] ? UNIT[m[3]] : null;
+    if (u && u[0] === g) vals.add(Number(m[2].replace(/,/g, "")) * u[1]);
+  }
+  return vals.size === 1 ? [...vals][0] : null;
+}
+/* "a" / "b" when one side is clearly better on this topic, else null. */
+function sideWinner(topic, A, B) {
+  const r = TOPIC_DIR.find(([re]) => re.test(topic || "")); if (!r || !r[1] || !A.text || !B.text) return null;
+  const { ex, num } = r[1];
+  const has = S => UNKNOWN.test(S.text) ? null : S.sh && S.sh.has != null ? S.sh.has : !isNeg(S.text);
+  const ha = has(A), hb = has(B);
+  if (ha == null || hb == null) return null;
+  if (ex) { if (ha !== hb) return (ex === "good") === ha ? "a" : "b"; if (!ha) return null; }
+  if (num) for (const g of num.g) { const x = oneNum(A, g), y = oneNum(B, g); if (x != null && y != null && x !== y) return (x > y) === (num.d > 0) ? "a" : "b"; }
+  return null;
+}
+/* Several parallels: a parallel is green when it wins its own pair; the selected appendix only when it wins every pair that was decided. */
+const winOf = (res, n, i) => { if (i) return res(i) === "b"; const rs = Array.from({ length: n }, (_, k) => res(k + 1)).filter(Boolean); return rs.length > 0 && rs.every(x => x === "a"); };
 
 /* ds: the appendices as columns (null = no match in that company); heads: header content per column.
    opts.viewer: in-page PDF viewer for page buttons (else page links open a new tab); opts.pre: extra rows on top [{l, cell(i)}]. */
@@ -368,9 +502,10 @@ function summaryTable(ds, heads, opts = {}) {
     group("סיכום ההשוואה: נקודה מול נקודה");
     const fill = c => [].concat(c == null || c === "" ? el("span", { class: "muted", text: "—" }) : c);
     /* p.span: one cell across every appendix column (a pair-level row when there is one company) */
-    /* p.g: a group heading; p.cls(i): a class for that cell (e.g. "diff") */
+    /* p.g: a group heading; p.cls(i): a class for that cell (e.g. "diff"); p.win(i): that side is better here (green) */
+    const cls = (p, i) => p.win && p.win(i) ? { class: "adv", title: "יתרון" } : p.cls && p.cls(i) ? { class: p.cls(i) } : {};
     opts.pre.forEach(p => p.g ? group(p.g) : t.append(el("tr", {}, el("th", { scope: "row", text: p.l }),
-      ...(p.span ? [el("td", { colspan: String(ds.length) }, ...fill(p.cell(1)))] : ds.map((d, i) => el("td", p.cls && p.cls(i) ? { class: p.cls(i) } : {}, ...fill(p.cell(i))))))));
+      ...(p.span ? [el("td", { colspan: String(ds.length) }, ...fill(p.cell(1)))] : ds.map((d, i) => el("td", cls(p, i), ...fill(p.cell(i))))))));
   }
   const extra = [...new Set(ds.filter(Boolean).flatMap(d => Object.keys(d.qa)).filter(q => !q.startsWith("base.") && !IN_TOPICS.has(q)))].map(q => ({ l: QT[q] || q, q: [q] }));
   const topics = [...TOPICS, ...(extra.length ? [{ g: "שאלות ייעודיות לסוג הכיסוי" }, ...extra] : [])];
@@ -389,6 +524,7 @@ function summaryTable(ds, heads, opts = {}) {
       const k0 = cells[0].key;
       cells.forEach((c, i) => { if (i && ds[i] && ((k0.has != null && c.key.has != null && k0.has !== c.key.has) || (k0.nums && c.key.nums && k0.nums !== c.key.nums))) { c.td.classList.add("diff"); cells[0].td.classList.add("diff"); } });
     }
+    if (live.length > 1) markAdvantages(tp, cells, ds);
     if (live.length > 1 && tp.c) live.forEach(c => Object.entries(c.chips).forEach(([code, chip]) => { if (live.some(o => o !== c && !o.chips[code])) chip.classList.add("only"); }));
     t.append(el("tr", {}, el("th", { scope: "row", text: tp.l }), ...cells.map(c => c.td)));
   });
@@ -407,7 +543,12 @@ function togglePanel(label, build) {
 }
 const colHead = d => `#${d.no} ${d.co}`;
 const sideHead = (label, d) => [el("div", { class: "label", text: label }), el("strong", { text: d.co }), el("div", { class: "num hname muted", text: d.num ? `#${d.no} · נספח ${d.num}` : `#${d.no}` })];
-const SUMNOTE = "כל נושא מרכז במקום אחד את התשובה מהנספח, הערך שחולץ ממנו והקודים הקנוניים. ערכים שונים מסומנים בצבע, וקודים שמופיעים רק בחלק מהנספחים מודגשים.";
+const SUMNOTE = "כל נושא מרכז במקום אחד את התשובה מהנספח ואת הערך שחולץ ממנו. ההשוואה היא תמיד מול הנספח שבחרת (העמודה הראשונה).";
+const legend = () => el("div", { class: "legend" },
+  el("span", {}, el("i", { style: "background:var(--ok-soft);box-shadow:inset 3px 0 0 var(--ok)" }), "ירוק: יתרון – יש כאן ואין בצד השני, סכום גבוה יותר, תקופה קצרה יותר"),
+  el("span", { style: "color:var(--ok);font-weight:700" }, "+ סעיף ירוק: כיסוי או הרחבה שיש רק כאן"),
+  el("span", { style: "color:var(--bad);font-weight:600" }, "− סעיף אדום: חריג או סייג שיש רק כאן"),
+  el("span", {}, el("i", { style: "background:var(--warn-soft)" }), "צהוב: שונה, בלי צד עדיף ברור"));
 
 /* ---------- list view ---------- */
 let coFilter = new Set(), catFilter = "", query = "";
@@ -526,7 +667,7 @@ function diffRows(results) {
     if (!rows.has(label)) rows.set(label, { label, own: [], cells: results.map(() => []) });
     const row = rows.get(label);
     if (x.document_a && !row.own.some(o => o.text === x.document_a)) row.own.push({ topic: x.topic, text: x.document_a, sh: x.as });
-    row.cells[ci].push({ topic: x.topic, text: x.document_b, sh: x.bs });
+    row.cells[ci].push({ topic: x.topic, text: x.document_b, sh: x.bs, a: x.document_a, as: x.as });
   }));
   return [...rows.values()];
 }
@@ -571,7 +712,10 @@ function overview(doc, results) {
     const pts = i => { const r = R(i); return r ? byTopic[liveIdx(i)][t] || null : null; };
     const labs = i => (pts(i) || []).map(p => status(R(i), p)).filter(Boolean);
     const isDiff = i => labs(i).length > 0;
+    /* Which side is better on this point (2026-12-21): from the pair's own two wordings. */
+    const better = i => { const ps = pts(i); if (!ps || !isDiff(i)) return null; const d = ps.filter(p => p.b !== "="); return d.length ? sideWinner(t + " " + d.map(p => p.t).join(" "), { text: d.map(p => p.a).join(" · ") }, { text: d.map(p => p.b).join(" · ") }) : null; };
     pre.push({ l: t,
+      win: i => winOf(better, results.length, i),
       cls: i => (i ? isDiff(i) : results.some((x, k) => isDiff(k + 1))) ? "diff" : "",
       cell: i => {
         if (!i) return own.length > 1 ? own.map(p => el("div", { text: p.a })) : own[0].a;
@@ -607,7 +751,13 @@ function overview(doc, results) {
   const rows = diffRows(results);
   pre.push({ g: "הבדלים מהותיים" });
   if (!rows.length) pre.push({ l: "הבדלים מהותיים", span: true, cell: () => live.some(r => r.o.v) ? el("span", { class: "muted", text: "לא נמצאו הבדלים מהותיים" }) : null });
+  /* Better side of a material difference: every one of the pair's lines in this row must point the same way. */
+  const diffBetter = row => i => {
+    const ws = row.cells[i - 1].map(x => sideWinner(`${row.label} ${x.topic}`, { text: x.a, sh: x.as }, { text: x.text, sh: x.sh }));
+    return ws.length && ws.every(w => w && w === ws[0]) ? ws[0] : null;
+  };
   rows.forEach(row => pre.push({ l: row.label,
+    win: i => winOf(diffBetter(row), results.length, i),
     cls: i => (i ? row.cells[i - 1].length : row.own.length) ? "diff" : "",
     cell: i => {
       const lines = i ? row.cells[i - 1] : row.own;
@@ -617,7 +767,7 @@ function overview(doc, results) {
     } }));
   return el("article", { class: "panel", style: "display:grid;gap:10px" },
     el("h2", { text: results.length === 1 ? `טבלת סיכום: הנספח שבחרת מול ${COS[results[0].coId]}` : "טבלת סיכום: הנספח שבחרת מול כל החברות" }),
-    el("p", { class: "muted", style: "font-size:.88rem", text: SUMNOTE + " הצבע מסמן הבדל מול הנספח שבחרת (העמודה הראשונה)." }),
+    el("p", { class: "muted", style: "font-size:.88rem", text: SUMNOTE }), legend(),
     summaryTable(ds, heads, { pre }));
 }
 
@@ -644,7 +794,7 @@ function resultCard(doc, coId, res, single) {
   card.append(j);
 
   const vt = viewerToggle([doc, cand], "הצג את שני הנספחים זה לצד זה");
-  const sumT = togglePanel("סיכום ההתאמה: נושא מול נושא", () => [el("p", { class: "muted", style: "font-size:.88rem", text: SUMNOTE }), summaryTable([doc, cand], [sideHead("הנספח שבחרת", doc), sideHead("הנספח המקביל", cand)], { viewer: vt })]);
+  const sumT = togglePanel("סיכום ההתאמה: נושא מול נושא", () => [el("p", { class: "muted", style: "font-size:.88rem", text: SUMNOTE }), legend(), summaryTable([doc, cand], [sideHead("הנספח שבחרת", doc), sideHead("הנספח המקביל", cand)], { viewer: vt })]);
   if (!single) card.append(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, sumT.btn, vt.btn), sumT.panel);
   card.append(markControl(`c-${doc.i}-${cand.i}`, { src: doc.id, company: coId, cand: cand.id, system: o.st, judge: o.v || null }, "ההכרעה נכונה?"));
   if (single) { card.append(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, vt.btn)); vt.open(); }
