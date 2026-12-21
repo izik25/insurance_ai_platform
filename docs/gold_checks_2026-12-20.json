@@ -304,6 +304,36 @@
     "מוגבלות|מקצרת"
    ],
    "must_not": []
+  },
+  {
+   "doc": "directinsurance:directinsurance/life/9127.pdf",
+   "name": "ביטוח ישיר 189/01",
+   "question_id": "mortgage.payout_basis",
+   "pattern": "16 מרכיבי היתרה",
+   "must": [
+    "פיגור|עמל"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "directinsurance:directinsurance/life/9127.pdf",
+   "name": "ביטוח ישיר 189/01",
+   "question_id": "mortgage.target_population",
+   "pattern": "15 למי מיועד",
+   "must": [
+    "מוגבלות|מקצרת"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "directinsurance:directinsurance/life/9127.pdf",
+   "name": "ביטוח ישיר 189/01",
+   "question_id": "base.age_limitations",
+   "pattern": "17 תקופה כגיל",
+   "must": [],
+   "must_not": [
+    "^(?!.*גיל).*15\\s*שנ"
+   ]
   }
  ],
  "matches": [
@@ -488,24 +518,14 @@
    "side_regex": "ל(?:שלוש|3)\\s+התייעצויות"
   },
   {
-   "doc": "menorah:menorah/life/ביטוח+חיים+אגב+הלוואה+לדיור+למבוטח+עם+מוגבלות+מקצרת+חיים-(1).pdf",
-   "name": "מנורה 319",
-   "partner": "ayalon:ayalon/life/bh_1120_oct_2024.pdf",
-   "partner_name": "איילון 1120",
-   "kind": "has_row",
-   "pattern": "15 למי מיועד",
-   "row_regex": "מוגבלות|מקצרת|למי מיועד",
-   "side_regex": null
-  },
-  {
-   "doc": "menorah:menorah/life/ביטוח+חיים+אגב+הלוואה+לדיור+למבוטח+עם+מוגבלות+מקצרת+חיים-(1).pdf",
-   "name": "מנורה 319",
-   "partner": "phoenix:phoenix/life/300104337_0119.pdf",
-   "partner_name": "הפניקס 9629",
-   "kind": "has_row",
-   "pattern": "15 למי מיועד",
-   "row_regex": "מוגבלות|מקצרת|למי מיועד",
-   "side_regex": null
+   "doc": "directinsurance:directinsurance/life/9127.pdf",
+   "name": "ביטוח ישיר 189/01",
+   "partner": "*",
+   "partner_name": "*",
+   "kind": "no_row",
+   "pattern": "16 מרכיבי היתרה",
+   "row_regex": "מרכיבי התשלום|הגדרת יתרת ההלוואה|רכיבי היתרה",
+   "side_regex": "^(?![\\s\\S]*(?:פיגור|עמל))[\\s\\S]*$"
   }
  ]
 }

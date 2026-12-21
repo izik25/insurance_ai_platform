@@ -110,3 +110,31 @@ def test_decimal_years_are_not_read_as_their_fraction() -> None:
 
     assert parse_period_to_days("עד חלוף 2.5 שנים (30 חודשים)") == 900
     assert parse_period_to_days("90 יום מתחילת הביטוח") == 90
+
+
+def test_period_years_and_months_compound():
+    # Migdal/AIG mortgage: "שנתיים ושישה חודשים" is 30 months, not the dual
+    # "שנתיים" (730) nor the trailing "6 חודשים" (180) - agent audit 2026-12-20.
+    from core.fingerprint.parsers import numbers_mentioned, parse_period_to_days
+
+    assert parse_period_to_days("שנתיים ושישה חודשים") == 900
+    assert parse_period_to_days("שנתיים ו-6 חודשים") == 900
+    assert parse_period_to_days("תקופת אכשרה של שנתיים ו- 6 חודשים מתחילת הביטוח") == 900
+    assert parse_period_to_days("שנה ו-3 חודשים") == 450
+    assert parse_period_to_days("3 שנים ו 6 חודשים") == 1260
+    assert parse_period_to_days("שנתיים") == 730
+    assert "900" in numbers_mentioned("שנתיים ושישה חודשים")
+
+
+def test_period_age_is_not_a_period():
+    # Ages printed with "שנים" are not 65-year periods (23725 days) - and the
+    # last-resort fallback must neither guess an age/section number nor crash
+    # on "65," (that crash stopped a full fingerprint rebuild).
+    from core.fingerprint.parsers import parse_period_to_days
+
+    assert parse_period_to_days("עד שנה למבוטח שגילו 65 שנים ומעלה") is None
+    assert parse_period_to_days("מיום תחילת הביטוח ועד שמלאו 65 שנים") is None
+    assert parse_period_to_days("גיל 70 שנים, תקופת המתנה 90 יום") == 90
+    assert parse_period_to_days("תקופת אכשרה עד שנה למבוטחים מתחת גיל 85, וחצי שנה") is None
+    assert parse_period_to_days("יש תקופת המתנה של שנה כפי שנקבע בסעיף 2.3") is None
+    assert parse_period_to_days("5 שנים") == 1825

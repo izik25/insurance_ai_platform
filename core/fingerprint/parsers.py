@@ -71,6 +71,21 @@ _WORD_PERIOD_PATTERN = re.compile(
 # Dual forms are a number+unit in one word ("חודשיים" = two months).
 _DUAL_PERIOD_PATTERN = re.compile(r"(?<![א-ת])(שנתיים|חודשיים|שבועיים|יומיים)(?![א-ת])")
 DUAL_TO_DAYS = {"שנתיים": 730, "חודשיים": 60, "שבועיים": 14, "יומיים": 2}
+# "<years> ו<months> חודשים" in one period ("שנתיים ושישה חודשים",
+# "שנתיים ו-6 חודשים" = 30 months, Migdal/AIG mortgage). Without it the dual
+# "שנתיים" alone (730) or the trailing "6 חודשים" (180) would be read.
+_YEARS_AND_MONTHS_PATTERN = re.compile(
+    r"(?<![א-ת])(שנתיים|שנה|(\d+)\s*שנים)\s+ו-?\s*(\d+|"
+    + "|".join(sorted((re.escape(w) for w in HEBREW_NUMBER_WORDS), key=len, reverse=True))
+    + r")\s+(?:חודשים|חודש)"
+)
+
+
+def _years_and_months_days(match: re.Match) -> int:
+    years = 2 if match.group(1) == "שנתיים" else 1 if match.group(1) == "שנה" else int(match.group(2))
+    raw = match.group(3)
+    months = int(raw) if raw.isdigit() else HEBREW_NUMBER_WORDS[raw]
+    return (years * 12 + months) * 30
 # "<unit> [one word] <number>" - unit (optionally with ה-), at most one word,
 # then the number; the number must not itself start a new number+unit.
 _REVERSED_PERIOD_PATTERN = re.compile(
@@ -104,7 +119,18 @@ def parse_period_to_days(text: str | None) -> int | None:
         years = 2 if match.group(1) == "שנתיים" else 1 if match.group(1) == "שנה" else int(match.group(2))
         candidates.append((match.start(), (years * 12 + 6) * 30))
 
-    match = _PERIOD_PATTERN.search(text)
+    match = _YEARS_AND_MONTHS_PATTERN.search(text)
+    if match:
+        candidates.append((match.start(), _years_and_months_days(match)))
+
+    # "למבוטח שגילו 65 שנים", "עד שמלאו 65 שנים" are ages, not periods: no
+    # waiting/qualifying/survival period runs 40+ years (5 docs had 23725
+    # days, agent audit 2026-12-20). Skip them and keep looking.
+    match = next(
+        (m for m in _PERIOD_PATTERN.finditer(text)
+         if not (m.group(2) in ("שנים", "שנה") and float(m.group(1)) >= 40)),
+        None,
+    )
     if match:
         number = float(match.group(1))
         unit = match.group(2)
@@ -139,15 +165,25 @@ def parse_period_to_days(text: str | None) -> int | None:
         # Only a fallback - the normal order always wins when present.
         match = _REVERSED_PERIOD_PATTERN.search(text)
         if match and 0 < int(match.group(2)) < 1000:
-            return int(match.group(2)) * PERIOD_UNIT_TO_DAYS[match.group(1)]
+            days = int(match.group(2)) * PERIOD_UNIT_TO_DAYS[match.group(1)]
+            if days < 40 * 365:
+                return days
         # Last resort for scrambled RTL text whose number landed far from its
         # unit (Direct 92/01: "תקופת אכשרה ימים אלא אם מפורט אחרת ... הביטוח90"):
         # only when the text holds exactly one number and one kind of unit,
         # so there is nothing to pair up wrongly.
         units = {PERIOD_UNIT_TO_DAYS[m.group(1)] for m in _ANY_UNIT.finditer(text)}
-        numbers = {int(n) for n in _ANY_NUMBER.findall(text)}
+        # Never guess when the lone number may be something else: an age
+        # ("מתחת לגיל 65, וחצי שנה" is not 65 years) or a section/decimal
+        # ("כפי שנקבע בסעיף 2.3" is not 2 years). "85," (number then a comma)
+        # used to crash int() here and with it a full fingerprint rebuild.
+        tokens = [n.rstrip(",") for n in _ANY_NUMBER.findall(text)]
+        if "גיל" in text or any("." in n for n in tokens):
+            return None
+        numbers = {int(n.replace(",", "")) for n in tokens if n}
         if len(units) == 1 and len(numbers) == 1 and 0 < next(iter(numbers)) < 1000:
-            return next(iter(numbers)) * next(iter(units))
+            days = next(iter(numbers)) * next(iter(units))
+            return days if days < 40 * 365 else None
         return None
     # A "N וחצי" match starts at the same place as the plain unit inside it
     # and must win over it.
@@ -251,4 +287,6 @@ def numbers_mentioned(text: str) -> set[str]:
     for match in _HALF_YEAR_PATTERN.finditer(text):
         years = 2 if match.group(1) == "שנתיים" else 1 if match.group(1) == "שנה" else int(match.group(2))
         numbers.add(str((years * 12 + 6) * 30))
+    for match in _YEARS_AND_MONTHS_PATTERN.finditer(text):
+        numbers.add(str(_years_and_months_days(match)))
     return numbers

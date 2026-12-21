@@ -9290,7 +9290,11 @@
   },
   {
    "document_id": "menorah:menorah/life/ביטוח+חיים+אגב+הלוואה+לדיור+למבוטח+עם+מוגבלות+מקצרת+חיים-(1).pdf",
-   "fix": "qualifying_period_days=913: 2026-12-20 page audit round 3 - Menorah 319 qualifying period is 30 full months."
+   "fix": "qualifying_period_days=900: 2026-12-20 page audit round 3 - Menorah 319 qualifying period is 30 full months (30x30 days, same as the builder)."
+  },
+  {
+   "document_id": "clal:clal/health/20-1110-0526-nituhim-beisrael-vemahlifim_hangasha.pdf",
+   "fix": "qualifying_period_days=90: 2026-12-21 Direct 189/01 check - Clal 4253 qualifying period is 90 days (12 months for pregnancy/birth only); old extraction scrambled it to '90 חודשים'."
   }
  ],
  "dropped": [
