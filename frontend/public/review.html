@@ -53,11 +53,16 @@ table.list, table.grid { width: 100%; border-collapse: collapse; font-size: .92r
 .list tr:hover td { background: var(--sunk); }
 /* No yellow (client, 2026-12-21: "confusing"): a cell that differs from the selected appendix gets a small red ✗, an identical one a small green ✓. */
 .grid td.diff:not(:nth-child(2))::before { content: "✗"; display: block; color: var(--bad); font-weight: 700; }
+.grid td.diff:has(.yn-no)::before { content: none; }
 .mk-same { color: var(--ok); font-weight: 700; white-space: nowrap; }
 .mk-diff { color: var(--bad); font-weight: 700; margin-inline-end: 6px; }
 .mk-unclear { color: var(--muted); font-weight: 700; }
 /* Advantages (client, 2026-12-21): green = better here (an item only this side has, a higher sum, a shorter period); red = an exclusion/limitation only this side has. */
 .grid td.adv { background: var(--ok-soft); box-shadow: inset 3px 0 0 var(--ok); }
+.sum tr.sub > td { border-bottom: 1px dashed var(--line); padding-block: 4px; }
+.sum .pt::before { content: "• "; color: var(--muted); }
+.sum .pt.plus { color: var(--ok); font-weight: 700; } .sum .pt.plus::before { content: "+ "; }
+.sum .pt.minus { color: var(--bad); font-weight: 600; } .sum .pt.minus::before { content: "− "; }
 .sh li.plus { color: var(--ok); font-weight: 700; } .sh li.plus::marker { content: "+ "; }
 .sh li.minus { color: var(--bad); font-weight: 600; } .sh li.minus::marker { content: "− "; }
 .sh .nums b.lead { color: var(--ok); background: var(--ok-soft); border-radius: 4px; padding: 0 5px; }
@@ -456,6 +461,87 @@ function markAdvantages(tp, cells, ds) {
   if (!lost0.length) lead0.forEach((_, x) => { x.b.classList.add("lead"); x.b.title = A.num.d > 0 ? "גבוה יותר: יתרון" : "קצר / נמוך יותר: יתרון"; });
   if (won0.length && !lost0.length) winCell(0, "יתרון מול הנספחים המקבילים");
 }
+/* ---------- list against list (client, 2026-12-21, round 3) ----------
+   "Green on one side and green on the other, with nothing opposite": a list row (covered events, extensions,
+   exclusions, limitations) is laid out one point per line, the other appendix's matching point on the same line.
+   Where an appendix lacks the point: "✗ אין" (a cover) or "✓ אין חריג כזה" (an exclusion - lacking it is better).
+   A side with fewer exclusions and none extra (or every cover of the other plus more) gets a green frame on its whole column. */
+const SYN = { "מוות": "מות", "המוות": "מות", "ממוות": "מות", "מותו": "מות", "פטירה": "מות", "פטירת": "מות", "נפטר": "מות", "התאבדות": "התאבד", "התאבד": "התאבד",
+  "תאונה": "תאונ", "תאונתי": "תאונ", "תאונות": "תאונ", "שנה": "שנ", "שנת": "שנ", "בשנה": "שנ", "בשנת": "שנ", "סמים": "סמ", "בסמים": "סמ", "סם": "סמ",
+  "שכרות": "שכר", "אלכוהול": "שכר", "אלכוהוליזם": "שכר", "מלחמה": "מלחמ", "מלחמתית": "מלחמ", "מלחמתי": "מלחמ", "צבאי": "צבא", "צבאית": "צבא", "צהל": "צבא",
+  "פלילי": "פשע", "פלילית": "פשע", "פשע": "פשע", "גרעיני": "גרעינ", "גרעינית": "גרעינ", "קרינה": "גרעינ", "טרור": "איבה", "איבה": "איבה" };
+const keysOf = w => { if (SYN[w]) return [SYN[w]]; if (w.length > 3 && "והבלמשכ".includes(w[0]) && SYN[w.slice(1)]) return [SYN[w.slice(1)]]; return stems(w); };
+const itemSim = (a, b) => {
+  const A = [...new Set(words(a))], B = [...new Set(words(b))]; if (!A.length || !B.length) return 0;
+  const kb = new Set(B.flatMap(keysOf)); const hit = A.filter(w => keysOf(w).some(k => kb.has(k))).length;
+  return hit ? hit / Math.min(A.length, B.length) : 0;
+};
+const NOUN = { "חריגים": "חריג כזה", "סייגים": "סייג כזה" };
+function alignedList(tp, cells, ds) {
+  const kind = tp.adv.list;
+  const liveI = cells.map((c, i) => ds[i] ? i : -1).filter(i => i >= 0);
+  const pts = cells.map((c, i) => ds[i] && c.view && c.view._pts && c.view._pts.length ? c.view._pts : null);
+  /* Only when every appendix in the row is itemized (or has nothing at all): a wording without points cannot be lined up. */
+  if (!ds[0] || !pts[0] || !liveI.some(i => i && pts[i]) || liveI.some(i => !pts[i] && cells[i].text)) return null;
+  markAdvantages({ ...tp, adv: { ...tp.adv, list: null } }, cells, ds);
+  const lines = pts[0].map((x, k) => ({ at: { 0: k } }));
+  liveI.filter(i => i && pts[i]).forEach(i => {
+    const cand = [];
+    pts[i].forEach((x, k) => lines.forEach((L, li) => {
+      const s = Math.max(...Object.entries(L.at).map(([j, kk]) => itemSim(x.p, pts[j][kk].p)));
+      if (s >= 0.34) cand.push([s, k, li]);
+    }));
+    cand.sort((a, b) => b[0] - a[0]);
+    const usedK = new Set(), usedL = new Set();
+    cand.forEach(([s, k, li]) => { if (!usedK.has(k) && !usedL.has(li)) { usedK.add(k); usedL.add(li); lines[li].at[i] = k; } });
+    pts[i].forEach((x, k) => { if (!usedK.has(k)) lines.push({ at: { [i]: k } }); });
+  });
+  const itemized = liveI.filter(i => pts[i]);
+  const ref = i => kind === "bad" && REFERS.test(cells[i].text);
+  const bags = cells.map((c, i) => pts[i] ? kindBag(ds[i], kind, c.text, ...pts[i].map(x => x.p)) : null);
+  const textOf = L => Object.entries(L.at).map(([j, k]) => pts[j][k].p);
+  /* Per line and appendix: "has" (its own point), "ment" (not a point, but its full wording mentions it), "ref" (only points to the general terms), else lacks it. */
+  /* A line that is a restriction or a "there is no ..." ("למעט התאבדות בשנה הראשונה" under covered events) is neither an advantage nor a lack. */
+  const skip = lines.map(L => textOf(L).some(p => SKIP_PT[kind](p)));
+  const st = lines.map((L, li) => Object.fromEntries(itemized.map(i => [i, L.at[i] != null ? "has" : skip[li] ? "skip" : textOf(L).some(p => hasPoint(bags[i], p)) ? "ment" : ref(i) ? "ref" : "lacks"])));
+  const others = i => i ? [0] : itemized.filter(j => j);
+  const extra = i => lines.filter((L, li) => st[li][i] === "has" && others(i).some(j => st[li][j] === "lacks")).length;
+  const lack = i => lines.filter((L, li) => st[li][i] === "lacks" && others(i).some(j => st[li][j] === "has")).length;
+  /* No whole-column verdict when a side only points to the general terms: its real list is not on the page (Clal 2909's exclusions). */
+  const anyRef = st.some(r => Object.values(r).includes("ref"));
+  const whole = new Set(anyRef ? [] : itemized.filter(i => kind === "bad" ? extra(i) === 0 && lack(i) > 0 : lack(i) === 0 && extra(i) > 0));
+  const rows = [];
+  const th = el("th", { scope: "row", rowspan: String(lines.length + 1), text: tp.l });
+  lines.forEach((L, li) => {
+    const tr = el("tr", { class: "sub" }, ...(li ? [] : [th]));
+    cells.forEach((c, i) => {
+      if (!pts[i]) { if (!li) { c.td.setAttribute("rowspan", String(lines.length + 1)); tr.append(c.td); } return; }
+      const s = st[li][i], td = el("td");
+      if (s === "has") {
+        const isExtra = others(i).some(j => st[li][j] === "lacks");
+        td.append(el("div", { class: `pt${isExtra ? (kind === "good" ? " plus" : " minus") : ""}`, title: isExtra ? (kind === "good" ? "יש רק כאן: יתרון" : "יש רק כאן: חיסרון") : "", text: pts[i][L.at[i]].p }));
+      } else if (s === "skip") td.append(el("span", { class: "muted", text: "—" }));
+      else if (s === "ment") td.append(el("span", { class: "muted", text: "נזכר בנוסח המלא" }));
+      else if (s === "ref") td.append(el("span", { class: "muted", text: "לפי התנאים הכלליים" }));
+      else td.append(kind === "good" ? el("span", { class: "mk-diff", text: "✗ אין" }) : el("span", { class: "mk-same", text: `✓ אין ${NOUN[tp.l] || "חריג כזה"}` }));
+      if (whole.has(i) || c.td.classList.contains("adv")) td.classList.add("adv");
+      tr.append(td);
+    });
+    rows.push(tr);
+  });
+  /* Last line: each appendix's figures, full wording and page link (the points above replace its list). */
+  const tail = el("tr", {});
+  cells.forEach((c, i) => {
+    if (!pts[i]) return;
+    const ul = c.view.querySelector("ul"); if (ul) ul.remove();
+    c.td.classList.remove("diff");
+    if (whole.has(i)) { c.td.classList.add("adv"); c.td.title = kind === "bad" ? "פחות חריגים, אין חריג נוסף: יתרון" : "כל הכיסויים של הצד השני ועוד: יתרון"; }
+    tail.append(c.td);
+  });
+  rows.push(tail);
+  return rows;
+}
+
 /* Pair-level rows (summary points, material differences): which side is better, from the topic and the two wordings. */
 const TOPIC_DIR = [
   /* Neutral first: these differ in kind, not in better/worse (a cover tied to the HMO plan, network rules, definitions). */
@@ -530,6 +616,8 @@ function summaryTable(ds, heads, opts = {}) {
       const k0 = cells[0].key;
       cells.forEach((c, i) => { if (i && ds[i] && ((k0.has != null && c.key.has != null && k0.has !== c.key.has) || (k0.nums && c.key.nums && k0.nums !== c.key.nums))) { c.td.classList.add("diff"); cells[0].td.classList.add("diff"); } });
     }
+    const aligned = live.length > 1 && tp.adv && tp.adv.list ? alignedList(tp, cells, ds) : null;
+    if (aligned) { aligned.forEach(tr => t.append(tr)); return; }
     if (live.length > 1) markAdvantages(tp, cells, ds);
     if (live.length > 1 && tp.c) live.forEach(c => Object.entries(c.chips).forEach(([code, chip]) => { if (live.some(o => o !== c && !o.chips[code])) chip.classList.add("only"); }));
     t.append(el("tr", {}, el("th", { scope: "row", text: tp.l }), ...cells.map(c => c.td)));
