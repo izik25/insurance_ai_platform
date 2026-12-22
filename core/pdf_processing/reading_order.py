@@ -266,6 +266,15 @@ def visual_page_text(page, digit_suspects=None, digit_reader=None, digit_fixes=N
         if b.get("type") == 0
     ]
     lines = [line for block in blocks for line in block["lines"]]
+    from core.pdf_processing.hidden_text import drop_hidden, hidden_chars
+
+    hidden = hidden_chars(page)
+    if hidden[0]:
+        dropped = drop_hidden(lines, hidden)
+        logger.info("page %d: %d characters hidden under a white patch left out", page.number + 1, dropped)
+        for block in blocks:
+            block["lines"] = [ln for ln in block["lines"] if any(c["c"].strip() for s in ln["spans"] for c in s["chars"])]
+        lines = [line for block in blocks for line in block["lines"]]
     if digit_suspects and digit_reader is not None:
         from core.pdf_processing.digit_repair import repair_lines
 

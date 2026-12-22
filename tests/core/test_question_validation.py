@@ -711,3 +711,35 @@ def test_invented_congenital_exclusion_is_removed() -> None:
     assert drop_unsupported_claims(q, answer, doc + " מום מלידה מוחרג.") == answer
     denied = "אין חריג למום מלידה; קיים חריג מצב רפואי קודם."
     assert drop_unsupported_claims(q, denied, doc) == denied
+
+
+def test_status_word_as_answer_text_is_not_shown() -> None:
+    # Menorah 689 (audit 2026-12-22): status FOUND, answer text "NOT_FOUND."
+    batch = _batch(
+        QuestionAnswerItem(question_id="base.age_limitations", status="FOUND", answer_text="NOT_FOUND.", evidence_text=None)
+    )
+    reasons = validate_answers(batch, _DOCUMENT)
+    assert batch.answers[0].status == "NOT_FOUND"
+    assert batch.answers[0].answer_text is None
+    assert "base.age_limitations" in reasons
+
+
+def test_found_without_text_shows_the_quote_or_nothing() -> None:
+    batch = _batch(
+        QuestionAnswerItem(question_id="base.waiting_period_details", status="FOUND", answer_text=None,
+                           evidence_text="תקופת המתנה: אין"),
+        QuestionAnswerItem(question_id="base.qualifying_period_details", status="FOUND", answer_text="  ",
+                           evidence_text=None),
+    )
+    validate_answers(batch, _DOCUMENT)
+    assert batch.answers[0].answer_text == 'בנספח: "תקופת המתנה: אין"'
+    assert batch.answers[1].status == "NOT_FOUND"
+
+
+def test_real_answer_mentioning_status_word_is_kept() -> None:
+    batch = _batch(
+        QuestionAnswerItem(question_id="base.exclusions", status="FOUND",
+                           answer_text="התאבדות תוך שנה מתחילת הביטוח.", evidence_text="התאבדות תוך שנה")
+    )
+    validate_answers(batch, "החברה פטורה אם נגרם מות המבוטח עקב התאבדות תוך שנה מיום תחילת הביטוח.")
+    assert batch.answers[0].status == "FOUND"

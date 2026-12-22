@@ -99,6 +99,9 @@ _NOT_ATTACHED_ASIDE = re.compile(
 _SPECULATION = re.compile(r"[^.;\n]*(?:ייתכן|יתכן) ש(?!חרור)[^.;\n]*[.;]?")
 _NO_GUESS_QUESTIONS = _EXISTS_QUESTIONS | {"base.material_terms_not_in_schema"}
 _PIPELINE_PLACEHOLDER = "[pipeline:"
+# An answer text that is only a status word (Menorah 689, audit 2026-12-22: status FOUND,
+# text "NOT_FOUND" - shown to the reader verbatim).
+_STATUS_WORD_ONLY = re.compile(r"^\s*(?:NOT[_ ]?FOUND|FOUND|AMBIGUOUS|N/?A|NONE|NULL|לא נמצא)\s*[.:]?\s*$", re.I)
 # A quote that only says "subject to the general terms" answers nothing.
 _GENERAL_TERMS_ONLY = re.compile(r"כפוף לתנאים הכלליים|כפוף לתנאי הפוליסה|בהתאם לתנאים הכלליים")
 
@@ -453,6 +456,13 @@ def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str
 
     for answer in batch.answers:
         evidence_text = answer.evidence_text or ""
+        if answer.status in ("FOUND", "AMBIGUOUS") and _STATUS_WORD_ONLY.match(answer.answer_text or ""):
+            answer.answer_text = None
+            reasons[answer.question_id] = "the answer text was only a status word"
+        if answer.status == "FOUND" and not (answer.answer_text or "").strip():
+            # FOUND with nothing to show (Ayalon personal accidents 2023: waiting period details):
+            # handled like an empty AMBIGUOUS - the quote, or NOT_FOUND.
+            answer.status = "AMBIGUOUS"
         if (
             answer.status == "AMBIGUOUS"
             and not (answer.answer_text or "").strip()
