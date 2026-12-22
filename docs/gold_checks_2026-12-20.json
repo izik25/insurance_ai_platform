@@ -1,5 +1,5 @@
 {
- "note": "Gold checks from the 2026-12-20 agent/page audits (rounds 1-3), every fact PDF-verified. Run scripts/eval_gold_set.py on FRESH model output (before reapply_manual_fixes.py) - see docs/rerun_runbook.md. 'pattern' = the systemic pattern number in docs/full_run_notes_agent_audit_2026-12-20.md §9.",
+ "note": "Gold checks from the 2026-12-20 agent/page audits (rounds 1-3, later rounds through round 12 of 2026-12-22), every fact PDF-verified. Run scripts/eval_gold_set.py on FRESH model output (before reapply_manual_fixes.py) - see docs/rerun_runbook.md. 'pattern' = the systemic pattern number in docs/full_run_notes_agent_audit_2026-12-20.md §9.",
  "qa": [
   {
    "doc": "aig:aig/health/qcqh0clr_extra-care-ביטוח-למחלות-קשות-בתוקף-החל-מ-01082023.pdf",
@@ -837,6 +837,125 @@
    "must_not": [
     "הסדר ניתוח או הסדר התייעצות\\.?$"
    ]
+  },
+  {
+   "doc": "directinsurance:directinsurance/health/9323.pdf",
+   "name": "ביטוח ישיר 216/02",
+   "question_id": "base.policy_term_renewal",
+   "pattern": "41 סכומי סף מוחלפים (10 ₪ / 20%)",
+   "must": [
+    "10 (?:₪|ש\\\"ח) או (?:ביותר מ-)?20%"
+   ],
+   "must_not": [
+    "10% או 20 ₪"
+   ]
+  },
+  {
+   "doc": "directinsurance:directinsurance/health/9323.pdf",
+   "name": "ביטוח ישיר 216/02",
+   "question_id": "base.claim_requirements",
+   "pattern": "42 מועד תשלום המבטח הוצג כמועד הגשת תביעה",
+   "must": [
+    "(?:משלמת|ישלם|תשלם)[^.]{0,30}30 יום"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "directinsurance:directinsurance/health/9323.pdf",
+   "name": "ביטוח ישיר 216/02",
+   "question_id": "critical_illness.repeat_compensation",
+   "pattern": "43 תנאי סרטן שני: 60 חודשים מהיעלמות הסימנים ומהטיפול",
+   "must": [
+    "60 חודשים מה(?:מועד|יעלמות)",
+    "טיפול"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "migdal:migdal/health/25769_migdal_mazor_lesartan_mungash.pdf",
+   "name": "מגדל 2150",
+   "question_id": "base.benefit_type",
+   "pattern": "44 גופן ספרות שבור: השתתפות עצמית 400 ₪ נקראה החזר 100 ₪",
+   "must": [
+    "400"
+   ],
+   "must_not": [
+    "החזר[^.]{0,20}100"
+   ]
+  },
+  {
+   "doc": "phoenix:phoenix/health/תנאי פוליסה 191 - ביטוח השתלות בישראל ובחול.pdf",
+   "name": "הפניקס 191",
+   "question_id": "base.limitations",
+   "pattern": "45 תקרות משנה בסריקה (הפניקס 191) - NOT_FOUND",
+   "must": [
+    "36,940",
+    "369"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-זהב-1.pdf",
+   "name": "הראל 466",
+   "question_id": "base.accident_war_military_exclusions",
+   "pattern": "46 חריג תאונת דרכים - רק בפניקס 191/1609",
+   "must": [
+    "אין חריג לתאונת דרכים"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "hachshara:hachshara/life/zlfpnmce_1764183956_ביטוח_משכנתא_גרסה_102007_הדפסה_102011מונגש.pdf",
+   "name": "הכשרה הכ\"י משכנתא1",
+   "question_id": "base.exclusions",
+   "pattern": "47 חריגי פרק השחרור מתשלום הוצגו כחריגי כיסוי המוות",
+   "must": [
+    "בכיסוי המוות",
+    "(?:ב)?פרק השחרור"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "hachshara:hachshara/life/zlfpnmce_1764183956_ביטוח_משכנתא_גרסה_102007_הדפסה_102011מונגש.pdf",
+   "name": "הכשרה הכ\"י משכנתא1",
+   "question_id": "base.accident_war_military_exclusions",
+   "pattern": "47 חריגי פרק השחרור מתשלום הוצגו כחריגי כיסוי המוות",
+   "must": [
+    "בכיסוי המוות אין"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "hachshara:hachshara/life/zlfpnmce_1764183956_ביטוח_משכנתא_גרסה_102007_הדפסה_102011מונגש.pdf",
+   "name": "הכשרה הכ\"י משכנתא1",
+   "question_id": "mortgage.target_population",
+   "pattern": "47 חריגי פרק השחרור מתשלום הוצגו כחריגי כיסוי המוות",
+   "must": [
+    "רק בפרק השחרור"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "ayalon:ayalon/health/307-1.pdf",
+   "name": "איילון א\"ל1",
+   "question_id": "base.age_limitations",
+   "pattern": "48 גיל סיום של ילד הוצג כגיל סיום הכיסוי",
+   "must": [
+    "כל ימי חייו|לכל החיים",
+    "21"
+   ],
+   "must_not": []
+  },
+  {
+   "doc": "menorah:menorah/health/128.pdf",
+   "name": "מנורה 128",
+   "question_id": "base.cap_exists",
+   "pattern": "49 סכומים מעודכנים בטבלת הגילוי",
+   "must": [
+    "66,879",
+    "133,757"
+   ],
+   "must_not": []
   }
  ],
  "matches": [
@@ -1269,6 +1388,56 @@
    "pattern": "24 זכות המבטח לשנות תנאים מומצאת",
    "row_regex": "תקופת הביטוח",
    "side_regex": "רשאי לשנות"
+  },
+  {
+   "doc": "hachshara:hachshara/life/zlfpnmce_1764183956_ביטוח_משכנתא_גרסה_102007_הדפסה_102011מונגש.pdf",
+   "name": "הכשרה הכ\"י משכנתא1",
+   "partner": "*",
+   "partner_name": "כל ההשוואות",
+   "kind": "no_row",
+   "pattern": "47 חריגי פרק השחרור מתשלום הוצגו כחריגי כיסוי המוות",
+   "row_regex": "מלחמ|חריג",
+   "side_regex": "^(?!.*(?:פרק השחרור|פרק שחרור|שחרור מתשלום|בכיסוי המוות אין|אין חריג|לא מוזכר)).*(?:פעולות מלחמה|שירות בצה\\\"ל)"
+  },
+  {
+   "doc": "phoenix:phoenix/health/תנאי פוליסה 191 - ביטוח השתלות בישראל ובחול.pdf",
+   "name": "הפניקס 191",
+   "partner": "ayalon:ayalon/health/pol_1326_oct_2024.pdf",
+   "partner_name": "איילון 1326",
+   "kind": "has_row",
+   "pattern": "46 חריג תאונת דרכים - רק בפניקס 191/1609",
+   "row_regex": "תאונ(?:ת|ות) דרכים",
+   "side_regex": null
+  },
+  {
+   "doc": "clal:clal/health/20-1075-0621-medical-pizuy-lesartan-giluy-naot_002-2.pdf",
+   "name": "כלל 2670",
+   "partner": "directinsurance:directinsurance/health/9273.pdf",
+   "partner_name": "ביטוח ישיר 220/01",
+   "kind": "has_row",
+   "pattern": "50 הפחתת סכום לפי גיל חסרה בזוג",
+   "row_regex": "הפחת|מופחת",
+   "side_regex": null
+  },
+  {
+   "doc": "directinsurance:directinsurance/health/9323.pdf",
+   "name": "ביטוח ישיר 216/02",
+   "partner": "harel:harel/health/תנאי-פוליסת-ביטוח-מחלות-קשות-מענקית-זהב-1.pdf",
+   "partner_name": "הראל 466",
+   "kind": "no_row",
+   "pattern": "51 'תקופות המתנה ייחודיות' שקיימות בשניהם",
+   "row_regex": "תקופות המתנה ייחודיות",
+   "side_regex": null
+  },
+  {
+   "doc": "directinsurance:directinsurance/health/9323.pdf",
+   "name": "ביטוח ישיר 216/02",
+   "partner": "migdal:migdal/health/25770_polisa_mazor_murhav_mungash.pdf",
+   "partner_name": "מגדל 2146",
+   "kind": "no_row",
+   "pattern": "52 צנתור כלילי מוצג כמכוסה בביטוח ישיר 216/02",
+   "row_regex": "צנתור",
+   "side_regex": "^(?!.*(?:אינו מכוסה|לא מכוסה|מוחרג)).*צנתור"
   }
  ]
 }
