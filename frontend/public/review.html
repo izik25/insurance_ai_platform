@@ -51,10 +51,17 @@ table.list, table.grid { width: 100%; border-collapse: collapse; font-size: .92r
 .list th, .grid th { color: var(--muted); font-weight: 600; font-size: .8rem; }
 .list td.name { min-width: 240px; }
 .list tr:hover td { background: var(--sunk); }
-/* No yellow (client, 2026-12-21: "confusing"): a cell that differs from the selected appendix gets a small red ✗, an identical one a small green ✓. */
+/* No yellow (client, 2026-12-21: "confusing"): a cell that differs from the selected appendix gets a small red ✗.
+   Client, 2026-12-22: "זהה" is a plain word with no ✓; the green ✓ marks only an advantage (a green cell, a higher sum /
+   shorter period, a cover only here) - a better side never gets ✗ just because it differs. ✓ / ✗ in a pair row: .mk-x. */
 .grid td.diff:not(:nth-child(2))::before { content: "✗"; display: block; color: var(--bad); font-weight: 700; }
+.grid tr:not(.tail) > td:not(.ln):is(.diff, .adv):has(.lead, .plus):not(:has(.minus))::before,
+.grid tr:not(.tail) > td:not(.ln).adv:not(:has(.mk-x))::before,
+.grid td.ln.adv.first::before { content: "✓"; display: block; color: var(--ok); font-weight: 700; }
 .grid td.diff:has(.yn-no)::before { content: none; }
-.mk-same { color: var(--ok); font-weight: 700; white-space: nowrap; }
+.mk-x::before { content: "✗"; color: var(--bad); font-weight: 700; margin-inline-end: 6px; }
+.grid td.adv .mk-x::before { content: "✓"; color: var(--ok); }
+.mk-same { font-weight: 600; white-space: nowrap; }
 .mk-diff { color: var(--bad); font-weight: 700; margin-inline-end: 6px; }
 .mk-unclear { color: var(--muted); font-weight: 700; }
 /* Advantages (client, 2026-12-21): green = better here (an item only this side has, a higher sum, a shorter period); red = an exclusion/limitation only this side has. */
@@ -421,7 +428,8 @@ function markAdvantages(tp, cells, ds) {
   if (!others.length) return;
   const better = (x, y, d) => d > 0 ? x > y : x < y;
   const won0 = [], lost0 = [];  /* won0: pairs the selected side wins as a whole (yes/no, fingerprint value) */
-  const winCell = (i, why) => { const td = cells[i].td; td.classList.remove("diff"); td.classList.add("adv"); td.title = why; };
+  /* A better side that lacks the thing (no qualifying period): its "✗ אין" chip becomes a plain "אין" under the cell's ✓. */
+  const winCell = (i, why) => { const td = cells[i].td; td.classList.remove("diff"); td.classList.add("adv"); td.title = why; td.querySelectorAll(".yn-no").forEach(c => { c.textContent = "אין"; }); };
   const miss0 = new Map(), lead0 = new Map();
   others.forEach(i => {
     const a = cells[0], b = cells[i];
@@ -516,7 +524,7 @@ function alignedList(tp, cells, ds) {
     const tr = el("tr", { class: "sub" }, ...(li ? [] : [th]));
     cells.forEach((c, i) => {
       if (!pts[i]) { if (!li) { c.td.setAttribute("rowspan", String(lines.length + 1)); tr.append(c.td); } return; }
-      const s = st[li][i], td = el("td");
+      const s = st[li][i], td = el("td", { class: li ? "ln" : "ln first" });
       if (s === "has") {
         const isExtra = others(i).some(j => st[li][j] === "lacks");
         td.append(el("div", { class: `pt${isExtra ? (kind === "good" ? " plus" : " minus") : ""}`, title: isExtra ? (kind === "good" ? "יש רק כאן: יתרון" : "יש רק כאן: חיסרון") : "", text: pts[i][L.at[i]].p }));
@@ -530,7 +538,7 @@ function alignedList(tp, cells, ds) {
     rows.push(tr);
   });
   /* Last line: each appendix's figures, full wording and page link (the points above replace its list). */
-  const tail = el("tr", {});
+  const tail = el("tr", { class: "tail" });
   cells.forEach((c, i) => {
     if (!pts[i]) return;
     const ul = c.view.querySelector("ul"); if (ul) ul.remove();
@@ -642,7 +650,7 @@ const legend = () => el("div", { class: "legend" },
   el("span", {}, el("i", { style: "background:var(--ok-soft);box-shadow:inset 3px 0 0 var(--ok)" }), "ירוק: יתרון – יש כאן ואין בצד השני, סכום גבוה יותר, תקופה קצרה יותר"),
   el("span", { style: "color:var(--ok);font-weight:700" }, "+ סעיף ירוק: כיסוי או הרחבה שיש רק כאן"),
   el("span", { style: "color:var(--bad);font-weight:600" }, "− סעיף אדום: חריג או סייג שיש רק כאן"),
-  el("span", {}, el("b", { class: "mk-same", text: "✓ זהה" }), " / ", el("b", { style: "color:var(--bad)", text: "✗" }), " שונה מהנספח שבחרת"));
+  el("span", {}, el("b", { style: "color:var(--ok)", text: "✓" }), " עדיף כאן · ", el("b", { style: "color:var(--bad)", text: "✗" }), " שונה מהנספח שבחרת · ", el("b", { class: "mk-same", text: "זהה" }), " אין הבדל"));
 
 /* ---------- list view ---------- */
 let coFilter = new Set(), catFilter = "", query = "";
@@ -778,13 +786,13 @@ function overview(doc, results) {
   const single = results.length === 1;
   const live = results.map(r => r.res).filter(Boolean);
   /* Side by side (client, 2026-12-13): the selected appendix's column states the thing ("פיצוי חד-פעמי"), each parallel's
-     column says "✓ זהה", or a red ✗ and what it has instead (no "שונה" word, client 2026-12-21) - one row per point of the judge's summary (o.sp, made by
+     column says "זהה" (no ✓, client 2026-12-22), or a ✗ (a ✓ where it is the better side) and what it has instead (no "שונה" word, client 2026-12-21) - one row per point of the judge's summary (o.sp, made by
      scripts/split_review_summaries.py). No verdict row: the header already shows whether a parallel was found. */
-  const same = () => el("span", { class: "mk-same", text: "✓ זהה" });
+  const same = () => el("span", { class: "mk-same", text: "זהה" });
   const differs = (label, text) => {
     if (label && label.startsWith("?")) return el("div", { class: "vs" }, el("span", { class: "mk-unclear", text: label }), text ? el("div", { text }) : null);
     const lab = (label || "").replace(/^≠\s*/, "").replace(/^שונה$/, "");
-    return el("div", {}, el("span", { class: "mk-diff", text: "✗" }), lab ? el("strong", { text: text ? `${lab}: ` : lab }) : null, text || null);
+    return el("div", {}, el("span", { class: "mk-x" }), lab ? el("strong", { text: text ? `${lab}: ` : lab }) : null, text || null);
   };
   const EVK = { same: null, narrower_in_a: "≠ כאן האירוע רחב יותר", narrower_in_b: "≠ כאן האירוע צר יותר", different: "≠ אירוע שונה", unclear: "? לא ברור" };
   const PAYK = { same: null, different: "≠ מנגנון שונה", unclear: "? לא ברור" };
@@ -862,7 +870,7 @@ function overview(doc, results) {
       /* No material difference with this company on the topic = identical (client, 2026-12-21: "אין הבדל מהותי..." was unclear). */
       if (!lines || !lines.length) return i ? same() : el("span", { class: "muted", text: "—" });
       const body = lines.map(x => el("div", {}, x.topic !== row.label ? el("strong", { text: `${x.topic}: ` }) : null, shortView(x.text, x.sh, false)));
-      return i ? [el("span", { class: "mk-diff", text: "✗" }), ...body] : body;
+      return i ? [el("span", { class: "mk-x" }), ...body] : body;
     } }));
   return el("article", { class: "panel", style: "display:grid;gap:10px" },
     el("h2", { text: results.length === 1 ? `טבלת סיכום: הנספח שבחרת מול ${COS[results[0].coId]}` : "טבלת סיכום: הנספח שבחרת מול כל החברות" }),
