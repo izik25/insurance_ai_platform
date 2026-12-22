@@ -54,11 +54,13 @@ table.list, table.grid { width: 100%; border-collapse: collapse; font-size: .92r
 /* No yellow (client, 2026-12-21: "confusing"): a cell that differs from the selected appendix gets a small red ✗.
    Client, 2026-12-22: "זהה" is a plain word with no ✓; the green ✓ marks only an advantage (a green cell, a higher sum /
    shorter period, a cover only here) - a better side never gets ✗ just because it differs. ✓ / ✗ in a pair row: .mk-x. */
-.grid td.diff:not(:nth-child(2))::before { content: "✗"; display: block; color: var(--bad); font-weight: 700; }
+.grid td.diff:not(:nth-child(2))::before { content: "✗"; float: inline-start; margin-inline-end: 6px; color: var(--bad); font-weight: 700; }
 .grid tr:not(.tail) > td:not(.ln):is(.diff, .adv):has(.lead, .plus):not(:has(.minus))::before,
 .grid tr:not(.tail) > td:not(.ln).adv:not(:has(.mk-x))::before,
-.grid td.ln.adv.first::before { content: "✓"; display: block; color: var(--ok); font-weight: 700; }
-.grid td.diff:has(.yn-no)::before { content: none; }
+.grid td.ln.adv.first::before { content: "✓"; float: inline-start; margin-inline-end: 6px; color: var(--ok); font-weight: 700; }
+.grid td.diff:has(.yn-no)::before, .grid td.ln.adv.first:has(.mk-same)::before { content: none; }
+/* Beside the first line of the text, not on a line of its own (client, 2026-12-22: text opposite text). */
+.mk-x { float: inline-start; }
 .mk-x::before { content: "✗"; color: var(--bad); font-weight: 700; margin-inline-end: 6px; }
 .grid td.adv .mk-x::before { content: "✓"; color: var(--ok); }
 .mk-same { font-weight: 600; white-space: nowrap; }
