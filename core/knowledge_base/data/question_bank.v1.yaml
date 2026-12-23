@@ -230,6 +230,12 @@ category_questions:
     - question_id: surgeries.shaban_layer
       text_he: 'מאיזה שקל מכסה הנספח: "מהשקל הראשון" (בלי קשר לשב"ן), "משלים שב"ן" (משלם רק מעבר למה שהשב"ן נותן), או עם השתתפות עצמית? האם נדרשת חברות בשב"ן, והאם המבוטח חייב לממש קודם את זכויותיו בשב"ן? מה הנספח נותן כשהשב"ן כבר מימן את הניתוח (למשל החזר ההשתתפות העצמית ששולמה בשב"ן, פיצוי, ויתור על השתתפות עצמית)?'
       expected_type: text
+    # Added 2026-12-23 (review round 14): a refund of the deductible the insured
+    # paid in the שב"ן is a benefit, not the insured's own deductible - kept apart
+    # so the page never shows it under "השתתפות עצמית" (Clal 4253).
+    - question_id: surgeries.shaban_deductible_refund
+      text_he: 'האם הנספח מחזיר למבוטח את ההשתתפות העצמית ששילם בשב"ן בעד ניתוח שמומן בשב"ן? (הטבה למבוטח – לא השתתפות עצמית שלו)'
+      expected_type: boolean
 
   health.surgeries.overseas:
     - question_id: surgeries.definition

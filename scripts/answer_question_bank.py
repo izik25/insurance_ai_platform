@@ -57,6 +57,7 @@ from core.questions.llm_answer import (  # noqa: E402
     submit_question_batch,
     wait_for_batch,
 )
+from core.questions.evidence_page import checked_page  # noqa: E402
 from core.questions.schema import QuestionAnswerBatch  # noqa: E402
 from core.questions.validation import validate_answers  # noqa: E402
 from core.utils.document_selection import (  # noqa: E402
@@ -142,6 +143,20 @@ def _read_texts(
     return documents
 
 
+def _pdf_page_texts(session, document_id: str) -> list[str]:
+    """The text layer of each PDF page ([] when the file cannot be read)."""
+    import fitz  # noqa: PLC0415
+
+    document = session.get(Document, document_id)
+    if document is None:
+        return []
+    try:
+        with fitz.open(get_settings().raw_documents_dir / document.file_path) as pdf:
+            return [page.get_text() for page in pdf]
+    except Exception:  # noqa: BLE001
+        return []
+
+
 def _save_result(
     document_id: str,
     result: QuestionAnswerBatch,
@@ -175,7 +190,10 @@ def _save_result(
         query.delete(synchronize_session=False)
         if only_questions is None:
             session.query(DocumentAdditionalFinding).filter_by(document_id=document_id).delete()
+        # Client QA 2026-12-22: a page past the end of the PDF is relocated from the quote or dropped.
+        page_texts = _pdf_page_texts(session, document_id)
         for answer in result.answers:
+            answer.evidence_page = checked_page(answer.evidence_page, answer.evidence_text, page_texts)
             kept = protected.get(answer.question_id)
             if kept is not None:
                 kept.raw_response = {

@@ -25,7 +25,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sqlalchemy import select  # noqa: E402
 
+from core.config.settings import get_settings  # noqa: E402
 from core.database.models import (  # noqa: E402
+    Document,
     DocumentCanonicalCode,
     DocumentFingerprint,
     DocumentMatch,
@@ -37,6 +39,9 @@ from core.knowledge_base.registry import get_question_bank  # noqa: E402
 _DROPPED_FILE = Path(__file__).resolve().parent.parent / "data" / "processed" / "review_dropped_verdicts.json"
 _CONDENSED_FILE = Path(__file__).resolve().parent.parent / "data" / "processed" / "review_condensed.json"
 _POINTS_FILE = Path(__file__).resolve().parent.parent / "data" / "processed" / "review_summary_points.json"
+# Hand-reviewed per-document tags (client QA 2026-12-22): coverage tier (the page prefers a parallel
+# of the same tier) and disclosure / summary documents (badge; missing fields are "missing", not "none").
+_TAGS_FILE = Path(__file__).resolve().parent.parent / "docs" / "review_doc_tags.json"
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
 _FP_KEYS = (
     "waiting_period_days", "qualifying_period_days", "survival_period_days", "min_entry_age",
@@ -70,6 +75,16 @@ def _display(text: str | None) -> str | None:
     text = _ETC.sub("", _SHEKEL.sub(" ₪", text)).rstrip()
     # One-line answers end with a period, so two identical answers look identical.
     return text + "." if "\n" not in text and text[-1].isalpha() else text
+
+
+def _page_count(path: Path) -> int | None:
+    import fitz  # noqa: PLC0415
+
+    try:
+        with fitz.open(path) as pdf:
+            return pdf.page_count
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _num(v):
@@ -106,6 +121,12 @@ def rebuild(data: dict) -> dict:
         answers: dict[str, dict] = {i: {} for i in ids}
         for a in s.scalars(select(DocumentQuestionAnswer).where(DocumentQuestionAnswer.document_id.in_(ids))):
             answers[a.document_id][a.question_id] = [a.status, _display(a.answer_text), a.evidence_text, a.evidence_page]
+        pages = {d.id: _page_count(get_settings().raw_documents_dir / d.file_path)
+                 for d in s.scalars(select(Document).where(Document.id.in_(ids)))}
+        for doc_id, qa in answers.items():
+            for a in qa.values():
+                if a[3] is not None and pages.get(doc_id) and not 1 <= a[3] <= pages[doc_id]:
+                    a[3] = None  # a page the PDF does not have is never shown
         fps = {f.document_id: f for f in s.scalars(select(DocumentFingerprint).where(DocumentFingerprint.document_id.in_(ids)))}
         codes: dict[str, list] = {i: [] for i in ids}
         for c in s.scalars(
@@ -117,7 +138,21 @@ def rebuild(data: dict) -> dict:
         matches = list(s.scalars(
             select(DocumentMatch).where(DocumentMatch.document_id.in_(ids), DocumentMatch.matched_document_id.in_(ids))
         ))
+        tags = json.loads(_TAGS_FILE.read_text(encoding="utf-8")) if _TAGS_FILE.exists() else {}
+        rows = {r.id: r for r in s.scalars(select(Document).where(Document.id.in_(ids)))}
+        raw = get_settings().raw_documents_dir
         for d in docs:
+            row = rows[d["id"]]
+            d["name"] = row.appendix_name or d["name"]
+            # The PDF's own page count: the page never links to a page past it (client QA 2026-12-22:
+            # 41 citations pointed past the end of their PDF).
+            d["pg"] = _page_count(raw / row.file_path)
+            d.pop("tier", None)
+            d.pop("partial", None)
+            if d["id"] in tags.get("tier", {}):
+                d["tier"] = tags["tier"][d["id"]]
+            if d["id"] in tags.get("partial", {}):
+                d["partial"] = tags["partial"][d["id"]]
             fp = fps.get(d["id"])
             if fp is None:
                 raise SystemExit(f"no fingerprint for {d['id']}")

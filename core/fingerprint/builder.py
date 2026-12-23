@@ -65,6 +65,16 @@ _CONDITION_SPECIFIC = re.compile(
     r"השתלת (?:לב|כבד|כליה|ריאה|ראות|מח)|קרויצפלד|גילאן|פרקינסון|אלצהיימר"
 )
 _RECURRENCE_MARKERS = re.compile(r"חוזר|הישנות|מקרה (?:ביטוח )?שני|מחלה נוספת|מקרה נוסף")
+# A qualifying period that applies only to one kind of event (pregnancy /
+# childbirth / fertility) is an exception, not the policy's qualifying period:
+# AIG surgeries (#45) got 360 days from "12 חודשים בנוגע להריון או לידה" while
+# the general period is 90 days (client QA, 2026-12-22).
+_QUALIFYING_EXCEPTION_SCOPE = re.compile(r"הריון|היריון|לידה|פוריות|הפרייה|הפריה")
+_PERIOD_MENTION = re.compile(r"\d+(?:\.\d+)?\s*(?:ימים|יום|שבועות|שבוע|חודשים|חודש|שנים|שנה)")
+_GENERAL_THEN_EXCEPTION = re.compile(
+    rf"({_PERIOD_MENTION.pattern})[^.;]{{0,120}}?(?:למעט|פרט ל|מלבד|על אף|אולם|ואילו)[^.;]*?"
+    rf"(?:הריון|היריון|לידה|הפלה|פוריות)[^.;]*?({_PERIOD_MENTION.pattern})"
+)
 # "נפטר המבוטח בתוך 14 ימים ... תשלם החברה פיצוי" pays ON death - the
 # opposite of a survival period (Direct 203/01).
 _DEATH_BENEFIT = re.compile(r"נפטר|פטירה|מוות")
@@ -332,7 +342,7 @@ def build_fingerprint(
         waiting_period_days=waiting_days,
         waiting_period_raw=periods["waiting"] or periods.get("waiting_specific"),
         qualifying_period_days=qualifying_days,
-        qualifying_period_raw=periods["qualifying"],
+        qualifying_period_raw=periods["qualifying"] or periods.get("qualifying_exception"),
         survival_period_days=survival_days,
         survival_period_raw=periods["survival"],
         min_entry_age=min_age,
@@ -357,6 +367,7 @@ def build_fingerprint(
             "is_coverage_document": is_coverage_document,
             "found_answer_count": found_count if answer_statuses is not None else None,
             "sanity_adjustments": adjustments,
+            "qualifying_period_exceptions": [periods["qualifying_exception"]] if periods.get("qualifying_exception") else [],
         },
     )
 
@@ -521,6 +532,18 @@ def _sanitize_periods(
     if result["waiting"] and _RECURRENCE_MARKERS.search(result["waiting"]) and not _WAITING_MARKERS.search(result["waiting"]):
         adjustments.append(f"waiting period dropped (a recurrence/second-event interval): {result['waiting']}")
         result["waiting"] = None
+
+    # The answer states a general period and then the exception ("90 ימים ... למעט ... הריון או לידה ... 12 חודשים")
+    # while the profile carried the exception's figure: the general one is the qualifying period.
+    qualifying = result["qualifying"]
+    if qualifying and _QUALIFYING_EXCEPTION_SCOPE.search(qualifying):
+        answer = (answer_texts.get(_PERIOD_QUESTIONS["qualifying"][1]) or (None, None))[0] or ""
+        m = _GENERAL_THEN_EXCEPTION.search(answer)
+        specific_days = parse_period_to_days(qualifying)
+        if m and parse_period_to_days(m.group(2)) == specific_days != parse_period_to_days(m.group(1)):
+            result["qualifying_exception"] = qualifying
+            result["qualifying"] = m.group(1)
+            adjustments.append(f"qualifying period set to the general {m.group(1)} (the profile's value is the exception): {qualifying}")
 
     for slot in slots:
         if not result[slot]:

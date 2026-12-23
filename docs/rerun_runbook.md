@@ -135,7 +135,13 @@ $PY scripts/check_review_page.py --cached-only --report data/processed/review_ch
 $PY scripts/condense_review_texts.py frontend/public/review.html --dry  # כמה טקסטים חדשים צריכים קיצור
 $PY scripts/split_review_summaries.py frontend/public/review.html --dry # כמה זוגות צריכים נקודות
 $PY scripts/check_pair_consistency.py frontend/public/review.html      # סתירות בין ההשוואות לתשובות (חינם)
+$PY scripts/check_review_regressions.py frontend/public/review.html    # בדיקות הדף בדפדפן (סבב 14, חינם)
 ```
+- **שער שני לפני פריסה:** `check_review_regressions` צריך להסתיים ב-`ALL PASS`. הוא בודק: כל PDF נפתח וכל עמוד מצוטט קיים בו; אין ירוק על תקופות שוות;
+  מנורה 708 בלי השתתפות עצמית וכלל 4253 עם החזר השב"ן בשורה נפרדת; מקביל מאותו מסלול (שקל ראשון / משלים שב"ן / עם השתתפות עצמית);
+  אותה תוצאה לכל שורה משני הכיוונים של כל זוג (446 זוגות); מיפוי נושא→שורה (ROW_MAP בדף); "נדחה" בכותרת; גילוי נאות בלי "לא נמצאו הבדלים מהותיים".
+  אחרי פריסה: `--site https://polydata-review.vercel.app` בודק שה-PDF באתר החי מחזירים 200 application/pdf.
+- מסלול הכיסוי (`tier`) ומסמכי גילוי נאות (`partial`) נקבעים ב-`docs/review_doc_tags.json` – נספח חדש בדף צריך שורה שם.
 - **שער לפני פריסה:** `check_pair_consistency` צריך להסתיים ב-`{} pairs: 0`. כל ממצא נבדק מול שתי התשובות ומול ה-PDF, ומתקנים את הצד השגוי: תשובה, טביעת אצבע או שורת השוואה. אם הבודק עצמו טעה, מתקנים את הבודק ומוסיפים בדיקה ב-`tests/core/test_pair_consistency.py` (כמו "לא מכוסה - צנתור כלילי מוחרג" בסבב 12). הסוגים:
   - `number`: מספר שהנספח לא אומר.
   - `polarity`: כן/לא הפוך לתשובה.
@@ -162,5 +168,6 @@ $PY scripts/check_pair_consistency.py frontend/public/review.html      # סתי�
 
 ## מה **לא** עושים
 - לא מריצים את `fix_r3.py` או קבצי תיקון ישנים מחדש. ההחזרה נעשית רק דרך `reapply_manual_fixes.py` וקובץ הרשומה.
+- אחרי תיקון ידני חדש: `$PY scripts/regen_fixes_record.py` בונה את קובץ הרשומה מחדש מה-DB (תשובות, השוואות, טביעות אצבע, כותרות).
 - לא מחילים את `matches_superseded_by_rejudge`.
 - לא מריצים קיצור, נקודות או שופט על כל הקורפוס בלי אישור ובלי תוצאות הפיילוט.

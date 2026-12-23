@@ -1,0 +1,223 @@
+"""Regression checks of the client review page (review.html) - client QA round 14, 2026-12-23.
+
+Loads the page in Chromium (the review API stubbed), renders every listed appendix against every company, and checks:
+
+  1. PDFs: every DATA.docs[].pdf answers 200 application/pdf (--site: the hosted page; else the files in --pdf-dir),
+     and every cited page is inside its PDF (page count from the PDF itself, and the page's own d.pg).
+  2. No green on an equal waiting / qualifying / survival period (the numbers on screen decide, not a hidden value).
+  3. Menorah 708 has no deductible; Clal 4253's refund of the HMO-plan deductible is its own row, not a deductible.
+  4. Surgeries / transplants: the parallel picked has the same coverage tier whenever the company has one.
+  5. Both directions of every pair give each row the same result (same / different), and the same wording per side.
+  6. Topic -> row: "הגדרת ניתוח" never under "הגדרת המחלה", the HMO-plan deductible refund never under "השתתפות עצמית",
+     a second opinion never under "מקרה ביטוח נוסף", consultation caps never under "תקרות".
+  7. A rejected candidate is marked "נדחה" in its column header.
+  8. A disclosure / summary that lacks the cap or exclusions answers never shows "לא נמצאו הבדלים מהותיים";
+     "לא נבדק מול חברה זו" is shown nowhere.
+
+Usage: python scripts/check_review_regressions.py [page.html] [--pdf-dir DIR | --site URL]
+Exit 1 on any failure.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import urllib.request
+from pathlib import Path
+
+import fitz
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_PAGE = ROOT / "frontend" / "public" / "review.html"
+DEFAULT_PDFS = ROOT.parent.parent / "polydata-review" / "pdf"
+
+JS_ROWS = r"""
+() => {
+  const bad = [];
+  const must = [
+    ["הגדרת ניתוח", "הגדרת ניתוח"], ['הגדרת "ניתוח"', "הגדרת ניתוח"],
+    ['החזר השתתפות עצמית ששולמה בשב"ן', 'החזר השתתפות עצמית ששולמה בשב"ן'], ['שיפוי השתתפות עצמית שב"ן', 'החזר השתתפות עצמית ששולמה בשב"ן'],
+    ["חוות דעת שניה", "חוות דעת רפואית שנייה / פתולוגית"], ["תקרת החזר להתייעצות", "התייעצויות"], ["תקרת שיפוי להתייעצות עם רופא מומחה", "התייעצויות"],
+  ];
+  must.forEach(([t, r]) => { if (rowOf(t) !== r) bad.push(`"${t}" -> "${rowOf(t)}", expected "${r}"`); });
+  const forbid = [[/הגדרת (ה)?["״]?ניתוח/, "הגדרת המחלה"], [/(החזר|שיפוי|פיצוי)[^,]*השתתפות ה?עצמית/, "השתתפות עצמית"],
+                  [/חוות ד?עת/, "מקרה ביטוח נוסף"], [/התייע/, "תקרות"]];
+  outcomes.forEach(o => [...(o.sp || []).map(p => p.t), ...(o.diffs || []).map(x => x.topic)].forEach(t => {
+    forbid.forEach(([re, row]) => { if (re.test(t) && rowOf(t) === row) bad.push(`${o.f}->${o.t} "${t}" under "${row}"`); });
+  }));
+  return bad;
+}
+"""
+
+JS_SYMMETRY = r"""
+() => {
+  const st = (v, p) => p.t === "אירוע מבוטח" && v.ev ? (v.ev === "same" ? "same" : "diff") : p.t === "מנגנון תשלום" && v.pay ? (v.pay === "same" ? "same" : "diff") : p.b === "=" ? "same" : "diff";
+  const rows = v => { const m = {}; (v.sp || []).forEach(p => { const r = rowOf(p.t); const s = st(v, p); m[r] = m[r] === "diff" || s === "diff" ? "diff" : "same"; }); return m; };
+  const side = (v, b) => { const m = {}; (v.sp || []).forEach(p => { const r = rowOf(p.t); (m[r] = m[r] || []).push(b ? (p.b === "=" ? p.a : p.b) : p.a); }); return m; };
+  const pairs = new Set(); outcomes.forEach(o => { if (outOf(o.t, o.f)) pairs.add(Math.min(o.f, o.t) + "|" + Math.max(o.f, o.t)); });
+  const bad = [];
+  pairs.forEach(k => {
+    const [x, y] = k.split("|").map(Number); const a = pairView(x, y), b = pairView(y, x);
+    const ra = rows(a), rb = rows(b);
+    for (const r of new Set([...Object.keys(ra), ...Object.keys(rb)])) if (ra[r] !== rb[r]) bad.push(`${x}<->${y} "${r}": ${ra[r]} / ${rb[r]}`);
+    const ta = side(a, true), tb = side(b, false);
+    for (const r of Object.keys(ta)) if (JSON.stringify(ta[r]) !== JSON.stringify(tb[r])) bad.push(`${x}<->${y} "${r}": wording differs by direction`);
+    const da = (a.diffs || []).map(d => rowOf(d.topic)).sort().join("|"), db = (b.diffs || []).map(d => rowOf(d.topic)).sort().join("|");
+    if (da !== db) bad.push(`${x}<->${y}: material-difference rows differ by direction`);
+  });
+  return { pairs: pairs.size, bad };
+}
+"""
+
+JS_TIERS = r"""
+() => {
+  const bad = [];
+  ORDER.filter(d => d.tier).forEach(d => Object.keys(COS).filter(c => c !== d.coId).forEach(c => {
+    const pool = outcomes.filter(o => (o.f === d.i && docs[o.t].coId === c) || (o.t === d.i && docs[o.f].coId === c)).map(o => o.f === d.i ? o.t : o.f);
+    if (!pool.some(t => docs[t].tier === d.tier)) return;
+    const r = findOutcome(d, c);
+    if (!r || r.cand.tier !== d.tier) bad.push(`#${d.no} ${d.co} ${d.num} [${d.tier}] -> ${COS[c]}: picked ${r ? r.cand.num + " [" + (r.cand.tier || "-") + "]" : "none"}`);
+  }));
+  return bad;
+}
+"""
+
+JS_RENDER = r"""
+() => {
+  const DAYS = { "ימים": 1, "יום": 1, "שבועות": 7, "שבוע": 7, "חודשים": 30, "חודש": 30, "שנים": 365, "שנה": 365 };
+  const daysOf = td => { const c = td.cloneNode(true); c.querySelectorAll(".pg, details").forEach(x => x.remove());
+    const v = new Set(); for (const m of c.textContent.matchAll(/(\d[\d,]*)\s*(ימים|יום|שבועות|שבוע|חודשים|חודש|שנים|שנה)/g)) v.add(Number(m[1].replace(/,/g, "")) * DAYS[m[2]]);
+    if (/(^|[^\d])(יום אחד|חודש אחד|שנה אחת)/.test(c.textContent)) {}
+    return [...v].sort((a, b) => a - b).join(","); };
+  const out = { equalGreen: [], notChecked: [], partialNoDiff: [], dropHeads: [], dropMissing: [], pageLinks: [], errors: [] };
+  const cos = d => Object.keys(COS).filter(c => c !== d.coId && findOutcome(d, c));
+  for (const d of ORDER) {
+    const cs = cos(d); if (!cs.length) continue;
+    try { showCompare(d, cs); } catch (e) { out.errors.push(`#${d.no}: ${e.message}`); continue; }
+    const box = document.getElementById("compare");
+    if (box.textContent.includes("לא נבדק מול חברה זו")) out.notChecked.push(`#${d.no}`);
+    /* 2: periods - a green / lead cell whose days equal the selected column's days */
+    box.querySelectorAll("table.sum tr").forEach(tr => {
+      const th = tr.querySelector("th"); if (!th || !/^תקופת (אכשרה|המתנה|הישרדות)$/.test(th.textContent)) return;
+      const tds = [...tr.querySelectorAll("td")]; if (tds.length < 2) return;
+      const base = daysOf(tds[0]);
+      tds.forEach((td, k) => { if (!k) return; const v = daysOf(td);
+        if (base && v === base && (td.classList.contains("adv") || td.querySelector(".lead") || tds[0].classList.contains("adv")))
+          out.equalGreen.push(`#${d.no} ${th.textContent} col ${k}: ${v} days both, marked green`); });
+    });
+    /* 7: rejected candidates carry "נדחה" in the summary header */
+    const results = cs.map(c => ({ c, r: findOutcome(d, c) }));
+    const ths = [...box.querySelectorAll("article.panel table.sum tr:first-child th")].slice(2);
+    results.forEach(({ c, r }, k) => { if (r && r.o.st === "dropped") { out.dropHeads.push(1); if (!ths[k] || !ths[k].textContent.includes("נדחה")) out.dropMissing.push(`#${d.no} -> ${COS[c]}`); } });
+    /* 8: a partial document lacking cap / exclusions never "no material differences" */
+    if ([d, ...results.map(x => x.r && x.r.cand)].some(x => lacksCore(x)) && box.textContent.includes("לא נמצאו הבדלים מהותיים"))
+      out.partialNoDiff.push(`#${d.no}`);
+    /* 1: page links/buttons inside their PDF (the selected appendix's own summary and each card's table) */
+    box.querySelectorAll("a.pg").forEach(a => { const m = a.getAttribute("href").match(/^(.*)#page=(\d+)$/); const doc = docs.find(x => x.pdf === m[1]);
+      if (doc && doc.pg && Number(m[2]) > doc.pg) out.pageLinks.push(`#${d.no}: ${doc.co} ${doc.num} page ${m[2]} > ${doc.pg}`); });
+  }
+  out.dropHeads = out.dropHeads.length;
+  return out;
+}
+"""
+
+
+def open_page(p, html: str):
+    browser = p.chromium.launch()
+    page = browser.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+
+    def route(r):
+        u = r.request.url
+        if "/api/review/" in u:
+            return r.fulfill(status=200, content_type="application/json", body="{}")
+        if u.startswith("http://review.test/"):
+            return r.fulfill(status=200, content_type="text/html", body=html) if "?" in u or u == "http://review.test/" else r.fulfill(status=404, body="")
+        return r.continue_()
+
+    page.route("**/*", route)
+    page.goto("http://review.test/?k=test", wait_until="load")
+    page.wait_for_function("typeof DATA !== 'undefined'")
+    return browser, page, errors
+
+
+def check_pdfs(data: dict, pdf_dir: Path | None, site: str | None) -> list[str]:
+    bad = []
+    for d in data["docs"]:
+        name = d["pdf"].split("/")[-1]
+        if site:
+            url = site.rstrip("/") + "/" + d["pdf"]
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=30) as r:
+                    if r.status != 200 or "application/pdf" not in (r.headers.get("Content-Type") or ""):
+                        bad.append(f"{url}: {r.status} {r.headers.get('Content-Type')}")
+            except Exception as e:  # noqa: BLE001
+                bad.append(f"{url}: {e}")
+        n = None
+        if pdf_dir and (pdf_dir / name).exists():
+            n = fitz.open(pdf_dir / name).page_count
+        elif not site:
+            bad.append(f"{d['pdf']}: missing in {pdf_dir}")
+        if n is not None and d.get("pg") not in (None, n):
+            bad.append(f"{d['pdf']}: page count {n}, page data says {d.get('pg')}")
+        n = n or d.get("pg")
+        for q, a in d["qa"].items():
+            if a[3] is not None and (not n or not 1 <= a[3] <= n):
+                bad.append(f"{d['co']} {d['num']} {q}: page {a[3]} of {n}")
+    return bad
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("page", nargs="?", type=Path, default=DEFAULT_PAGE)
+    ap.add_argument("--pdf-dir", type=Path, default=DEFAULT_PDFS)
+    ap.add_argument("--site", help="hosted page base URL: check the PDFs there (HEAD 200 application/pdf)")
+    args = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
+    html = args.page.read_text(encoding="utf-8")
+    data = json.loads(re.search(r"^const DATA = (.*);$", html, re.M).group(1))
+    fails: dict[str, list[str]] = {}
+
+    fails["1 PDFs and cited pages"] = check_pdfs(data, args.pdf_dir if args.pdf_dir.exists() else None, args.site)
+    docs = data["docs"]
+    by = lambda co, num: next(d for d in docs if d["co"] == co and d["num"] == num)  # noqa: E731
+    m708, c4253 = by("מנורה", "708"), by("כלל", "4253")
+    ded = m708["qa"]["base.deductible_exists"]
+    fails["3 deductible"] = [x for x in [
+        None if ded[1] and ded[1].startswith("אין") and (m708.get("qs") or {}).get("base.deductible_exists", {}).get("has") is False else f"Menorah 708 deductible: {ded[1][:80]!r}",
+        None if c4253["qa"].get("surgeries.shaban_deductible_refund", [None])[0] == "FOUND" else "Clal 4253: no FOUND refund row",
+        None if not re.search(r"החזר|שיפוי|ישפה", c4253["qa"]["base.deductible_exists"][1] or "") else "Clal 4253: the deductible row still holds the refund",
+    ] if x]
+
+    with sync_playwright() as p:
+        browser, page, errors = open_page(p, html)
+        fails["6 topic rows"] = page.evaluate(JS_ROWS)
+        sym = page.evaluate(JS_SYMMETRY)
+        fails[f"5 symmetry ({sym['pairs']} pairs)"] = sym["bad"]
+        fails["4 coverage tier"] = page.evaluate(JS_TIERS)
+        r = page.evaluate(JS_RENDER)
+        fails["2 equal periods marked green"] = r["equalGreen"]
+        fails["7 rejected without 'נדחה'"] = r["dropMissing"] + ([] if r["dropHeads"] else ["no rejected candidate rendered - check not exercised"])
+        fails["8 partial 'no differences' / 'לא נבדק'"] = r["partialNoDiff"] + [f"'לא נבדק מול חברה זו' in {x}" for x in r["notChecked"]]
+        fails["1 page links past the PDF"] = r["pageLinks"]
+        fails["page errors"] = r["errors"] + errors
+        aig = next(d for d in docs if d["num"] == "AIG-SURGERY-IL-SHABAN-DEDUCTIBLE-2023.09")
+        if aig["fpFull"].get("qualifying_period_days") != 90:
+            fails["2 equal periods marked green"].append(f"AIG #45 qualifying_period_days = {aig['fpFull'].get('qualifying_period_days')}, expected 90")
+        browser.close()
+
+    n_bad = 0
+    for k, v in fails.items():
+        print(("FAIL " if v else "ok   ") + k + (f": {len(v)}" if v else ""))
+        for x in v[:15]:
+            print("       " + x)
+        n_bad += len(v)
+    print("ALL PASS" if not n_bad else f"{n_bad} failures")
+    return 1 if n_bad else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

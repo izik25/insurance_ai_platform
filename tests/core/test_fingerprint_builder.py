@@ -391,3 +391,31 @@ def test_caps_untouched_when_the_appendix_prints_the_sum_insured() -> None:
     caps = ["צנתור כלילי טיפולי 15,000 ₪", "כמפורט בדף פרטי הביטוח"]
     result = _build(_profile(amounts=["סכום הביטוח 200,000 ₪"], caps=caps))
     assert result.maximum_benefit == 200000.0
+
+
+def test_pregnancy_qualifying_period_is_an_exception_not_the_general_period() -> None:
+    # AIG surgeries SHABAN with deductible (client QA 2026-12-22): 90 days in general,
+    # 12 months only for pregnancy/childbirth - the fingerprint had 360.
+    statuses = {"base.qualifying_period_exists": "FOUND", "base.qualifying_period_details": "FOUND"}
+    texts = {
+        "base.qualifying_period_exists": ("קיימת תקופת אכשרה.", "9.1 תקופת האכשרה ... תהיה 90 ימים"),
+        "base.qualifying_period_details": (
+            "תקופת האכשרה היא 90 ימים מיום תחילת הביטוח, למעט ניתוחים, טיפולים מחליפי ניתוח או התייעצויות "
+            "בנוגע להריון או לידה שבהם תקופת האכשרה היא 12 חודשים.",
+            "9.1 תקופת האכשרה תהיה 90 ימים; 9.2 בנוגע להריון או לידה תהיה 12 חודשים",
+        ),
+    }
+    profile = _profile(qualifying_period_text="12 חודשים בנוגע להריון או לידה", waiting_period_text=None, survival_period_text=None)
+    result = _gated(profile, statuses, texts)
+    assert result.qualifying_period_days == 90
+    assert result.raw_features["qualifying_period_exceptions"] == ["12 חודשים בנוגע להריון או לידה"]
+
+
+def test_pregnancy_only_qualifying_period_is_left_alone() -> None:
+    # No general period in the answer: the event-specific period is the only one, nothing to correct.
+    statuses = {"base.qualifying_period_details": "FOUND"}
+    texts = {"base.qualifying_period_details": ("תקופת אכשרה של 12 חודשים להריון או לידה בלבד.", "12 חודשים להריון")}
+    profile = _profile(qualifying_period_text="12 חודשים להריון או לידה", waiting_period_text=None, survival_period_text=None)
+    result = _gated(profile, statuses, texts)
+    assert result.qualifying_period_days == 360
+    assert result.raw_features["qualifying_period_exceptions"] == []
