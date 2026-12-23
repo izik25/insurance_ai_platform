@@ -1,5 +1,5 @@
 {
- "note": "Hand-reviewed tags of the review-page documents (client QA 2026-12-22), read by scripts/export_review_data.py. tier: coverage tier for surgeries (שקל ראשון / משלים שב\"ן / משלים שב\"ן עם השתתפות עצמית) and territory for transplants; the page prefers a parallel of the same tier. Harel 462 (אפגרייד אקסטרה, PDF-checked 2026-12-23, client QA round 2): surgeries only through the insurer's arrangement, 3,000 ₪ deductible per surgery, waived when the HMO plan covered it - the same product family and structure as Harel 516 / AIG / Clal / Menorah 'with a deductible', so tagged 'משלים שב\"ן עם השתתפות עצמית'. Ayalon א\"ל1 (מימונית, pre-reform, PDF-checked 2026-12-23): pays private-hospital surgery costs up to the list caps with no deductible and no HMO condition (50% agreed compensation when the surgery was done in the HMO) - 'שקל ראשון' stands. partial: disclosure / summary documents (גילוי נאות / תמצית) - shown with a badge, and missing fields read 'חסר במסמך', never 'אין'.",
+ "note": "Hand-reviewed tags of the review-page documents (client QA 2026-12-22), read by scripts/export_review_data.py. tier: coverage tier for surgeries (שקל ראשון / משלים שב\"ן / משלים שב\"ן עם השתתפות עצמית) and territory for transplants; the page prefers a parallel of the same tier. Harel 462 (אפגרייד אקסטרה, PDF-checked 2026-12-23, client QA round 2): surgeries only through the insurer's arrangement, 3,000 ₪ deductible per surgery, waived when the HMO plan covered it - the same product family and structure as Harel 516 / AIG / Clal / Menorah 'with a deductible', so tagged 'משלים שב\"ן עם השתתפות עצמית'. Ayalon א\"ל1 (מימונית, pre-reform, PDF-checked 2026-12-23): pays private-hospital surgery costs up to the list caps with no deductible and no HMO condition (50% agreed compensation when the surgery was done in the HMO) - 'שקל ראשון' stands. partial: disclosure / summary documents (גילוי נאות / תמצית) - shown with a badge, and missing fields read 'חסר במסמך', never 'אין'. tier_label: shown on the page instead of the tier, the tier still picks the parallel (final QA 2026-12-23: Ayalon מימונית shows 'ביטוח למימון ניתוחים', not 'שקל ראשון').",
  "tier": {
   "aig:aig/health/0o5f2am2_פוליסת-ניתוחים-בישראל-מהשקל-הראשון-בתוקף-החל-מ-092023.pdf": "שקל ראשון",
   "aig:aig/health/bush2vc4_פוליסת-ניתוחים-בישראל-משלים-שבן-עם-השתתפות-עצמית-5000-בתוקף-החל-מ-092023.pdf": "משלים שב\"ן עם השתתפות עצמית",
@@ -50,5 +50,8 @@
   "directinsurance:directinsurance/health/6372.pdf": "ריכוז תנאים – גילוי נאות (נספח 92/01)",
   "harel:harel/health/גילוי-נאות-upgrade-אקסטרה-ניתוחים-וטיפולים-מחליפי-ניתוח-בישראל.pdf": "גילוי נאות של הראל לתכנית 516, לא תנאי הפוליסה",
   "harel:harel/health/גילוי-נאות-כיסוי-לניתוחים-ולטיפולים-מחליפי-ניתוח-בישראל-מהשקל-הראשון.pdf": "גילוי נאות של הראל לתכנית 515, לא תנאי הפוליסה"
+ },
+ "tier_label": {
+  "ayalon:ayalon/health/307-1.pdf": "ביטוח למימון ניתוחים"
  }
 }

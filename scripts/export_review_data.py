@@ -149,8 +149,13 @@ def rebuild(data: dict) -> dict:
             d["pg"] = _page_count(raw / row.file_path)
             d.pop("tier", None)
             d.pop("partial", None)
+            d.pop("tierLabel", None)
             if d["id"] in tags.get("tier", {}):
                 d["tier"] = tags["tier"][d["id"]]
+            # tier_label: what the page shows instead of the tier (the tier itself still picks the parallel) -
+            # final QA 2026-12-23: Ayalon מימונית (pre-reform) is not labelled "שקל ראשון".
+            if d["id"] in tags.get("tier_label", {}):
+                d["tierLabel"] = tags["tier_label"][d["id"]]
             if d["id"] in tags.get("partial", {}):
                 d["partial"] = tags["partial"][d["id"]]
             fp = fps.get(d["id"])

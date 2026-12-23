@@ -16,6 +16,8 @@ Loads the page in Chromium (the review API stubbed), renders every listed append
  10. Client QA round 2 (2026-12-23): no blank cell under a mark in the summary table; no green on a row whose selected
      appendix shows "? לא ידוע"; a pair's payment row never "זהה" when the two appendices' own benefit types are
      monthly vs lump sum; "זהה" under the material differences only where the pair's own points say the same.
+ 11. Final QA (2026-12-23): a disclosure / summary column never shows "✓ אין ..." / "✗ אין" in a list row; the client's own
+     items stay fixed (Ayalon מימונית tier label, #1 / #11 split rows, #44 "לא הושווה", Ayalon 1346 vs Menorah 903 payment).
   9. Every cited page holds its quote: no citation that core.questions.evidence_page.moved_page would move to
      another page (text layer of the PDFs in --pdf-dir; a scanned page never counts against a citation).
 
@@ -47,10 +49,15 @@ JS_ROWS = r"""
     ["הגדרת ניתוח", "הגדרת ניתוח"], ['הגדרת "ניתוח"', "הגדרת ניתוח"],
     ['החזר השתתפות עצמית ששולמה בשב"ן', 'החזר השתתפות עצמית ששולמה בשב"ן'], ['שיפוי השתתפות עצמית שב"ן', 'החזר השתתפות עצמית ששולמה בשב"ן'],
     ["חוות דעת שניה", "חוות דעת רפואית שנייה / פתולוגית"], ["תקרת החזר להתייעצות", "התייעצויות"], ["תקרת שיפוי להתייעצות עם רופא מומחה", "התייעצויות"],
+    /* final QA 2026-12-23: #1 and #11 split rows */
+    ["פיצוי חודשי/חד-פעמי", "פיצוי חודשי בהשתלה"], ["פיצוי חודשי/חד-פעמי במקרים מיוחדים (הרחבות)", "פיצוי חודשי בהשתלה"],
+    ["פיצוי מוות", "פיצוי מוות"], ["פיצוי מוות מניתוח", "פיצוי מוות"], ["פיצוי בגין מוות עקב ניתוח", "פיצוי מוות"], ["פיצוי חד-פעמי למוות עקב ניתוח", "פיצוי מוות"],
+    ["פיצוי ניתוח אלקטיבי", "פיצוי ניתוח אלקטיבי"], ["פיצוי ניתוח אלקטיבי ואשפוז", "פיצוי ניתוח אלקטיבי"], ["פיצוי ניתוח ללא מעורבות", "פיצוי ניתוח אלקטיבי"],
+    ["פיצוי אשפוז", "פיצוי אשפוז / ימי החלמה"], ["ימי החלמה", "פיצוי אשפוז / ימי החלמה"], ["פיצוי יומי", "פיצוי אשפוז / ימי החלמה"], ["פיצוי יומי אשפוז/החלמה", "פיצוי אשפוז / ימי החלמה"],
   ];
   must.forEach(([t, r]) => { if (rowOf(t) !== r) bad.push(`"${t}" -> "${rowOf(t)}", expected "${r}"`); });
   const forbid = [[/הגדרת (ה)?["״]?ניתוח/, "הגדרת המחלה"], [/(החזר|שיפוי|פיצוי)[^,]*השתתפות ה?עצמית/, "השתתפות עצמית"],
-                  [/חוות ד?עת/, "מקרה ביטוח נוסף"], [/התייע/, "תקרות"]];
+                  [/חוות ד?עת/, "מקרה ביטוח נוסף"], [/התייע/, "תקרות"], [/ילד/, "פיצוי אשפוז / ימי החלמה"], [/פטירה/, "פיצוי מוות"]];
   outcomes.forEach(o => [...(o.sp || []).map(p => p.t), ...(o.diffs || []).map(x => x.topic)].forEach(t => {
     forbid.forEach(([re, row]) => { if (re.test(t) && rowOf(t) === row) bad.push(`${o.f}->${o.t} "${t}" under "${row}"`); });
   }));
@@ -91,6 +98,34 @@ JS_TIERS = r"""
 }
 """
 
+JS_FINAL = r"""
+() => {
+  /* Final QA (2026-12-23): the client's own items, each rendered as the client saw it. */
+  const bad = [];
+  const byNo = n => ORDER.find(d => d.no === n);
+  const rowsOf = (d, cos) => { showCompare(d, cos); const ov = document.getElementById("compare").querySelectorAll("article.panel")[1];
+    return [...ov.querySelectorAll("table.sum tr")].filter(tr => tr.querySelector("th[scope=row]")).map(tr => ({ l: tr.querySelector("th").textContent, tds: [...tr.querySelectorAll("td")] })); };
+  const all = d => Object.keys(COS).filter(c => c !== d.coId && findOutcome(d, c));
+  /* #1 Ayalon מימונית: no "שקל ראשון" label, no separate "פיצוי חודשי/חד-פעמי" row */
+  const d1 = docs.find(d => d.id === "ayalon:ayalon/health/307-1.pdf"); const r1 = rowsOf(d1, all(d1));
+  const tier = r1.find(r => r.l === "מסלול / שכבת הכיסוי");
+  if (!tier || tier.tds[0].textContent.includes("שקל ראשון")) bad.push(`#${d1.no} Ayalon מימונית tier shows "${tier && tier.tds[0].textContent}"`);
+  if (r1.some(r => /^פיצוי חודשי\s*\/\s*חד/.test(r.l))) bad.push(`#${d1.no}: separate "פיצוי חודשי/חד-פעמי" row`);
+  /* #11 Direct 92/01: death / elective / hospital-recovery rows are one row each */
+  const d11 = docs.find(d => d.coId === "directinsurance" && d.num === "92/01"); const r11 = rowsOf(d11, all(d11));
+  const split = r11.map(r => r.l).filter(l => /^(פיצוי מוות.|פיצוי בגין מוות|פיצוי ניתוח אלקטיבי.|פיצוי ניתוח ללא|פיצוי אשפוז$|פיצוי יומי|ימי החלמה)/.test(l));
+  if (split.length) bad.push(`#${d11.no}: split rows ${[...new Set(split)].join(" / ")}`);
+  /* #44 AIG בטחון לחיים: Clal / Direct are not "לא הושווה" on the monthly payout row */
+  const d44 = docs.find(d => d.num === "AIG-BITACHON-LACHAIM"), cos44 = all(d44), r44 = rowsOf(d44, cos44);
+  r44.filter(r => r.l === "פיצוי חודשי, אשפוז וניתוח").forEach(r => ["clal", "directinsurance"].forEach(c => {
+    const td = r.tds[cos44.indexOf(c) + 1]; if (td && td.textContent.trim() === "לא הושווה") bad.push(`#${d44.no} -> ${COS[c]}: "פיצוי חודשי, אשפוז וניתוח" still "לא הושווה"`); }));
+  /* #4 Ayalon 1346 vs Menorah 903: the payment row is a difference */
+  const d4 = docs.find(d => d.coId === "ayalon" && d.num === "1346"), m903 = docs.find(d => d.coId === "menorah" && d.num === "903");
+  if (!payConflict(d4, m903)) bad.push(`Ayalon 1346 vs Menorah 903: payment not a difference (${payLabel(d4)} / ${payLabel(m903)})`);
+  return bad;
+}
+"""
+
 JS_RENDER = r"""
 () => {
   const DAYS = { "ימים": 1, "יום": 1, "שבועות": 7, "שבוע": 7, "חודשים": 30, "חודש": 30, "שנים": 365, "שנה": 365 };
@@ -98,7 +133,7 @@ JS_RENDER = r"""
     const v = new Set(); for (const m of c.textContent.matchAll(/(\d[\d,]*)\s*(ימים|יום|שבועות|שבוע|חודשים|חודש|שנים|שנה)/g)) v.add(Number(m[1].replace(/,/g, "")) * DAYS[m[2]]);
     if (/(^|[^\d])(יום אחד|חודש אחד|שנה אחת)/.test(c.textContent)) {}
     return [...v].sort((a, b) => a - b).join(","); };
-  const out = { equalGreen: [], notChecked: [], partialNoDiff: [], dropHeads: [], dropMissing: [], pageLinks: [], round2: [], errors: [] };
+  const out = { equalGreen: [], notChecked: [], partialNoDiff: [], dropHeads: [], dropMissing: [], pageLinks: [], round2: [], final: [], errors: [] };
   const cos = d => Object.keys(COS).filter(c => c !== d.coId && findOutcome(d, c));
   for (const d of ORDER) {
     const cs = cos(d); if (!cs.length) continue;
@@ -150,6 +185,22 @@ JS_RENDER = r"""
         });
       });
     }
+    /* 11: final QA (2026-12-23) - a disclosure / summary column never shows "✓ אין ..." / "✗ אין" in a list laid out line by line
+       (#2 vs AIG's transplant disclosure: "✓ אין חריג כזה" 11 times). Columns from the header (partial chip); a list's first line
+       holds every column, later lines only the itemized ones (the others span the rows). */
+    box.querySelectorAll("table.sum").forEach(tbl => {
+      const heads = [...tbl.querySelectorAll("tr:first-child th")].slice(1).map(th => !!th.querySelector(".chip.st-warn") && th.textContent.includes("גילוי נאות / תמצית"));
+      let spanned = new Set();
+      [...tbl.querySelectorAll("tr")].slice(1).forEach(tr => {
+        if (tr.classList.contains("grp")) return;
+        const tds = [...tr.querySelectorAll("td")];
+        const first = !tr.classList.contains("sub") && !tr.classList.contains("tail") || tr.querySelector("th");
+        if (first) spanned = new Set(tds.map((td, k) => td.hasAttribute("rowspan") ? k : -1).filter(k => k >= 0));
+        const cols = first ? tds.map((_, k) => k) : heads.map((_, k) => k).filter(k => !spanned.has(k));
+        tds.forEach((td, j) => { const k = cols[j]; if (k == null || !heads[k] || !td.classList.contains("ln")) return;
+          if (td.querySelector(".mk-same, .mk-diff")) out.final.push(`#${d.no}: partial column ${k} shows "${td.textContent.trim()}" in a list row`); });
+      });
+    });
     /* 1: page links/buttons inside their PDF (the selected appendix's own summary and each card's table) */
     box.querySelectorAll("a.pg").forEach(a => { const m = a.getAttribute("href").match(/^(.*)#page=(\d+)$/); const doc = docs.find(x => x.pdf === m[1]);
       if (doc && doc.pg && Number(m[2]) > doc.pg) out.pageLinks.push(`#${d.no}: ${doc.co} ${doc.num} page ${m[2]} > ${doc.pg}`); });
@@ -259,6 +310,7 @@ def main() -> int:
         fails["8 partial 'no differences' / 'לא נבדק'"] = r["partialNoDiff"] + [f"'לא נבדק מול חברה זו' in {x}" for x in r["notChecked"]]
         fails["1 page links past the PDF"] = r["pageLinks"]
         fails["10 blank / unknown-green / payment / diff 'זהה'"] = r["round2"]
+        fails["11 final QA (partial lists, client items)"] = r["final"] + page.evaluate(JS_FINAL)
         fails["page errors"] = r["errors"] + errors
         aig = next(d for d in docs if d["num"] == "AIG-SURGERY-IL-SHABAN-DEDUCTIBLE-2023.09")
         if aig["fpFull"].get("qualifying_period_days") != 90:
