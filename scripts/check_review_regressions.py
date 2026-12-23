@@ -17,7 +17,9 @@ Loads the page in Chromium (the review API stubbed), renders every listed append
      appendix shows "? לא ידוע"; a pair's payment row never "זהה" when the two appendices' own benefit types are
      monthly vs lump sum; "זהה" under the material differences only where the pair's own points say the same.
  11. Final QA (2026-12-23): a disclosure / summary column never shows "✓ אין ..." / "✗ אין" in a list row; the client's own
-     items stay fixed (Ayalon מימונית tier label, #1 / #11 split rows, #44 "לא הושווה", Ayalon 1346 vs Menorah 903 payment).
+     items stay fixed (Ayalon מימונית tier label, #1 / #11 split rows, #44 "לא הושווה", Ayalon 1346 vs Menorah 903 payment);
+     final fixes 2026-12-24: #11 has no "פיצויים חד-פעמיים" row and no death payment in its hospitalization row, and no
+     uniform transplant policy shows "✗ אין" in "מה מכוסה" against AIG's transplant disclosure.
   9. Every cited page holds its quote: no citation that core.questions.evidence_page.moved_page would move to
      another page (text layer of the PDFs in --pdf-dir; a scanned page never counts against a citation).
 
@@ -115,6 +117,17 @@ JS_FINAL = r"""
   const d11 = docs.find(d => d.coId === "directinsurance" && d.num === "92/01"); const r11 = rowsOf(d11, all(d11));
   const split = r11.map(r => r.l).filter(l => /^(פיצוי מוות.|פיצוי בגין מוות|פיצוי ניתוח אלקטיבי.|פיצוי ניתוח ללא|פיצוי אשפוז$|פיצוי יומי|ימי החלמה)/.test(l));
   if (split.length) bad.push(`#${d11.no}: split rows ${[...new Set(split)].join(" / ")}`);
+  /* Final fixes 2026-12-24: no "פיצויים חד-פעמיים" row repeating the three, no death payment in the hospitalization row */
+  if (r11.some(r => r.l === "פיצויים חד-פעמיים")) bad.push(`#${d11.no}: "פיצויים חד-פעמיים" row repeats death / elective / hospital`);
+  r11.filter(r => r.l === "פיצוי אשפוז / ימי החלמה").forEach(r => r.tds.forEach((td, k) => { if (/מוות/.test(td.textContent)) bad.push(`#${d11.no} col ${k}: "פיצוי מוות" in the hospitalization row`); }));
+  /* #2 Ayalon 1326 vs AIG's transplant disclosure (and every uniform transplant policy against it): no "✗ אין" in "מה מכוסה" -
+     the uniform policies list the expenses AIG lists, and a disclosure's missing item is "חסר במסמך" */
+  const uniform = docs.filter(d => d.cat === "health.transplants" && d.coId !== "aig" && /שכר הצוות הרפואי/.test((d.qa["base.covered_scope"] || [])[1] || ""));
+  if (uniform.length < 8) bad.push(`only ${uniform.length} uniform transplant policies list the covered expenses (8 expected)`);
+  uniform.filter(d => d.no && findOutcome(d, "aig")).forEach(d => {
+    showCompare(d, ["aig"]); const ov = document.getElementById("compare").querySelectorAll("article.panel")[1]; let on = false, n = 0;
+    ov.querySelectorAll("table.sum tr").forEach(tr => { const th = tr.querySelector("th"); if (th) on = th.textContent === "מה מכוסה"; if (on) tr.querySelectorAll("td.ln").forEach(td => { if (/✗ אין/.test(td.textContent)) n++; }); });
+    if (n) bad.push(`#${d.no} ${d.co} ${d.num} vs AIG: ${n} "✗ אין" in "מה מכוסה"`); });
   /* #44 AIG בטחון לחיים: Clal / Direct are not "לא הושווה" on the monthly payout row */
   const d44 = docs.find(d => d.num === "AIG-BITACHON-LACHAIM"), cos44 = all(d44), r44 = rowsOf(d44, cos44);
   r44.filter(r => r.l === "פיצוי חודשי, אשפוז וניתוח").forEach(r => ["clal", "directinsurance"].forEach(c => {
