@@ -19,7 +19,8 @@ Loads the page in Chromium (the review API stubbed), renders every listed append
  11. Final QA (2026-12-23): a disclosure / summary column never shows "✓ אין ..." / "✗ אין" in a list row; the client's own
      items stay fixed (Ayalon מימונית tier label, #1 / #11 split rows, #44 "לא הושווה", Ayalon 1346 vs Menorah 903 payment);
      final fixes 2026-12-24: #11 has no "פיצויים חד-פעמיים" row and no death payment in its hospitalization row, and no
-     uniform transplant policy shows "✗ אין" in "מה מכוסה" against AIG's transplant disclosure.
+     uniform transplant policy shows "✗ אין" in "מה מכוסה" against AIG's transplant disclosure; Menorah 128's cover items
+     never sit opposite an unrelated Migdal / Phoenix item.
   9. Every cited page holds its quote: no citation that core.questions.evidence_page.moved_page would move to
      another page (text layer of the PDFs in --pdf-dir; a scanned page never counts against a citation).
 
@@ -128,6 +129,14 @@ JS_FINAL = r"""
     showCompare(d, ["aig"]); const ov = document.getElementById("compare").querySelectorAll("article.panel")[1]; let on = false, n = 0;
     ov.querySelectorAll("table.sum tr").forEach(tr => { const th = tr.querySelector("th"); if (th) on = th.textContent === "מה מכוסה"; if (on) tr.querySelectorAll("td.ln").forEach(td => { if (/✗ אין/.test(td.textContent)) n++; }); });
     if (n) bad.push(`#${d.no} ${d.co} ${d.num} vs AIG: ${n} "✗ אין" in "מה מכוסה"`); });
+  /* Final fixes 2026-12-24: Menorah 128 vs Migdal / Phoenix - none of Menorah's cover items ("השתלות איברים בחו"ל" ...) sits
+     opposite an unrelated item ("הוצאות שהייה בחו"ל", "טיפולים רפואיים קשורים", "אשפוז בחו"ל לפני ואחרי השתלה") */
+  const m128 = docs.find(d => d.coId === "menorah" && d.num === "128");
+  ["migdal", "phoenix"].forEach(c => { if (!findOutcome(m128, c)) { bad.push(`Menorah 128: no ${COS[c]} parallel`); return; }
+    showCompare(m128, [c]); const ov = document.getElementById("compare").querySelectorAll("article.panel")[1]; let on = false;
+    ov.querySelectorAll("table.sum tr").forEach(tr => { const th = tr.querySelector("th"); if (th) on = th.textContent === "מה מכוסה"; if (!on) return;
+      const tds = [...tr.querySelectorAll("td.ln")]; if (tds.length === 2 && tds.every(td => td.querySelector(".pt")))
+        bad.push(`#${m128.no} Menorah 128 vs ${COS[c]}: "${tds[0].textContent.trim()}" opposite "${tds[1].textContent.trim()}"`); }); });
   /* #44 AIG בטחון לחיים: Clal / Direct are not "לא הושווה" on the monthly payout row */
   const d44 = docs.find(d => d.num === "AIG-BITACHON-LACHAIM"), cos44 = all(d44), r44 = rowsOf(d44, cos44);
   r44.filter(r => r.l === "פיצוי חודשי, אשפוז וניתוח").forEach(r => ["clal", "directinsurance"].forEach(c => {
