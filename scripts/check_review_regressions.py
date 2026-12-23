@@ -11,8 +11,11 @@ Loads the page in Chromium (the review API stubbed), renders every listed append
   6. Topic -> row: "הגדרת ניתוח" never under "הגדרת המחלה", the HMO-plan deductible refund never under "השתתפות עצמית",
      a second opinion never under "מקרה ביטוח נוסף", consultation caps never under "תקרות".
   7. A rejected candidate is marked "נדחה" in its column header.
-  8. A disclosure / summary that lacks the cap or exclusions answers never shows "לא נמצאו הבדלים מהותיים";
-     "לא נבדק מול חברה זו" is shown nowhere.
+  8. A disclosure / summary that lacks the cap or exclusions answers - or whose answer says the document does not hold them
+     (client QA round 2) - never shows "לא נמצאו הבדלים מהותיים"; "לא נבדק מול חברה זו" is shown nowhere.
+ 10. Client QA round 2 (2026-12-23): no blank cell under a mark in the summary table; no green on a row whose selected
+     appendix shows "? לא ידוע"; a pair's payment row never "זהה" when the two appendices' own benefit types are
+     monthly vs lump sum; "זהה" under the material differences only where the pair's own points say the same.
   9. Every cited page holds its quote: no citation that core.questions.evidence_page.moved_page would move to
      another page (text layer of the PDFs in --pdf-dir; a scanned page never counts against a citation).
 
@@ -95,7 +98,7 @@ JS_RENDER = r"""
     const v = new Set(); for (const m of c.textContent.matchAll(/(\d[\d,]*)\s*(ימים|יום|שבועות|שבוע|חודשים|חודש|שנים|שנה)/g)) v.add(Number(m[1].replace(/,/g, "")) * DAYS[m[2]]);
     if (/(^|[^\d])(יום אחד|חודש אחד|שנה אחת)/.test(c.textContent)) {}
     return [...v].sort((a, b) => a - b).join(","); };
-  const out = { equalGreen: [], notChecked: [], partialNoDiff: [], dropHeads: [], dropMissing: [], pageLinks: [], errors: [] };
+  const out = { equalGreen: [], notChecked: [], partialNoDiff: [], dropHeads: [], dropMissing: [], pageLinks: [], round2: [], errors: [] };
   const cos = d => Object.keys(COS).filter(c => c !== d.coId && findOutcome(d, c));
   for (const d of ORDER) {
     const cs = cos(d); if (!cs.length) continue;
@@ -115,9 +118,38 @@ JS_RENDER = r"""
     const results = cs.map(c => ({ c, r: findOutcome(d, c) }));
     const ths = [...box.querySelectorAll("article.panel table.sum tr:first-child th")].slice(2);
     results.forEach(({ c, r }, k) => { if (r && r.o.st === "dropped") { out.dropHeads.push(1); if (!ths[k] || !ths[k].textContent.includes("נדחה")) out.dropMissing.push(`#${d.no} -> ${COS[c]}`); } });
-    /* 8: a partial document lacking cap / exclusions never "no material differences" */
-    if ([d, ...results.map(x => x.r && x.r.cand)].some(x => lacksCore(x)) && box.textContent.includes("לא נמצאו הבדלים מהותיים"))
-      out.partialNoDiff.push(`#${d.no}`);
+    /* 8: a partial document lacking cap / exclusions never "no material differences" - the page's own label (not the judge's
+       summary text, which may say so) in the summary table, and in the card of each pair that holds such a document */
+    const noDiff = root => [...root.querySelectorAll("span.muted")].some(s => s.textContent.startsWith("לא נמצאו הבדלים מהותיים"));
+    const ov = box.querySelectorAll("article.panel")[1];
+    if ([d, ...results.map(x => x.r && x.r.cand)].some(x => lacksCore(x)) && ov && noDiff(ov)) out.partialNoDiff.push(`#${d.no} summary table`);
+    const cards = [...box.querySelectorAll("article.result")];
+    results.forEach(({ c, r }, k) => { if (r && (lacksCore(d) || lacksCore(r.cand)) && cards[k] && noDiff(cards[k])) out.partialNoDiff.push(`#${d.no} -> ${COS[c]}`); });
+    /* 10: client QA round 2 - the summary table of this appendix against every company */
+    if (ov) {
+      const sameSt = (r, p) => rowOf(p.t) === "מנגנון תשלום" && payConflict(d, r.cand) ? false : p.t === "אירוע מבוטח" && r.ev ? r.ev === "same" : p.t === "מנגנון תשלום" && r.pay ? r.pay === "same" : p.b === "=";
+      let inDiff = false;
+      ov.querySelectorAll("table.sum tr").forEach(tr => {
+        if (tr.classList.contains("grp")) { inDiff = tr.textContent === "הבדלים מהותיים"; return; }
+        const th = tr.querySelector("th"), tds = [...tr.querySelectorAll("td")]; if (!th || tds.length < 2) return;
+        const label = th.textContent;
+        tds.forEach((td, k) => {
+          const c = td.cloneNode(true); c.querySelectorAll("details, .mk-x").forEach(x => x.remove());
+          if ((td.classList.contains("adv") || td.querySelector(".mk-x")) && !c.textContent.trim()) out.round2.push(`#${d.no} "${label}" col ${k}: blank cell under a mark`);
+        });
+        if ([...tds[0].querySelectorAll(".chip")].some(x => x.textContent === "? לא ידוע") && tds.some(td => td.classList.contains("adv")))
+          out.round2.push(`#${d.no} "${label}": green on a row the selected appendix shows as "? לא ידוע"`);
+        results.forEach(({ c, r }, k) => {
+          const td = tds[k + 1]; if (!r || !td || !td.querySelector(".mk-same")) return;
+          if (label === "מנגנון תשלום" && payConflict(d, r.cand)) out.round2.push(`#${d.no} -> ${COS[c]}: payment "זהה" though ${payLabel(d)} vs ${payLabel(r.cand)}`);
+          if (inDiff) {
+            const ps = (r.sp || []).filter(p => rowOf(p.t) === label);
+            const ok = ps.length ? ps.every(p => sameSt(r, p)) : label === "אירוע מבוטח" && r.ev === "same";
+            if (!ok) out.round2.push(`#${d.no} -> ${COS[c]} "${label}": "זהה" under the material differences, not same in the pair's points`);
+          }
+        });
+      });
+    }
     /* 1: page links/buttons inside their PDF (the selected appendix's own summary and each card's table) */
     box.querySelectorAll("a.pg").forEach(a => { const m = a.getAttribute("href").match(/^(.*)#page=(\d+)$/); const doc = docs.find(x => x.pdf === m[1]);
       if (doc && doc.pg && Number(m[2]) > doc.pg) out.pageLinks.push(`#${d.no}: ${doc.co} ${doc.num} page ${m[2]} > ${doc.pg}`); });
@@ -226,6 +258,7 @@ def main() -> int:
         fails["7 rejected without 'נדחה'"] = r["dropMissing"] + ([] if r["dropHeads"] else ["no rejected candidate rendered - check not exercised"])
         fails["8 partial 'no differences' / 'לא נבדק'"] = r["partialNoDiff"] + [f"'לא נבדק מול חברה זו' in {x}" for x in r["notChecked"]]
         fails["1 page links past the PDF"] = r["pageLinks"]
+        fails["10 blank / unknown-green / payment / diff 'זהה'"] = r["round2"]
         fails["page errors"] = r["errors"] + errors
         aig = next(d for d in docs if d["num"] == "AIG-SURGERY-IL-SHABAN-DEDUCTIBLE-2023.09")
         if aig["fpFull"].get("qualifying_period_days") != 90:
