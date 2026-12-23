@@ -13,6 +13,8 @@ Loads the page in Chromium (the review API stubbed), renders every listed append
   7. A rejected candidate is marked "נדחה" in its column header.
   8. A disclosure / summary that lacks the cap or exclusions answers never shows "לא נמצאו הבדלים מהותיים";
      "לא נבדק מול חברה זו" is shown nowhere.
+  9. Every cited page holds its quote: no citation that core.questions.evidence_page.moved_page would move to
+     another page (text layer of the PDFs in --pdf-dir; a scanned page never counts against a citation).
 
 Usage: python scripts/check_review_regressions.py [page.html] [--pdf-dir DIR | --site URL]
 Exit 1 on any failure.
@@ -30,6 +32,8 @@ import fitz
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from core.questions.evidence_page import moved_page  # noqa: E402
 DEFAULT_PAGE = ROOT / "frontend" / "public" / "review.html"
 DEFAULT_PDFS = ROOT.parent.parent / "polydata-review" / "pdf"
 
@@ -170,6 +174,24 @@ def check_pdfs(data: dict, pdf_dir: Path | None, site: str | None) -> list[str]:
     return bad
 
 
+def check_quote_pages(data: dict, pdf_dir: Path | None) -> list[str]:
+    """Cited pages that do not hold the quote while another page clearly does (client QA 2026-12-23)."""
+    if not pdf_dir:
+        return []
+    bad = []
+    for d in data["docs"]:
+        path = pdf_dir / d["pdf"].split("/")[-1]
+        if not path.exists():
+            continue
+        texts = [p.get_text() for p in fitz.open(path)]
+        for q, a in d["qa"].items():
+            if a[0] == "FOUND" and a[2] and a[3] and 1 <= a[3] <= len(texts):
+                new = moved_page(a[3], a[2], texts)
+                if new:
+                    bad.append(f"{d['co']} {d['num']} {q}: quote on page {new}, cited {a[3]}")
+    return bad
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("page", nargs="?", type=Path, default=DEFAULT_PAGE)
@@ -182,6 +204,7 @@ def main() -> int:
     fails: dict[str, list[str]] = {}
 
     fails["1 PDFs and cited pages"] = check_pdfs(data, args.pdf_dir if args.pdf_dir.exists() else None, args.site)
+    fails["9 cited page holds the quote"] = check_quote_pages(data, args.pdf_dir if args.pdf_dir.exists() else None)
     docs = data["docs"]
     by = lambda co, num: next(d for d in docs if d["co"] == co and d["num"] == num)  # noqa: E731
     m708, c4253 = by("מנורה", "708"), by("כלל", "4253")
