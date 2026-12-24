@@ -141,6 +141,7 @@ def rebuild(data: dict) -> dict:
         tags = json.loads(_TAGS_FILE.read_text(encoding="utf-8")) if _TAGS_FILE.exists() else {}
         rows = {r.id: r for r in s.scalars(select(Document).where(Document.id.in_(ids)))}
         raw = get_settings().raw_documents_dir
+        paths = {doc_id: raw / r.file_path for doc_id, r in rows.items()}
         for d in docs:
             row = rows[d["id"]]
             d["name"] = row.appendix_name or d["name"]
@@ -221,7 +222,108 @@ def rebuild(data: dict) -> dict:
             texts.setdefault(q.question_id, q.text_he)
     data["q"] = {**data.get("q", {}), **texts}
     attach_condensed(data)
+    attach_full_text_mentions(data, paths)
     return data
+
+
+# ---------- cover items the other appendix's full text holds (PDF audit, 2026-12-24) ----------
+# The page lines up "מה מכוסה" (and the other cover lists) point by point; a point the other side's extracted
+# answers did not list showed "✗ אין" there and green "יש רק כאן" here - though the other PDF lists it word for
+# word (#27 Menorah 709: "שכר מנתח", "ציוד מתכלה", "שתלים", "בדיקות שבוצעו כחלק מהניתוח" in all five parallels).
+# d.ft {question: [points]}: every cover point of a parallel appendix that this appendix's own PDF text holds (its words close together,
+# no negation beside them), or that its "all medical expenses of the surgery" clause covers. The page shows
+# "כלול / נזכר בנוסח המלא" there, never "✗ אין" / green. Same word rules as the page (words / stems in review.html).
+# "מה מכוסה" only: in disease lists (covered events, early cancer) a name the other PDF holds is often inside a definition
+# or an exclusion ("לא ייחשב סרטן: ... דיספלזיה"), so there a word match does not say it is covered.
+_GOOD_LIST_QS = ("base.covered_scope",)
+_STOPW = set("של את על או עם לא אין כל גם רק אם עד מן בין לפי כמו אשר למעט כולל ללא הוא היא זה זו יש קיים קיימת מקרה מקרי "
+             "ביטוח הביטוח המבוטח מבוטח תקופת תקופה פוליסה הפוליסה נספח הנספח כיסוי הכיסוי תגמול תגמולי סכום לאחר לפני "
+             "במקרה בגין עקב".split())
+_FINAL = str.maketrans("םןץףך", "מנצפכ")
+_WORD = re.compile(r"[\u05D0-\u05EAa-zA-Z0-9]+")
+# ...nor what the insured owes: "מיסים והיטלים ... בעל הפוליסה חייב בתשלום" (AIG / Menorah 128) is not a cover.
+_NEG_WORDS = {"לא", "אין", "אינו", "אינה", "אינם", "למעט", "חריג", "חריגים", "החריגים", "מוחרג", "מוחרגים", "חייב", "חייבים"}
+_WINDOW = 12
+# A surgery cover that pays "all the medical expenses needed for the surgery" covers each expense item of it.
+_ALL_EXPENSES = re.compile(r"כל ההוצאות הרפואיות|את כל ההוצאות")
+# The coverage layer ("משלים שב"ן", "שקל ראשון") is its own row (tier), never a cover item found in a wording.
+_LAYER_ITEM = re.compile(r'שב["״]?ן|משלים|שקל ראשון')
+_EXPENSE_ITEM = re.compile(r"שכר (מנתח|רופא|מרדים)|רופא מרדים|חדר ניתוח|ציוד מתכלה|שתלים|תרופות|בדיקות")
+
+
+def _stems(w: str) -> list[str]:
+    w = w.translate(_FINAL)
+    v = [w[:4]]
+    if len(w) > 4 and w[0] in "והבלמשכ":
+        v.append(w[1:5])
+    return v
+
+
+def _item_words(p: str) -> list[str]:
+    return list(dict.fromkeys(w for w in _WORD.findall(p) if len(w) > 1 and w not in _STOPW))
+
+
+class _FullText:
+    """One PDF's words in reading order; each position also as the word spelled backwards (a page whose Hebrew
+    comes out reversed, Migdal 2360: "חתנמ רכש")."""
+
+    def __init__(self, text: str) -> None:
+        toks = _WORD.findall(text)
+        self.neg = [t in _NEG_WORDS or t[::-1] in _NEG_WORDS for t in toks]
+        self.at: dict[str, list[int]] = {}
+        for i, t in enumerate(toks):
+            for s in {*_stems(t), *_stems(t[::-1])}:
+                self.at.setdefault(s, []).append(i)
+        flat = " ".join(toks)
+        rev = " ".join(t[::-1] for t in reversed(toks))
+        self.all_expenses = bool(_ALL_EXPENSES.search(flat) or _ALL_EXPENSES.search(rev))
+
+    def holds(self, p: str, surgeries: bool) -> bool:
+        ws = _item_words(p)
+        if not ws or _LAYER_ITEM.search(p):
+            return False
+        if surgeries and self.all_expenses and _EXPENSE_ITEM.search(p):
+            return True
+        # Every word of a short item, three in four of a long one: "פיצוי חודשי השתלת לב/כליה" is not held by a
+        # transplant definition that only names "לב, כליה".
+        need = len(ws) if len(ws) <= 3 else -(-len(ws) * 3 // 4)
+        hits = sorted({(i, k) for k, w in enumerate(ws) for s in _stems(w) for i in self.at.get(s, [])})
+        for a, (start, _) in enumerate(hits):
+            got = {k for i, k in hits[a:] if i < start + _WINDOW}
+            if len(got) >= need and not any(self.neg[start:start + _WINDOW]):
+                return True
+        return False
+
+
+def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
+    import fitz  # noqa: PLC0415
+
+    docs = data["docs"]
+    near: dict[int, set[int]] = {i: set() for i in range(len(docs))}
+    for i, d in enumerate(docs):
+        for j, e in enumerate(docs):
+            if i != j and d["cat"] == e["cat"]:
+                near[i].add(j)
+    for o in data["outcomes"]:
+        near[o["f"]].add(o["t"])
+        near[o["t"]].add(o["f"])
+    for i, d in enumerate(docs):
+        d.pop("ft", None)
+        path = paths.get(d["id"])
+        if not path or not path.exists():
+            continue
+        with fitz.open(path) as pdf:
+            full = _FullText("\n".join(pg.get_text() for pg in pdf))
+        surg = d["cat"].startswith("health.surgeries")
+        pts = lambda e, q: ((e.get("qs") or {}).get(q) or {}).get("pts") or []  # noqa: E731
+        ft = {}
+        for q in _GOOD_LIST_QS:
+            own = set(pts(d, q))
+            found = {p for j in near[i] for p in pts(docs[j], q) if p not in own and full.holds(p, surg)}
+            if found:
+                ft[q] = sorted(found)
+        if ft:
+            d["ft"] = ft
 
 
 def _sha(text: str) -> str:

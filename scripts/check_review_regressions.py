@@ -21,6 +21,10 @@ Loads the page in Chromium (the review API stubbed), renders every listed append
      final fixes 2026-12-24: #11 has no "פיצויים חד-פעמיים" row and no death payment in its hospitalization row, and no
      uniform transplant policy shows "✗ אין" in "מה מכוסה" against AIG's transplant disclosure; Menorah 128's cover items
      never sit opposite an unrelated Migdal / Phoenix item.
+ 12. Clause-by-clause PDF audit (2026-12-24): a "מה מכוסה" item a parallel's PDF lists word for word is never "✗ אין" / green
+     (#27 Menorah 709: surgeon fee, consumables, implants, tests in Ayalon 1329 / Clal 4055 / Direct 202/01 / Migdal / Phoenix 6784);
+     the top "חריגים" row of #27 shows all its exclusions; Direct 62/03's loan-balance limit is the lender's share only, not a cap;
+     no surgery appendix calls a consultation "פיצוי" (every PDF reimburses it up to a cap); Direct 216/02's diabetes cap cites page 3.
   9. Every cited page holds its quote: no citation that core.questions.evidence_page.moved_page would move to
      another page (text layer of the PDFs in --pdf-dir; a scanned page never counts against a citation).
 
@@ -64,6 +68,41 @@ JS_ROWS = r"""
   outcomes.forEach(o => [...(o.sp || []).map(p => p.t), ...(o.diffs || []).map(x => x.topic)].forEach(t => {
     forbid.forEach(([re, row]) => { if (re.test(t) && rowOf(t) === row) bad.push(`${o.f}->${o.t} "${t}" under "${row}"`); });
   }));
+  return bad;
+}
+"""
+
+JS_AUDIT = r"""
+() => {
+  /* PDF audit 2026-12-24 (client): each item rendered as the client sees it. */
+  const bad = [];
+  const d27 = ORDER.find(d => d.no === 27);
+  const cos = sortCos(d27, Object.keys(COS).filter(c => c !== d27.coId && findOutcome(d27, c)));
+  showCompare(d27, cos);
+  const t = document.querySelector("#compare table.sum");
+  const heads = [...t.querySelector("tr").children].map(h => h.dataset.co || "");
+  const ITEMS = /שכר מנתח|ציוד מתכלה|שתלים|בדיקות כחלק/;
+  let on = false;
+  t.querySelectorAll("tr").forEach(tr => {
+    const th = tr.querySelector("th[scope=row]"); if (th) on = th.textContent === "מה מכוסה" && tr.classList.contains("sec-full");
+    if (!on || !tr.classList.contains("sub")) return;
+    const tds = [...tr.querySelectorAll("td")], own = tds[0] && tds[0].textContent;
+    if (!ITEMS.test(own || "")) return;
+    tds.forEach((td, k) => { if (k && ["ayalon", "clal", "directinsurance", "migdal", "phoenix"].includes(heads[k + 1]) && /✗ אין/.test(td.textContent)) bad.push(`#27 "${own}": "✗ אין" under ${COS[heads[k + 1]]}`); });
+    if (tds[0].querySelector(".plus")) bad.push(`#27 "${own}": green "יש רק כאן"`);
+  });
+  const ex = [...t.querySelectorAll("tr.in-core")].find(tr => tr.querySelector("th[scope=row]")?.textContent === "חריגים");
+  const n = ex ? ex.querySelectorAll("td.c0 li").length : 0;
+  if (n < ((d27.qs || {})["base.exclusions"] || { pts: [] }).pts.length) bad.push(`#27 top "חריגים": ${n} exclusions shown`);
+  const d62 = docs.find(d => d.coId === "directinsurance" && d.num === "62/03"), cap = d62.qs["base.cap_exists"] || {};
+  if (cap.has !== false || !(cap.pts || []).some(p => /למלווה בלבד/.test(p))) bad.push(`Direct 62/03 cap: ${JSON.stringify(cap)}`);
+  docs.filter(d => d.cat.startsWith("health.surgeries")).forEach(d => ["base.benefit_type", "surgeries.reimbursement_or_indemnity", "base.benefit_calculation"].forEach(q => {
+    const a = d.qa[q], sh = (d.qs || {})[q] || {};
+    const txt = [a && a[1], ...(sh.pts || []), ...(sh.nums || []).map(x => x.l)].join(" | ");
+    if (/פיצוי[^.;|]{0,40}התייעצ|התייעצ[^.;|]{0,25}פיצוי/.test(txt)) bad.push(`${d.co} ${d.num} ${q}: consultation as פיצוי`);
+  }));
+  const d216 = docs.find(d => d.coId === "directinsurance" && d.num === "216/02");
+  if (d216.qa["base.cap_exists"][3] !== 3) bad.push(`Direct 216/02 diabetes cap cites page ${d216.qa["base.cap_exists"][3]}`);
   return bad;
 }
 """
@@ -334,6 +373,7 @@ def main() -> int:
         fails["1 page links past the PDF"] = r["pageLinks"]
         fails["10 blank / unknown-green / payment / diff 'זהה'"] = r["round2"]
         fails["11 final QA (partial lists, client items)"] = r["final"] + page.evaluate(JS_FINAL)
+        fails["12 PDF audit 2026-12-24 (cover items, exclusions, mortgage cap, consultation, citation)"] = page.evaluate(JS_AUDIT)
         fails["page errors"] = r["errors"] + errors
         aig = next(d for d in docs if d["num"] == "AIG-SURGERY-IL-SHABAN-DEDUCTIBLE-2023.09")
         if aig["fpFull"].get("qualifying_period_days") != 90:
