@@ -237,6 +237,13 @@ def rebuild(data: dict) -> dict:
 # "נזכר בנוסח המלא · עמוד N" there, never "✗ אין" / "✓ אין חריג כזה" / green / red. A mention is not a verdict (the clause can
 # be a definition or a "לא ייחשב" list), so it only takes the false "none" away; it never marks a side better.
 # Same word rules as the page (words / stems in review.html).
+# Normalized matching (client, 2026-12-25 - the exact-wording lookup missed a clause worded a little differently or inside a
+# longer sentence): words are split where Hebrew meets Latin (Direct 220/01 p.3 "סרטן שדCITU CARCINOMA IN"), lower-cased, a
+# 3-letter word also counts without its one-letter prefix ("השד" / "בשד" = "שד"), and a word of a concept group counts as the
+# group ("טרור" = "איבה", "מוות" = "פטירה", "in situ" = "CIS"). An exclusion naming one of the specific causes below (suicide,
+# terror, riots, nuclear fission ...) is there when the other PDF names that cause anywhere. A cover a PDF names only outside
+# a cover clause (Phoenix 5630 p.1: prostate up to Gleason 6 under "מקרה הביטוח אינו כולל") is a mention, d.fm - the page says
+# "נזכר בנוסח המלא · עמוד N", never "כלול", never "✗ אין".
 _GOOD_LIST_QS = ("base.covered_scope", "base.covered_events", "base.extensions_exist",
                  "critical_illness.partial_states_covered", "base.exceptions_to_exceptions")
 _BAD_LIST_QS = ("base.exclusions", "base.limitations", "base.accident_war_military_exclusions")
@@ -245,8 +252,50 @@ _STOPW = set("של את על או עם לא אין כל גם רק אם עד מן
              "במקרה בגין עקב".split())
 # An exclusion point names its subject; "חריג" / "מוחרג" / "אלא אם" say nothing about which clause it is.
 _BAD_STOPW = set("חריג חריגי חריגים החריג מוחרג מוחרגת מוחרגים מוחרגות סייג סייגים אלא".split())
+_STOPW |= set("in of the and or to an with by for on as at is".split())
 _FINAL = str.maketrans("םןץףך", "מנצפכ")
-_WORD = re.compile(r"[\u05D0-\u05EAa-zA-Z0-9]+")
+_WORD = re.compile(r"[\u05D0-\u05EA]+|[a-zA-Z]+|[0-9]+")
+# One word for each spelling of the same thing (final letters as written - looked up after _FINAL).
+_CONCEPT_WORDS = {
+    "@cis": "situ citu cis insitu",
+    "@gleason": "gleason גליסון",
+    "@riot": "פרעות מהומות מהומה התפרעות התפרעויות",
+    "@revolt": "מהפכה מרד מרידה התקוממות",
+    "@terror": "טרור איבה חבלנות חבלני חבלנית חבלניות",
+    "@suicide": "התאבדות התאבד להתאבד התאבדותו",
+    "@death": "מוות פטירה פטירת פטירתו נפטר מותו",
+}
+_CONCEPT = {w.translate(_FINAL): c for c, ws in _CONCEPT_WORDS.items() for w in ws.split()}
+# "הפרעות" (neurological disturbances, Ayalon 1346 / Direct 216/02) is not "ה" + "פרעות".
+_NO_HE_PREFIX = {"@riot"}
+# Exclusion causes that name one clause: an exclusion point naming one is held when the other PDF names it anywhere (no
+# window - Migdal 2150 p.3 lists them in one long sentence, Ayalon 1346 has "פעולת איבה" on p.7). Over the words joined by
+# single spaces, after _drop_nuclear_war; never a war word ("חומר גרעיני מלחמתי" is nuclear material).
+_BAD_CAUSES = {k: re.compile(v) for k, v in {
+    "suicide": r"(?<!\S)[ובלהמשכ]{0,2}התאבד\S*",
+    "selfharm": r"(?<!\S)[ובלהמשכ]{0,2}(פגיעה|חבלה|פציעה) [ה]?עצמית|(?<!\S)עצמית (במתכוון|מכוונת)",
+    "terror": r"(?<!\S)[ובלהמשכ]{0,2}(טרור|איבה|חבלנות|חבלני\S*)(?!\S)",
+    "riot": r"(?<!\S)[ובלמשכ]{0,2}(פרעות|מהומות|מהומה|התפרעות|התפרעויות)(?!\S)",
+    "revolt": r"(?<!\S)[ובלהמשכ]{0,2}(מהפכה|מרד|מרידה|התקוממות)(?!\S)",
+    "sabotage": r"(?<!\S)[ובלהמשכ]{0,2}(מעשה|מעשי|פעולת|פעולות|פעילות) חבלה(?!\S)",
+    "fission": r"(?<!\S)[ובלהמשכ]{0,2}ביקוע(?!\S)",
+    "fusion": r"(?<!\S)[ובלהמשכ]{0,2}היתוך(?!\S)",
+    "radioactive": r"(?<!\S)[ובלהמשכ]{0,2}רדיואקטיבי\S*",
+    "nonconv": r"(?<!\S)(לא|בלתי) קונבנציונ\S*",
+    "nuclear_waste": r"(?<!\S)[ובלהמשכ]{0,2}פסולת [ה]?גרעינית",
+    "xray": r"(?<!\S)[ובלהמשכ]{0,2}(קרינת|קרני) [ה]?רנטגן(?!\S)",  # never "צילום רנטגן" (a test, Ayalon 1346 p.5)
+    "ionizing": r"(?<!\S)[ובלהמשכ]{0,2}קרינה [ה]?מיי?ננת",
+}.items()}
+# A specific term is named where it sits next to its subject, though the words between are scrambled (two-column PDFs, Clal
+# 2670 p.4 "גידול ממאיר בערמונית ... עד לGleason Score"): a point holding the trigger keys is mentioned in a PDF holding every
+# key group within _NEAR words. A mention only (d.fm, "נזכר בנוסח המלא") - the same words sit in the cancer definition's
+# exclusions (Phoenix 5630 p.1, AIG p.4) as in an early-cancer cover (Direct 220/01 §3.2.2.2).
+_NEAR = 40
+_COMMON = {"של", "את", "על", "או", "לא", "כל", "עם", "אם", "הביטוח", "המבוטח", "ביטוח", "פוליסה", "הפוליסה", "סעיף", "לפי"}
+_NEAR_TERMS = (({"@gleason"}, (("@gleason",), ("ערמו",))), ({"@cis", "שד"}, (("@cis",), ("שד",))))
+# A one-word item in a disease / cover list is held only when it is a long, specific term ("אנגיוגרפיה" in the definition of
+# "ניתוח" of every uniform surgery policy) - never a short general one ("ניתוח").
+_ONE_WORD_MIN = 8
 # ...nor what the insured owes: "מיסים והיטלים ... בעל הפוליסה חייב בתשלום" (AIG / Menorah 128) is not a cover.
 _NEG_WORDS = {"לא", "אין", "אינו", "אינה", "אינם", "למעט", "חריג", "חריגים", "החריגים", "מוחרג", "מוחרגים", "חייב", "חייבים"}
 _WINDOW = 12
@@ -267,17 +316,36 @@ _PARTS = re.compile(r"\s*[,;/]\s*|\s+או\s+")
 _WAR_ADJ = re.compile(r"^ה?מלחמתי(ת|ים|ות)?$")
 
 
+def _concept(w: str) -> str | None:
+    if w in _CONCEPT:
+        return _CONCEPT[w]
+    if len(w) > 3 and w[0] in "ובלמשה" and w[1:] in _CONCEPT:
+        c = _CONCEPT[w[1:]]
+        return None if w[0] == "ה" and c in _NO_HE_PREFIX else c
+    return None
+
+
 def _stems(w: str) -> list[str]:
     w = w.translate(_FINAL).lower()
     v = [w[:4]]
     if len(w) > 4 and w[0] in "והבלמשכ":
         v.append(w[1:5])
+    elif len(w) == 3 and w[0] in "הבול":
+        v.append(w[1:])
+    c = _concept(w)
+    if c:
+        v.append(c)
     return v
 
 
 def _item_words(p: str, bad: bool = False) -> list[str]:
     stop = _STOPW | _BAD_STOPW if bad else _STOPW
-    return list(dict.fromkeys(w for w in _drop_nuclear_war(_WORD.findall(p)) if len(w) > 1 and w not in stop))
+    return list(dict.fromkeys(w for w in (t.lower() for t in _drop_nuclear_war(_WORD.findall(p))) if len(w) > 1 and w not in stop))
+
+
+def _causes(text: str) -> list[str]:
+    """The specific exclusion causes (_BAD_CAUSES) a text names, in order."""
+    return [k for k, rx in _BAD_CAUSES.items() if rx.search(text)]
 
 
 def _drop_nuclear_war(toks: list[str]) -> list[str]:
@@ -302,16 +370,43 @@ class _FullText:
             t = _WORD.findall(text)
             toks += t
             self.page += [n] * len(t)
-        toks = _drop_nuclear_war(toks)
+        toks = [t.lower() for t in _drop_nuclear_war(toks)]
         self.toks = toks
+        # Pages whose Hebrew comes out spelled backwards: more of the commonest words read backwards than forwards. A concept or
+        # a cause is read backwards only there - "הביאו" (Migdal 541108103 p.7) backwards is "ואיבה", not terror.
+        rev_pages = set()
+        for n in sorted(set(self.page)):
+            ws = [t for t, p in zip(toks, self.page) if p == n]
+            if sum(w[::-1] in _COMMON for w in ws) > sum(w in _COMMON for w in ws):
+                rev_pages.add(n)
+        # Specific exclusion causes and the first page naming each, in the page's reading direction.
+        self.causes: dict[str, int] = {}
+        for n in sorted(set(self.page)):
+            ws = [t for t, p in zip(toks, self.page) if p == n]
+            flat = " ".join(w[::-1] for w in reversed(ws)) if n in rev_pages else " ".join(ws)
+            for k in _causes(flat):
+                self.causes.setdefault(k, n)
         self.neg = [t in _NEG_WORDS or t[::-1] in _NEG_WORDS for t in toks]
         self.at: dict[str, list[int]] = {}
         for i, t in enumerate(toks):
-            for s in {*_stems(t), *_stems(t[::-1])}:
+            fwd, back = _stems(t), _stems(t[::-1])
+            if self.page[i] in rev_pages:
+                fwd, back = back, fwd
+            for s in {*fwd, *(s for s in back if not s.startswith("@"))}:
                 self.at.setdefault(s, []).append(i)
         flat = " ".join(toks)
         rev = " ".join(t[::-1] for t in reversed(toks))
         self.all_expenses = bool(_ALL_EXPENSES.search(flat) or _ALL_EXPENSES.search(rev))
+
+    def near(self, groups, win: int = _NEAR) -> int | None:
+        """The page of the first place where a key of every group sits within win words of a key of the first group."""
+        pos = [sorted({i for k in g for i in self.at.get(k, [])}) for g in groups]
+        if not all(pos):
+            return None
+        for i in pos[0]:
+            if all(any(abs(j - i) <= win for j in p) for p in pos[1:]):
+                return self.page[i]
+        return None
 
     def _excl_context(self, start: int) -> bool:
         before = self.toks[max(0, start - _EXCL_CTX):start]
@@ -323,9 +418,15 @@ class _FullText:
                     return True
         return False
 
-    def holds(self, p: str, surgeries: bool, kind: str = "good", strict: bool = False) -> int | None:
+    def holds(self, p: str, surgeries: bool, kind: str = "good", strict: bool = False, parts: bool = True) -> int | None:
         pg = self._holds(p, surgeries, kind, strict)
         if pg is None and kind == "bad":
+            flat = " ".join(t.lower() for t in _drop_nuclear_war(_WORD.findall(p)))
+            pg = next((self.causes[k] for k in _causes(flat) if k in self.causes), None)
+        if pg is None and kind == "bad":
+            keys = {s for w in _item_words(p) for s in _stems(w)}
+            pg = next((g for trig, groups in _NEAR_TERMS if trig <= keys and (g := self.near(groups)) is not None), None)
+        if pg is None and kind == "bad" and parts:
             # An exclusion point that lists several causes ("חשיפה לקרינה מייננת, זיהום רדיואקטיבי, ... פסולת גרעינית",
             # Direct 220/01) is there when one of its causes is: Ayalon 529 §7.3 holds "זיהום רדיואקטיבי" and "פסולת
             # גרעינית" in other words around them. Only a cause of two words or more - one word ("תאונה") is everywhere.
@@ -346,7 +447,7 @@ class _FullText:
             return None
         if bad and len(ws) == 1 and len(ws[0]) < 4:  # one short word ("תום", "שכר") is everywhere
             return None
-        if strict and len(ws) == 1:  # "תגמולי ניתוח" is only "ניתוח": Clal 2670's prostate-surgery clause is not a surgery benefit
+        if strict and len(ws) == 1 and len(ws[0]) < _ONE_WORD_MIN:  # "תגמולי ניתוח" is only "ניתוח": Clal 2670's prostate-surgery clause is not a surgery benefit
             return None
         if surgeries and not bad and self.all_expenses and _EXPENSE_ITEM.search(p):
             return 0
@@ -381,6 +482,7 @@ def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
         near[o["t"]].add(o["f"])
     for i, d in enumerate(docs):
         d.pop("ft", None)
+        d.pop("fm", None)
         path = paths.get(d["id"])
         if not path or not path.exists():
             continue
@@ -388,22 +490,36 @@ def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
             full = _FullText([pg.get_text() for pg in pdf])
         surg = d["cat"].startswith("health.surgeries")
         pts = lambda e, q: ((e.get("qs") or {}).get(q) or {}).get("pts") or []  # noqa: E731
-        ft = {}
-        for q in (*_GOOD_LIST_QS, *_BAD_LIST_QS):
-            kind = "bad" if q in _BAD_LIST_QS else "good"
-            own = set(pts(d, q))
-            found = {}
-            for j in sorted(near[i]):
-                for p in pts(docs[j], q):
-                    if p in own or p in found:
-                        continue
-                    pg = full.holds(p, surg, kind, strict=kind == "good" and q != "base.covered_scope")
-                    if pg is not None:
-                        found[p] = pg
-            if found:
-                ft[q] = dict(sorted(found.items()))
+        ft, fm = {}, {}
+        for group, kind in ((_GOOD_LIST_QS, "good"), (_BAD_LIST_QS, "bad")):
+            # A point listed under another question of the same kind on the other side (an exclusion under "war and
+            # military" there, under "exclusions" here) is looked up too: the page looks a point up in the whole group.
+            own = {p for q in group for p in pts(d, q)}
+            seen: set[str] = set()
+            for q in group:
+                found, weak = {}, {}
+                for j in sorted(near[i]):
+                    for p in pts(docs[j], q):
+                        if p in own or p in seen:
+                            continue
+                        seen.add(p)
+                        pg = full.holds(p, surg, kind, strict=kind == "good" and q != "base.covered_scope")
+                        if pg is not None:
+                            found[p] = pg
+                        elif kind == "good":
+                            # Named in the wording but not in a cover clause (a "לא ייחשב" list, the exclusions): a mention.
+                            # Never by one of its parts: "מוות מניתוח ... או תוך 7 ימים" is not held by "תוך 7 ימים".
+                            pg = full.holds(p, surg, "bad", parts=False)
+                            if pg is not None:
+                                weak[p] = pg
+                if found:
+                    ft[q] = dict(sorted(found.items()))
+                if weak:
+                    fm[q] = dict(sorted(weak.items()))
         if ft:
             d["ft"] = ft
+        if fm:
+            d["fm"] = fm
 
 
 def _sha(text: str) -> str:
@@ -455,7 +571,23 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("pages", nargs="+", type=Path)
     p.add_argument("--check", action="store_true")
+    p.add_argument("--ft-only", type=Path, metavar="PDF_DIR",
+                   help="only recompute the full-text mentions (d.ft / d.fm) from the PDFs in PDF_DIR (the page's pdf/dN.pdf "
+                        "names, e.g. the polydata-review copy) - no database")
     args = p.parse_args()
+    if args.ft_only:
+        for page in args.pages:
+            html = page.read_text(encoding="utf-8")
+            m = _DATA_LINE.search(html)
+            data = json.loads(m.group(1))
+            before = [(d.get("ft"), d.get("fm")) for d in data["docs"]]
+            attach_full_text_mentions(data, {d["id"]: args.ft_only / Path(d["pdf"]).name for d in data["docs"]})
+            changed = sum(b != (d.get("ft"), d.get("fm")) for b, d in zip(before, data["docs"]))
+            print(f"{page}: full-text mentions changed in {changed}/{len(data['docs'])} documents")
+            if not args.check:
+                blob = json.dumps(data, ensure_ascii=False, separators=(", ", ": "))
+                page.write_text(html[: m.start(1)] + blob + html[m.end(1):], encoding="utf-8", newline="")
+        return
     init_db()
     for page in args.pages:
         html = page.read_text(encoding="utf-8")

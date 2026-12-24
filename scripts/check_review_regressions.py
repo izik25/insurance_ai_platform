@@ -29,6 +29,13 @@ Loads the page in Chromium (the review API stubbed), renders every listed append
      (#27 Menorah 709: surgeon fee, consumables, implants, tests in Ayalon 1329 / Clal 4055 / Direct 202/01 / Migdal / Phoenix 6784);
      the top "חריגים" row of #27 shows all its exclusions; Direct 62/03's loan-balance limit is the lender's share only, not a cap;
      no surgery appendix calls a consultation "פיצוי" (every PDF reimburses it up to a cap); Direct 216/02's diabetes cap cites page 3.
+ 14. Normalized full-text matching (2026-12-25), every appendix against all companies and against each one alone: no list line
+     shows "✓ אין ..." / "✗ אין" in a column whose own PDF names the line's subject (independent patterns over the PDF text -
+     breast CIS, Gleason, angiography, suicide / self-harm, terror, riots, nuclear fission / fusion, radiation ...; #23 Harel 541 vs
+     Direct 220/01 / Menorah 762, Migdal 2150, Phoenix 5630, Harel 466, Hachshara 178, Direct 92/01, surgery angiography); the
+     selected appendix is never green / "+" on a cover line a column names in its wording, nor its whole list cell green while a
+     parallel shown has the same cover (#23 Harel 541 15% beside Direct 220/01 15%); "כלול" never on a mention-only match (d.fm);
+     the "חריגים" row of "נקודה מול נקודה" shows the whole exclusions list (#27 Menorah 709: 11); no empty cell.
   9. Every cited page holds its quote: no citation that core.questions.evidence_page.moved_page would move to
      another page (text layer of the PDFs in --pdf-dir; a scanned page never counts against a citation).
 
@@ -326,6 +333,114 @@ JS_GUARD = r"""
 """
 
 
+# Check 14: a line's subject (pattern over the line's own texts) and the same subject in a PDF's text (pattern over the page text,
+# also read in reverse word order for PDFs whose Hebrew comes out reversed). Written apart from the matcher in
+# export_review_data.py, with word edges: "הפרעות" (disturbances) is not "פרעות", "בלתי הפיכה" (irreversible) is not a coup,
+# "צילום רנטגן" (a test) is not X-ray radiation.
+SUBJECTS = {
+    "riots": (r"פרעות|מהומות|התפרעות", r"(?<![א-ת])[ובלמ]?(פרעות|מהומות|התפרעות|התפרעויות)(?![א-ת])"),
+    "revolt": (r"מהפכה|מרד(?![א-ת])", r"(?<![א-ת])[ובלמ]?(מהפכה|מרד|התקוממות)(?![א-ת])"),
+    "sabotage": (r"(מעשה|מעשי|פעולת|פעולות|פעילות) חבלה|חבלני", r"(מעשה|מעשי|פעולת|פעולות|פעילות) ?חבלה|חבלני"),
+    "terror": (r"טרור|איבה", r"(?<![א-ת])[ובלהמ]?(טרור|איבה)(?![א-ת])"),
+    "fission": (r"ביקוע", r"ביקוע"),
+    "fusion": (r"היתוך", r"היתוך"),
+    "radioactive": (r"רדיואקטיב", r"רדיואקטיב"),
+    "xray": (r"רנטגן", r"(קרינת|קרני) ה?רנטגן"),
+    "ionizing": (r"קרינה מיי?ננת", r"קרינה ה?מיי?ננת"),
+    "nuclear_waste": (r"פסולת גרעינית", r"פסולת ה?גרעינית"),
+    "nonconv": (r"(לא|בלתי) קונבנציונ", r"(לא|בלתי) קונבנציונ"),
+    "suicide": (r"התאבד", r"התאבד"),
+    "selfharm": (r"פגיעה עצמית|חבלה עצמית|פציעה עצמית|חבלה במתכוון|פגיעה מכוונת",
+                 r"פגיעה עצמית|חבלה עצמית|פציעה עצמית|חבלה במתכוון|פגיעה מכוונת|עצמית במתכוון|עצמית מכוונת"),
+    "gleason": (r"(?i)gleason|גליסון", r"(?i)gleason|גליסון"),
+    "breast_cis": (r"(?i)(in situ|cis\b|situ).*שד|שד.*(in situ|cis\b|situ)",
+                   r"(?is)(in ?situ|\bcis\b|citu|situ)[^.]{0,60}(?<![א-ת])[הבו]?שד|(?<![א-ת])[הבו]?שד(?![א-ת])[^.]{0,60}(in ?situ|\bcis\b|citu|situ)"),
+    "angiography": (r"אנגיוגרפ", r"אנגיוגרפ"),
+    "recovery_days": (r"ימי החלמה", r"ימי החלמה|ימי הבראה"),
+    "surgery_death": (r"(מוות|פטירה|נפטר).*ניתוח",
+                      r"(מוות|פטירה|נפטר|מותו)[^.]{0,40}ניתוח|ניתוח[^.]{0,40}(מוות|פטירה|נפטר|מותו)"),
+}
+
+
+def pdf_subjects(data: dict, pdf_dir: Path | None) -> list[dict]:
+    """Per document: {subject: first page} of the SUBJECTS its PDF text names."""
+    out = []
+    for d in data["docs"]:
+        path = pdf_dir / d["pdf"].split("/")[-1] if pdf_dir else None
+        found: dict[str, int] = {}
+        if path and path.exists():
+            pages = [re.sub(r"\s+", " ", re.sub(r"[\u0591-\u05C7]", "", p.get_text())) for p in fitz.open(path)]
+            # A page whose Hebrew comes out spelled backwards is read backwards - and only such a page ("הביאו" backwards is
+            # "ואיבה", Menorah 689 p.6 / Migdal 541108103 p.7).
+            common = {"של", "את", "על", "או", "לא", "כל", "עם", "אם", "הביטוח", "המבוטח", "ביטוח", "פוליסה", "הפוליסה", "סעיף", "לפי"}
+            for n, text in enumerate(pages):
+                ws = re.findall(r"[א-ת]+", text)
+                if sum(w[::-1] in common for w in ws) > sum(w in common for w in ws):
+                    pages[n] = " ".join(w[::-1] for w in reversed(text.split(" ")))
+            for k, (_, rx) in SUBJECTS.items():
+                for n, text in enumerate(pages, 1):
+                    if re.search(rx, text):
+                        found[k] = n
+                        break
+        out.append(found)
+    return out
+
+
+JS_FULLTEXT = r"""
+([SUBJ, pdfs]) => {
+  const bad = { none: [], green: [], wholeGreen: [], kalul: [], pts: [], empty: [] };
+  const R = Object.entries(SUBJ).map(([k, [l]]) => [k, new RegExp(l.replace("(?i)", ""), l.startsWith("(?i)") ? "i" : "")]);
+  const MENT = /^(נזכר|כלול)/;
+  for (const d of ORDER) {
+    const all = sortCos(d, Object.keys(COS).filter(c => c !== d.coId && findOutcome(d, c))); if (!all.length) continue;
+    for (const cs of [all, ...all.map(c => [c])]) {
+      showCompare(d, cs);
+      const ov = document.getElementById("compare").querySelectorAll("article.panel")[1]; if (!ov) continue;
+      const view = cs === all ? "all" : COS[cs[0]];
+      const heads = ["sel", ...cs], left = heads.map(() => 0); let label = "", group = null;
+      [...ov.querySelectorAll("table.sum tr")].slice(1).forEach(tr => {
+        if (tr.classList.contains("grp")) return;
+        const th = tr.querySelector("th[scope=row]"); if (th) { label = th.textContent; group = TOPICS.find(x => x.l === label); }
+        const tds = [...tr.querySelectorAll("td")], row = []; let col = 0;
+        tds.forEach(c => { while (col < heads.length && left[col] > 0) col++; const rs = Number(c.getAttribute("rowspan") || 1); if (rs > 1) left[col] = rs;
+          const t = c.cloneNode(true); t.querySelectorAll("details").forEach(x => x.remove()); row.push({ td: c, k: col, t: t.textContent.replace(/\s+/g, " ").trim() }); col++; });
+        left.forEach((v, k) => { if (v > 0) left[k] = v - 1; });
+        tds.forEach(c => { if (!c.textContent.trim() && !c.querySelector("details, a, button")) bad.empty.push(`#${d.no} (${view}) "${label}"`); });
+        if (cs === all && !tr.classList.contains("sub") && tr.classList.contains("in-pts") && label === "חריגים") {
+          const need = ((d.qs || {})["base.exclusions"] || { pts: [] }).pts.length, n = tr.querySelectorAll("td.c0 li").length;
+          if (n < need) bad.pts.push(`#${d.no} "נקודה מול נקודה" חריגים: ${n} of ${need} exclusions`);
+        }
+        if (!tr.classList.contains("sub")) return;
+        const key = row.filter(x => !/^(✓|✗|נזכר|כלול|—|לא מפורט|לפי התנאים|חסר במסמך)/.test(x.t)).map(x => x.t).join(" | ");
+        const ks = R.filter(([k, re]) => re.test(key)).map(([k]) => k);
+        row.forEach(x => {
+          if (!/^(✓ אין|✗ אין)/.test(x.t) || !ks.length) return;
+          const doc = x.k ? (findOutcome(d, heads[x.k]) || {}).cand : d; if (!doc) return;
+          const hit = ks.filter(k => pdfs[docs.indexOf(doc)][k] != null);
+          if (hit.length) bad.none.push(`#${d.no} (${view}) "${label}" ${doc.co} ${doc.num}: "${x.t}" opposite "${key.slice(0, 70)}" - its PDF p.${pdfs[docs.indexOf(doc)][hit[0]]} (${hit[0]})`);
+        });
+        const good = group && group.adv && group.adv.list === "good";
+        if (good && row.some(x => MENT.test(x.t))) {
+          const c0 = row.find(x => x.k === 0);
+          if (c0 && (c0.td.classList.contains("adv") || c0.td.querySelector(".plus"))) bad.green.push(`#${d.no} (${view}) "${label}": green on "${c0.t.slice(0, 50)}" though a column names it`);
+        }
+        /* "כלול" only from a cover-clause match: never where the column's d.fm alone holds the line */
+        row.forEach(x => { if (/^כלול/.test(x.t) && x.td.dataset.ment === "fm") bad.kalul.push(`#${d.no} (${view}) "${label}" col ${x.k}: "כלול" on a mention-only match`); });
+      });
+      /* whole list cell of the selected appendix green while a shown parallel has the same cover (yes / no) */
+      ov.querySelectorAll("tr.tail").forEach(tr => { const c0 = tr.querySelector("td.c0"); if (!c0 || !c0.classList.contains("adv")) return;
+        let th = tr; while (th && !th.querySelector("th[scope=row]")) th = th.previousElementSibling;
+        const tp = th && TOPICS.find(x => x.l === th.querySelector("th[scope=row]").textContent); if (!tp || !tp.adv || !tp.adv.has || tp.adv.list !== "good") return;
+        const has = x => { const sh = ((x.qs || {})[tp.q[0]] || {}); return sh.has; };
+        if (has(d) === true && cs.some(c => { const r = findOutcome(d, c); return r && has(r.cand) === true; }) && c0.title === "יתרון מול הנספחים המקבילים")
+          bad.wholeGreen.push(`#${d.no} (${view}) "${tp.l}": whole cell green beside a parallel with the same cover`); });
+    }
+  }
+  return bad;
+}
+"""
+
+
 def open_page(p, html: str):
     browser = p.chromium.launch()
     page = browser.new_page()
@@ -428,6 +543,9 @@ def main() -> int:
         fails["11 final QA (partial lists, client items)"] = r["final"] + page.evaluate(JS_FINAL)
         fails["12 PDF audit 2026-12-24 (cover items, exclusions, mortgage cap, consultation, citation)"] = page.evaluate(JS_AUDIT)
         fails["13 global guardrails 2026-12-24 (full-text mentions, nuclear≠war, no green on same / worse, fact page)"] = page.evaluate(JS_GUARD)
+        ft = page.evaluate(JS_FULLTEXT, [SUBJECTS, pdf_subjects(data, args.pdf_dir if args.pdf_dir.exists() else None)])
+        fails["14 normalized full-text matching 2026-12-25 (no false none, no green on a mention, full exclusions in points)"] = (
+            ft["none"] + ft["green"] + ft["wholeGreen"] + ft["kalul"] + ft["pts"] + ft["empty"])
         fails["page errors"] = r["errors"] + errors
         aig = next(d for d in docs if d["num"] == "AIG-SURGERY-IL-SHABAN-DEDUCTIBLE-2023.09")
         if aig["fpFull"].get("qualifying_period_days") != 90:
