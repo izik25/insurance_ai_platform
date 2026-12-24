@@ -189,8 +189,11 @@ details.full > div { font-size: .85rem; margin-top: 4px; white-space: pre-line; 
 @media (max-width: 600px) {
   .panel { padding: 12px; }
   .sum td { min-width: 150px; }
-  .sum .c0 { min-width: 116px; }
-  .sum th[scope=row], .sum tr:first-child th:first-child { min-width: 68px; max-width: 80px; font-size: .78rem; padding-inline: 6px; }
+  /* Narrow screens (2026-12-24, 390px): topic column + sticky selected column left ~64px for the companies, cutting them off;
+     only the topic column stays sticky, the selected appendix scrolls with the companies. */
+  .sum .c0 { min-width: 116px; position: static; box-shadow: none; }
+  .sum td.c0.adv { box-shadow: inset 3px 0 0 var(--ok); }
+  .sum th[scope=row], .sum tr:first-child th:first-child { min-width: 68px; max-width: 90px; font-size: .78rem; padding-inline: 6px; }
   .sum td, .sum th { font-size: .86rem; }
 }
 /* Client view: no QA marks, verifier notes or technical chips; page links stay, small and quiet. */
@@ -733,7 +736,7 @@ const winOf = (res, n, i) => { if (i) return res(i) === "b"; const rs = Array.fr
 /* The topic column's width, as the selected column's sticky offset (RTL: both stick on the right while the companies scroll). */
 function stickyCols(t) {
   const h = t.querySelector("tr > th"); if (!h) return;
-  const set = () => { const w = h.getBoundingClientRect().width; if (w) t.style.setProperty("--c0-off", `${w}px`); };
+  const set = () => { const w = h.getBoundingClientRect().width; if (w) t.style.setProperty("--c0-off", `${w}px`); };  /* unused when .c0 is static (<= 600px) */
   if (window.ResizeObserver) new ResizeObserver(set).observe(h); else addEventListener("resize", set);
   requestAnimationFrame(set);
 }
@@ -786,7 +789,14 @@ function summaryTable(ds, heads, opts = {}) {
     allTopics();
   } else opts.sections.forEach(sec => {
     buf = document.createDocumentFragment(); rowCls = sec.acc ? "sec-full" : `in-${sec.k}`;
-    (sec.items || []).forEach(it => it.g ? group(it.g) : it.tp ? (topicRows(it.tp) || []).forEach(add) : preRow(it));
+    let pend = null;
+    (sec.items || []).forEach(it => {
+      if (it.g) { pend = it.g; return; }
+      const rows = it.tp ? topicRows(it.tp) : null;
+      if (it.tp && !rows) return;
+      if (pend) { group(pend); pend = null; }
+      it.tp ? rows.forEach(add) : preRow(it);
+    });
     if (sec.topics) allTopics();
     const body = buf; buf = null; rowCls = "";
     if (![...body.children].some(tr => !tr.classList.contains("grp"))) return;
@@ -1396,11 +1406,14 @@ function overview(doc, results) {
   const EXCL = /חריג|סייג/;
   const difL = new Set(dif.map(p => p.l));
   const excl = [...dif.filter(p => !p.span && EXCL.test(p.l)), ...pre.filter(p => !p.qa && EXCL.test(p.l) && !difL.has(p.l))];
-  const core = [{ tp: TP("מסלול / שכבת הכיסוי") }, { tp: TP("סכום ביטוח") }, { tp: TP("תקרות") }, { tp: TP("השתתפות עצמית") }, { tp: TP("תקופת אכשרה") },
-    ...pre.filter(p => p.l === "מנגנון תשלום"), { tp: TP("תקופת הישרדות") },
+  /* "תגמול" spelled out in the core block (2026-12-24): benefit type (פיצוי / שיפוי), sum, cap and payment mechanism - the same
+     extracted rows as in "פירוט מלא", each shown only when an appendix has it; a sub-heading only above rows that exist. */
+  const core = [{ tp: TP("מסלול / שכבת הכיסוי") },
+    { g: "תגמול" }, { tp: TP("סוג תגמול") }, { tp: TP("סכום ביטוח") }, { tp: TP("תקרות") }, ...pre.filter(p => p.l === "מנגנון תשלום"),
+    { g: "השתתפות, תקופות וחריגים" }, { tp: TP("השתתפות עצמית") }, { tp: TP("תקופת אכשרה") }, { tp: TP("תקופת הישרדות") },
     ...(excl.length ? excl : [{ l: "חריגים מהותיים", span: true, cell: () => el("span", { class: "muted", text: ds.some(lacksCore) ? "לא ניתן להשוות – חסר במסמך (גילוי נאות / תמצית)" : "אין הבדל מהותי בחריגים מול הנספחים שנבחרו (הרשימה המלאה ב\"פירוט מלא\")" }) }])];
   const table = summaryTable(ds, heads, { cos: [doc.coId, ...results.map(r => r.coId)], fullOpen: VIEW.fullOpen, onFull: open => { VIEW.fullOpen = open; }, sections: [
-    { k: "core", title: "6 הפרמטרים המרכזיים", items: core },
+    { k: "core", title: "פרמטרים מרכזיים", items: core },
     { k: "diff", title: "הבדלים מהותיים", items: dif },
     { k: "pts", title: "סיכום ההשוואה: נקודה מול נקודה", items: pre },
     { k: "full", title: "פירוט מלא: נושא מול נושא", acc: true, topics: true },
