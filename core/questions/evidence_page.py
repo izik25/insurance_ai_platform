@@ -73,14 +73,70 @@ def moved_page(page: int, quote: str | None, page_texts: list[str]) -> int | Non
     return None
 
 
-def checked_page(page: int | None, quote: str | None, page_texts: list[str]) -> int | None:
-    """The page to save: inside the PDF it stands unless the quote is clearly on another page; past the end it is
-    located from the quote, else None."""
+# A figure of the answer: a number with its unit (or an age) - not a section number ("4 תקופת אכשרה", "8.1").
+_FIG = re.compile(r'(?:גיל\s*)?(\d[\d,]*(?:\.\d+)?)\s*(?=%|₪|ש["״]ח|ימים|יום|חודשים|חודש|שנים|שנה|שבועות|שבוע)|גיל\s*(\d+)')
+_DIGITS = re.compile(r"\d[\d,]*(?:\.\d+)?")
+
+
+def _figures(text: str | None) -> set[str]:
+    return {(m.group(1) or m.group(2)).replace(",", "") for m in _FIG.finditer(text or "")}
+
+
+def _word_set(text: str) -> set[str]:
+    """The page's words, each also spelled backwards: some PDF pages come out with every Hebrew word reversed
+    (Migdal 2350 page 4: "תהרשכא תפוקת")."""
+    raw = re.findall(r"[\u05D0-\u05EA]{3,}", text or "")
+    return {w.translate(_FINAL) for w in raw} | {w[::-1].translate(_FINAL) for w in raw}
+
+
+# Only the single-figure period questions (qualifying / waiting / survival): tried on every answer of the review page, the rule
+# moved 39 citations of multi-clause answers (caps, renewal, exclusion lists), where a quote's figure clause is one of several.
+_FACT_QUESTIONS = re.compile(r"^base\.(qualifying|waiting|survival)_period_(details|exists)$")
+
+
+def fact_page(page: int, answer: str | None, quote: str | None, page_texts: list[str], question_id: str | None = None) -> int | None:
+    """The page of the clause that holds the answer's figure, when the quote stitches clauses from several pages and the
+    cited page does not hold it; None = the cited page stands.
+
+    Global guardrails 2026-12-24 (#32 Migdal 2350 transplants): "תקופת האכשרה היא 90 ימים" cited page 1, where the quote's
+    first clause - the general definition of a qualifying period - is; the 90 days are in §4 on page 4 (a page whose Hebrew
+    words come out reversed, so moved_page's word pairs do not see it). Only a quote clause carrying a figure of the answer
+    (a number with its unit) counts. A page is a candidate when it prints that number and holds half the clause's words; the
+    citation moves only when the cited page is not one, and exactly one page is clearly the best."""
+    want = _figures(answer)
+    if question_id is not None and not _FACT_QUESTIONS.match(question_id):
+        return None
+    if not want or not 1 <= page <= len(page_texts):
+        return None
+    nums = [{n.replace(",", "") for n in _DIGITS.findall(t or "")} for t in page_texts]
+    sets = [_word_set(t) for t in page_texts]
+    found = set()
+    for f in _CLAUSES.split(quote or ""):
+        fig = _figures(f) & want or {n.replace(",", "") for n in _DIGITS.findall(f)} & want
+        words = set(_words(f))
+        if not fig or len(words) < 4:
+            continue
+        sc = [len(words & s) / len(words) if fig & nums[k] else 0.0 for k, s in enumerate(sets)]
+        if sc[page - 1] >= 0.4:
+            return None  # the cited page holds a clause with the answer's figure
+        best = max(sc)
+        if best >= 0.5 and sc.count(best) == 1 and best - sc[page - 1] >= 0.25:
+            found.add(sc.index(best) + 1)
+    return found.pop() if len(found) == 1 else None
+
+
+def checked_page(page: int | None, quote: str | None, page_texts: list[str], answer: str | None = None,
+                 question_id: str | None = None) -> int | None:
+    """The page to save: inside the PDF it stands unless the quote is clearly on another page - or the clause with the
+    answer's figures is (fact_page); past the end it is located from the quote, else None."""
     n = len(page_texts)
     if page is None:
         return None
     if n == 0:  # page count unknown: only an impossible page is dropped
         return page if page >= 1 else None
     if 1 <= page <= n:
-        return moved_page(page, quote, page_texts) or page
+        page = moved_page(page, quote, page_texts) or page
+        if question_id is None or answer is None:
+            return page
+        return fact_page(page, answer, quote, page_texts, question_id) or page
     return locate_page(quote, page_texts)

@@ -21,6 +21,10 @@ Loads the page in Chromium (the review API stubbed), renders every listed append
      final fixes 2026-12-24: #11 has no "פיצויים חד-פעמיים" row and no death payment in its hospitalization row, and no
      uniform transplant policy shows "✗ אין" in "מה מכוסה" against AIG's transplant disclosure; Menorah 128's cover items
      never sit opposite an unrelated Migdal / Phoenix item.
+ 13. Global guardrails (2026-12-24): a list point a column's own PDF holds is never "✓ אין חריג כזה" / "✗ אין" there (#23 Harel
+     541 riots / pre-existing, Ayalon 529 and Direct 220/01 drugs / suicide / nuclear, Clal 2670 breast CIS); Direct 220/01's
+     "חומר גרעיני מלחמתי" is never a war exclusion; no green / red on a line all columns share (#32 Migdal); Harel 541's 15%
+     early cancer is never green against 20%; Migdal 2350's qualifying period cites page 4.
  12. Clause-by-clause PDF audit (2026-12-24): a "מה מכוסה" item a parallel's PDF lists word for word is never "✗ אין" / green
      (#27 Menorah 709: surgeon fee, consumables, implants, tests in Ayalon 1329 / Clal 4055 / Direct 202/01 / Migdal / Phoenix 6784);
      the top "חריגים" row of #27 shows all its exclusions; Direct 62/03's loan-balance limit is the lender's share only, not a cap;
@@ -45,7 +49,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from core.questions.evidence_page import moved_page  # noqa: E402
+from core.questions.evidence_page import fact_page, moved_page  # noqa: E402
 DEFAULT_PAGE = ROOT / "frontend" / "public" / "review.html"
 DEFAULT_PDFS = ROOT.parent.parent / "polydata-review" / "pdf"
 
@@ -272,6 +276,55 @@ JS_RENDER = r"""
 }
 """
 
+JS_GUARD = r"""
+() => {
+  /* Global comparison guardrails (client, 2026-12-24) - every compare view, every list line. */
+  const bad = [];
+  const num = (d, c) => c === "sel" ? d : (findOutcome(d, c) || {}).cand;
+  const isD = (x, co, n) => x && x.coId === co && x.num === n;
+  const RULES = [
+    /* 1. never "✓ אין חריג כזה" where the PDF has the exclusion (#23 Harel 541 §8.1 / §8.8, Ayalon 529 §7.1-7.3, Direct 220/01 §7.2.1-7.2.3) */
+    { co: "harel", n: "541", row: /^חריג/, key: /פרעות|מהומות|מרד|מהפכה|מצב רפואי קודם|מחלה קודמת/, mark: /^✓ אין/ },
+    { co: "ayalon", n: "529", row: /^חריג/, key: /סמים|התאבד|גרעיני|ביקוע|היתוך|רדיואקטיבי/, mark: /^✓ אין/ },
+    /* (Direct 220/01 has no weapons exclusion - only nuclear radiation / material: "✓" opposite "נשק לא קונבנציונלי" is right) */
+    { co: "directinsurance", n: "220/01", row: /^חריג/, key: /סמים|התאבד|גרעיני|ביקוע|היתוך|רדיואקטיבי/, not: /נשק/, mark: /^✓ אין/ },
+    /* ... nor "✗ אין" on a cover it has (Clal 2670 breast CIS §2.2.1, 15% up to 50,000 ₪) */
+    { co: "clal", n: "2670", row: /סרטן מוקדם|אירועים מכוסים|הרחבות/, key: /in situ.*(שד|השד)|(שד|השד).*in situ/i, mark: /^✗ אין/ },
+    /* 2. "חומר גרעיני מלחמתי" is not a war exclusion: Direct 220/01 never "נזכר" opposite "פעולה מלחמתית / משטרתית" */
+    { co: "directinsurance", n: "220/01", row: /^חריג/, key: /פעולה מלחמתית|בפעולה מלחמתית|פעולה משטרתית/, mark: /^(נזכר|כלול)/ },
+  ];
+  for (const d of ORDER) {
+    const cs = sortCos(d, Object.keys(COS).filter(c => c !== d.coId && findOutcome(d, c))); if (!cs.length) continue;
+    showCompare(d, cs);
+    const ov = document.getElementById("compare").querySelectorAll("article.panel")[1]; if (!ov) continue;
+    const heads = ["sel", ...cs], left = heads.map(() => 0); let label = "";
+    [...ov.querySelectorAll("table.sum tr")].slice(1).forEach(tr => {
+      const th = tr.querySelector("th"); if (th) label = th.textContent;
+      const tds = [...tr.querySelectorAll("td")], row = []; let col = 0;
+      tds.forEach(c => { while (col < heads.length && left[col] > 0) col++; const rs = Number(c.getAttribute("rowspan") || 1); if (rs > 1) left[col] = rs;
+        const t = c.cloneNode(true); t.querySelectorAll("details").forEach(x => x.remove()); row.push({ td: c, k: col, t: t.textContent.replace(/\s+/g, " ").trim() }); col++; });
+      left.forEach((v, k) => { if (v > 0) left[k] = v - 1; });
+      if (!tr.classList.contains("sub")) return;
+      const key = row.map(x => x.t).filter(t => !/^(✓|✗|נזכר|כלול|—|לא מפורט|לפי התנאים|חסר במסמך)/.test(t)).join(" | ");
+      RULES.forEach(R => { if (!R.row.test(label) || !R.key.test(key) || R.not && R.not.test(key)) return;
+        row.forEach(x => { if (isD(num(d, heads[x.k]), R.co, R.n) && R.mark.test(x.t)) bad.push(`#${d.no} "${label}" ${COS[R.co]} ${R.n}: "${x.t.slice(0, 30)}" opposite "${key.slice(0, 60)}"`); }); });
+      /* 3. no green on a line every column shows in the same words (#32 Migdal "השתלה רק לפי חוק השתלת איברים") */
+      if (row.length === heads.length && row.every(x => x.t === row[0].t) && row.some(x => x.td.classList.contains("adv") || x.td.querySelector(".plus, .minus")))
+        bad.push(`#${d.no} "${label}": green / red on a line all columns share ("${row[0].t.slice(0, 50)}")`);
+    });
+    /* 3. the selected appendix is never green on early cancer when a parallel pays a higher rate (#23 Harel 541 15% vs Ayalon / Migdal 20%) */
+    if (d.coId === "harel" && d.num === "541") ov.querySelectorAll("tr").forEach(tr => {
+      const th = tr.querySelector("th[scope=row]"); if (!th || !/סרטן מוקדם/.test(th.textContent) || tr.classList.contains("sub")) return;
+      const c0 = tr.querySelector("td.c0"); if (c0 && c0.classList.contains("adv")) bad.push(`#${d.no} "${th.textContent}": Harel 541 (15%) green against 20%`);
+    });
+  }
+  /* 4. Migdal 2350 transplants: the 90-day qualifying period cites §4 on page 4 */
+  const m = docs.find(x => x.coId === "migdal" && x.cat === "health.transplants");
+  const q = m.qa["base.qualifying_period_details"]; if (!q || q[3] !== 4) bad.push(`Migdal ${m.num} qualifying period cites page ${q && q[3]}, expected 4`);
+  return bad;
+}
+"""
+
 
 def open_page(p, html: str):
     browser = p.chromium.launch()
@@ -331,7 +384,7 @@ def check_quote_pages(data: dict, pdf_dir: Path | None) -> list[str]:
         texts = [p.get_text() for p in fitz.open(path)]
         for q, a in d["qa"].items():
             if a[0] == "FOUND" and a[2] and a[3] and 1 <= a[3] <= len(texts):
-                new = moved_page(a[3], a[2], texts)
+                new = moved_page(a[3], a[2], texts) or fact_page(a[3], a[1], a[2], texts, q)
                 if new:
                     bad.append(f"{d['co']} {d['num']} {q}: quote on page {new}, cited {a[3]}")
     return bad
@@ -374,6 +427,7 @@ def main() -> int:
         fails["10 blank / unknown-green / payment / diff 'זהה'"] = r["round2"]
         fails["11 final QA (partial lists, client items)"] = r["final"] + page.evaluate(JS_FINAL)
         fails["12 PDF audit 2026-12-24 (cover items, exclusions, mortgage cap, consultation, citation)"] = page.evaluate(JS_AUDIT)
+        fails["13 global guardrails 2026-12-24 (full-text mentions, nuclear≠war, no green on same / worse, fact page)"] = page.evaluate(JS_GUARD)
         fails["page errors"] = r["errors"] + errors
         aig = next(d for d in docs if d["num"] == "AIG-SURGERY-IL-SHABAN-DEDUCTIBLE-2023.09")
         if aig["fpFull"].get("qualifying_period_days") != 90:

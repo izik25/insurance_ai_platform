@@ -53,3 +53,31 @@ def test_unknown_page_count_keeps_a_possible_page() -> None:
     assert checked_page(4, "x", []) == 4
     assert checked_page(0, "x", []) is None
     assert checked_page(None, "x", PAGES) is None
+
+
+# Global guardrails 2026-12-24 (#32 Migdal 2350): the quote joins the definition (page 1) and §4 (page 4, Hebrew words
+# printed reversed); the answer's figure "90 ימים" is in §4, so the citation is page 4.
+FACT_PAGES = [
+    "הגדרות תקופת אכשרה תקופה המתחילה בתאריך הצטרפות המבוטח לתכנית הביטוח והמסתיימת בתום התקופה שצוינה לכל כיסוי",
+    "כיסוי השתלות סכום הביטוח",
+    "סכום פיצוי חד פעמי",
+    "4 תקופת אכשרה " + " ".join(w[::-1] for w in "תקופת האכשרה לכיסוי השתלות וטיפולים מיוחדים מחוץ לישראל תהיה".split()) + " 90 יום למעט תאונה",
+]
+FACT_QUOTE = ("תקופה המתחילה בתאריך הצטרפות המבוטח לתכנית הביטוח והמסתיימת בתום התקופה שצוינה לכל כיסוי\n"
+              "תקופת האכשרה לכיסוי השתלות וטיפולים מיוחדים מחוץ לישראל תהיה 90 יום למעט אם מקרה הביטוח נגרם בשל תאונה")
+
+
+def test_fact_page_moves_to_the_clause_with_the_answer_figure() -> None:
+    answer = "תקופת האכשרה היא 90 ימים מתאריך הצטרפות המבוטח"
+    assert checked_page(1, FACT_QUOTE, FACT_PAGES, answer, "base.qualifying_period_details") == 4
+
+
+def test_fact_page_only_for_period_questions_and_with_an_answer() -> None:
+    answer = "תקופת האכשרה היא 90 ימים מתאריך הצטרפות המבוטח"
+    assert checked_page(1, FACT_QUOTE, FACT_PAGES, answer, "base.cap_exists") == 1
+    assert checked_page(1, FACT_QUOTE, FACT_PAGES) == 1
+
+
+def test_fact_page_keeps_a_page_that_prints_the_figure() -> None:
+    pages = [FACT_PAGES[0] + " תקופת האכשרה לכיסוי השתלות וטיפולים מיוחדים מחוץ לישראל תהיה 90 יום", *FACT_PAGES[1:]]
+    assert checked_page(1, FACT_QUOTE, pages, "אכשרה 90 ימים", "base.qualifying_period_details") == 1

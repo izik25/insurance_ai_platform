@@ -226,49 +226,84 @@ def rebuild(data: dict) -> dict:
     return data
 
 
-# ---------- cover items the other appendix's full text holds (PDF audit, 2026-12-24) ----------
-# The page lines up "מה מכוסה" (and the other cover lists) point by point; a point the other side's extracted
-# answers did not list showed "✗ אין" there and green "יש רק כאן" here - though the other PDF lists it word for
-# word (#27 Menorah 709: "שכר מנתח", "ציוד מתכלה", "שתלים", "בדיקות שבוצעו כחלק מהניתוח" in all five parallels).
-# d.ft {question: [points]}: every cover point of a parallel appendix that this appendix's own PDF text holds (its words close together,
-# no negation beside them), or that its "all medical expenses of the surgery" clause covers. The page shows
-# "כלול / נזכר בנוסח המלא" there, never "✗ אין" / green. Same word rules as the page (words / stems in review.html).
-# "מה מכוסה" only: in disease lists (covered events, early cancer) a name the other PDF holds is often inside a definition
-# or an exclusion ("לא ייחשב סרטן: ... דיספלזיה"), so there a word match does not say it is covered.
-_GOOD_LIST_QS = ("base.covered_scope",)
+# ---------- list points the other appendix's full text holds (PDF audit 2026-12-24, global the same day) ----------
+# The page lines up the list rows (cover, covered events, extensions, early cancer, exclusions, limitations, war) point by
+# point; a point the other side's extracted answers did not list showed "✗ אין" / "✓ אין חריג כזה" there and green / red
+# "יש רק כאן" here - though the other PDF has it word for word (#27 Menorah 709: "שכר מנתח", "ציוד מתכלה" in all five
+# parallels; #23 Harel 541: riots §8.1 and pre-existing condition §8.8 on page 4, Ayalon 529 drugs / suicide / nuclear
+# §7.1-7.3, Direct 220/01 §7.2.1-7.2.3, Clal 2670 breast CIS §2.2.1).
+# d.ft {question: {point: page}}: every point of a parallel appendix (same category or a judged pair) that this appendix's own
+# PDF text holds - its words close together - and the page where they are. The page shows "כלול / נזכר בנוסח המלא" /
+# "נזכר בנוסח המלא · עמוד N" there, never "✗ אין" / "✓ אין חריג כזה" / green / red. A mention is not a verdict (the clause can
+# be a definition or a "לא ייחשב" list), so it only takes the false "none" away; it never marks a side better.
+# Same word rules as the page (words / stems in review.html).
+_GOOD_LIST_QS = ("base.covered_scope", "base.covered_events", "base.extensions_exist",
+                 "critical_illness.partial_states_covered", "base.exceptions_to_exceptions")
+_BAD_LIST_QS = ("base.exclusions", "base.limitations", "base.accident_war_military_exclusions")
 _STOPW = set("של את על או עם לא אין כל גם רק אם עד מן בין לפי כמו אשר למעט כולל ללא הוא היא זה זו יש קיים קיימת מקרה מקרי "
              "ביטוח הביטוח המבוטח מבוטח תקופת תקופה פוליסה הפוליסה נספח הנספח כיסוי הכיסוי תגמול תגמולי סכום לאחר לפני "
              "במקרה בגין עקב".split())
+# An exclusion point names its subject; "חריג" / "מוחרג" / "אלא אם" say nothing about which clause it is.
+_BAD_STOPW = set("חריג חריגי חריגים החריג מוחרג מוחרגת מוחרגים מוחרגות סייג סייגים אלא".split())
 _FINAL = str.maketrans("םןץףך", "מנצפכ")
 _WORD = re.compile(r"[\u05D0-\u05EAa-zA-Z0-9]+")
 # ...nor what the insured owes: "מיסים והיטלים ... בעל הפוליסה חייב בתשלום" (AIG / Menorah 128) is not a cover.
 _NEG_WORDS = {"לא", "אין", "אינו", "אינה", "אינם", "למעט", "חריג", "חריגים", "החריגים", "מוחרג", "מוחרגים", "חייב", "חייבים"}
 _WINDOW = 12
+# Exclusion clauses: two-column PDFs interleave the columns line by line (Harel 541 §8.1: "במהפכה, / משטרתית, / מלחמתית,").
+_WINDOW_BAD = 24
+# A disease name inside "לא ייחשב / לא יכלול ..." or under the exclusions heading is not a cover (early cancer, covered events).
+_EXCL_CTX = 30
+_EXCL_HEAD = {"חריגים", "החריגים", "סייגים", "הסייגים"}
+_EXCL_VERB = re.compile(r"^(ייחשב|יחשב|ייחשבו|יחשבו|תחשב|תיחשב|יכלול|יכללו|ייכלל|יכלל|תכלול|יכוסה|יכוסו|ישולם)$")
 # A surgery cover that pays "all the medical expenses needed for the surgery" covers each expense item of it.
 _ALL_EXPENSES = re.compile(r"כל ההוצאות הרפואיות|את כל ההוצאות")
 # The coverage layer ("משלים שב"ן", "שקל ראשון") is its own row (tier), never a cover item found in a wording.
 _LAYER_ITEM = re.compile(r'שב["״]?ן|משלים|שקל ראשון')
 _EXPENSE_ITEM = re.compile(r"שכר (מנתח|רופא|מרדים)|רופא מרדים|חדר ניתוח|ציוד מתכלה|שתלים|תרופות|בדיקות")
+# "חומר גרעיני מלחמתי" (Direct 220/01 §7.2.3) is nuclear material, not war: the adjective never counts as a war word.
+_NUCLEAR = re.compile(r"^ה?גרעיני(ת|ים|ות)?$")
+_PARTS = re.compile(r"\s*[,;/]\s*|\s+או\s+")
+_WAR_ADJ = re.compile(r"^ה?מלחמתי(ת|ים|ות)?$")
 
 
 def _stems(w: str) -> list[str]:
-    w = w.translate(_FINAL)
+    w = w.translate(_FINAL).lower()
     v = [w[:4]]
     if len(w) > 4 and w[0] in "והבלמשכ":
         v.append(w[1:5])
     return v
 
 
-def _item_words(p: str) -> list[str]:
-    return list(dict.fromkeys(w for w in _WORD.findall(p) if len(w) > 1 and w not in _STOPW))
+def _item_words(p: str, bad: bool = False) -> list[str]:
+    stop = _STOPW | _BAD_STOPW if bad else _STOPW
+    return list(dict.fromkeys(w for w in _drop_nuclear_war(_WORD.findall(p)) if len(w) > 1 and w not in stop))
+
+
+def _drop_nuclear_war(toks: list[str]) -> list[str]:
+    """'מלחמתי' right after (or, reversed Hebrew, right before) 'גרעיני' is part of 'nuclear material', not a war word."""
+    out = list(toks)
+    for i, t in enumerate(toks):
+        if _WAR_ADJ.match(t) or _WAR_ADJ.match(t[::-1]):
+            near = toks[max(0, i - 2):i] + toks[i + 1:i + 3]
+            if any(_NUCLEAR.match(n) or _NUCLEAR.match(n[::-1]) for n in near):
+                out[i] = "_"
+    return out
 
 
 class _FullText:
-    """One PDF's words in reading order; each position also as the word spelled backwards (a page whose Hebrew
-    comes out reversed, Migdal 2360: "חתנמ רכש")."""
+    """One PDF's words in reading order, with their page; each position also as the word spelled backwards (a page whose
+    Hebrew comes out reversed, Migdal 2360: "חתנמ רכש")."""
 
-    def __init__(self, text: str) -> None:
-        toks = _WORD.findall(text)
+    def __init__(self, pages: list[str]) -> None:
+        toks: list[str] = []
+        self.page: list[int] = []
+        for n, text in enumerate(pages, 1):
+            t = _WORD.findall(text)
+            toks += t
+            self.page += [n] * len(t)
+        toks = _drop_nuclear_war(toks)
+        self.toks = toks
         self.neg = [t in _NEG_WORDS or t[::-1] in _NEG_WORDS for t in toks]
         self.at: dict[str, list[int]] = {}
         for i, t in enumerate(toks):
@@ -278,21 +313,58 @@ class _FullText:
         rev = " ".join(t[::-1] for t in reversed(toks))
         self.all_expenses = bool(_ALL_EXPENSES.search(flat) or _ALL_EXPENSES.search(rev))
 
-    def holds(self, p: str, surgeries: bool) -> bool:
-        ws = _item_words(p)
+    def _excl_context(self, start: int) -> bool:
+        before = self.toks[max(0, start - _EXCL_CTX):start]
+        for k, t in enumerate(before):
+            for w in (t, t[::-1]):
+                if w in _EXCL_HEAD:
+                    return True
+                if _EXCL_VERB.match(w) and k and (before[k - 1] in ("לא", "אל") or before[k - 1][::-1] == "לא"):
+                    return True
+        return False
+
+    def holds(self, p: str, surgeries: bool, kind: str = "good", strict: bool = False) -> int | None:
+        pg = self._holds(p, surgeries, kind, strict)
+        if pg is None and kind == "bad":
+            # An exclusion point that lists several causes ("חשיפה לקרינה מייננת, זיהום רדיואקטיבי, ... פסולת גרעינית",
+            # Direct 220/01) is there when one of its causes is: Ayalon 529 §7.3 holds "זיהום רדיואקטיבי" and "פסולת
+            # גרעינית" in other words around them. Only a cause of two words or more - one word ("תאונה") is everywhere.
+            for part in _PARTS.split(p):
+                if part != p and len(_item_words(part, True)) >= 2:
+                    pg = self._holds(part, surgeries, kind, strict)
+                    if pg is not None:
+                        break
+        return pg
+
+    def _holds(self, p: str, surgeries: bool, kind: str = "good", strict: bool = False) -> int | None:
+        """The page whose text holds the point, else None. kind "bad" (an exclusion): no negation test - exclusion clauses
+        are worded "לא ישולם ... בשל" - and a wider window. strict (disease lists): not inside a "לא ייחשב" list / under the
+        exclusions heading."""
+        bad = kind == "bad"
+        ws = _item_words(p, bad)
         if not ws or _LAYER_ITEM.search(p):
-            return False
-        if surgeries and self.all_expenses and _EXPENSE_ITEM.search(p):
-            return True
+            return None
+        if bad and len(ws) == 1 and len(ws[0]) < 4:  # one short word ("תום", "שכר") is everywhere
+            return None
+        if strict and len(ws) == 1:  # "תגמולי ניתוח" is only "ניתוח": Clal 2670's prostate-surgery clause is not a surgery benefit
+            return None
+        if surgeries and not bad and self.all_expenses and _EXPENSE_ITEM.search(p):
+            return 0
         # Every word of a short item, three in four of a long one: "פיצוי חודשי השתלת לב/כליה" is not held by a
         # transplant definition that only names "לב, כליה".
         need = len(ws) if len(ws) <= 3 else -(-len(ws) * 3 // 4)
+        win = _WINDOW_BAD if bad else _WINDOW
         hits = sorted({(i, k) for k, w in enumerate(ws) for s in _stems(w) for i in self.at.get(s, [])})
         for a, (start, _) in enumerate(hits):
-            got = {k for i, k in hits[a:] if i < start + _WINDOW}
-            if len(got) >= need and not any(self.neg[start:start + _WINDOW]):
-                return True
-        return False
+            got = {k for i, k in hits[a:] if i < start + win}
+            if len(got) < need:
+                continue
+            if not bad and any(self.neg[start:start + win]):
+                continue
+            if strict and self._excl_context(start):
+                continue
+            return self.page[start]
+        return None
 
 
 def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
@@ -313,15 +385,23 @@ def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
         if not path or not path.exists():
             continue
         with fitz.open(path) as pdf:
-            full = _FullText("\n".join(pg.get_text() for pg in pdf))
+            full = _FullText([pg.get_text() for pg in pdf])
         surg = d["cat"].startswith("health.surgeries")
         pts = lambda e, q: ((e.get("qs") or {}).get(q) or {}).get("pts") or []  # noqa: E731
         ft = {}
-        for q in _GOOD_LIST_QS:
+        for q in (*_GOOD_LIST_QS, *_BAD_LIST_QS):
+            kind = "bad" if q in _BAD_LIST_QS else "good"
             own = set(pts(d, q))
-            found = {p for j in near[i] for p in pts(docs[j], q) if p not in own and full.holds(p, surg)}
+            found = {}
+            for j in sorted(near[i]):
+                for p in pts(docs[j], q):
+                    if p in own or p in found:
+                        continue
+                    pg = full.holds(p, surg, kind, strict=kind == "good" and q != "base.covered_scope")
+                    if pg is not None:
+                        found[p] = pg
             if found:
-                ft[q] = sorted(found)
+                ft[q] = dict(sorted(found.items()))
         if ft:
             d["ft"] = ft
 

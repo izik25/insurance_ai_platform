@@ -193,7 +193,7 @@ def _save_result(
         # Client QA 2026-12-22: a page past the end of the PDF is relocated from the quote or dropped.
         page_texts = _pdf_page_texts(session, document_id)
         for answer in result.answers:
-            answer.evidence_page = checked_page(answer.evidence_page, answer.evidence_text, page_texts)
+            answer.evidence_page = checked_page(answer.evidence_page, answer.evidence_text, page_texts, answer.answer_text, answer.question_id)
             kept = protected.get(answer.question_id)
             if kept is not None:
                 kept.raw_response = {
