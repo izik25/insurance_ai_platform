@@ -108,7 +108,8 @@ JS_FINAL = r"""
   const byNo = n => ORDER.find(d => d.no === n);
   const rowsOf = (d, cos) => { showCompare(d, cos); const ov = document.getElementById("compare").querySelectorAll("article.panel")[1];
     return [...ov.querySelectorAll("table.sum tr")].filter(tr => tr.querySelector("th[scope=row]")).map(tr => ({ l: tr.querySelector("th").textContent, tds: [...tr.querySelectorAll("td")] })); };
-  const all = d => Object.keys(COS).filter(c => c !== d.coId && findOutcome(d, c));
+  /* The page orders the columns itself (comparison UX 2026-12-24: full policies, disclosures, rejected): read them in its order. */
+  const all = d => sortCos(d, Object.keys(COS).filter(c => c !== d.coId && findOutcome(d, c)));
   /* #1 Ayalon מימונית: no "שקל ראשון" label, no separate "פיצוי חודשי/חד-פעמי" row */
   const d1 = docs.find(d => d.id === "ayalon:ayalon/health/307-1.pdf"); const r1 = rowsOf(d1, all(d1));
   const tier = r1.find(r => r.l === "מסלול / שכבת הכיסוי");
@@ -156,7 +157,7 @@ JS_RENDER = r"""
     if (/(^|[^\d])(יום אחד|חודש אחד|שנה אחת)/.test(c.textContent)) {}
     return [...v].sort((a, b) => a - b).join(","); };
   const out = { equalGreen: [], notChecked: [], partialNoDiff: [], dropHeads: [], dropMissing: [], pageLinks: [], round2: [], final: [], errors: [] };
-  const cos = d => Object.keys(COS).filter(c => c !== d.coId && findOutcome(d, c));
+  const cos = d => sortCos(d, Object.keys(COS).filter(c => c !== d.coId && findOutcome(d, c)));
   for (const d of ORDER) {
     const cs = cos(d); if (!cs.length) continue;
     try { showCompare(d, cs); } catch (e) { out.errors.push(`#${d.no}: ${e.message}`); continue; }

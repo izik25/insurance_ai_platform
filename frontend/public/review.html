@@ -152,17 +152,69 @@ details.full > div { font-size: .85rem; margin-top: 4px; white-space: pre-line; 
 .reviewer input, .gate input { font: inherit; font-size: .95rem; border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; background: var(--surface); color: var(--ink); width: 200px; max-width: 100%; }
 .v-correct { color: var(--ok); font-weight: 600; } .v-partial { color: var(--warn); font-weight: 600; } .v-wrong { color: var(--bad); font-weight: 600; }
 @media (max-width: 760px) { .viewers { grid-template-columns: 1fr; } .list .cat-col { display: none; } }
+/* ---------- Comparison UX (2026-12-24): core parameters first, sections, sticky columns, QA / client modes ---------- */
+.topbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: flex-end; }
+.seg { display: inline-flex; border: 1px solid var(--accent); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { font-weight: 600; font-size: .9rem; border: 0; background: transparent; color: var(--accent); padding: 6px 14px; cursor: pointer; white-space: nowrap; }
+.seg button + button { border-inline-start: 1px solid var(--accent); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+.viewopts { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.btn.tgl[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+.btn.tgl[aria-pressed="true"]::before { content: "✓ "; }
+.switch { display: inline-flex; gap: 8px; align-items: center; font-size: .92rem; font-weight: 600; cursor: pointer; }
+.switch input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+.takeaway { border-radius: 8px; padding: 10px 14px; background: var(--accent-soft); display: grid; gap: 4px; font-size: .95rem; }
+.takeaway .tk-ok { color: var(--ok); font-weight: 700; }
+.takeaway .tk-par { color: var(--ink); font-weight: 700; }
+/* Section heads of the one summary table (core parameters / material differences / point vs point / full breakdown). */
+.sum tr.grp > td > .grp-t { position: sticky; inset-inline-start: 10px; display: inline-block; }
+.sum tr.grp.sec > td { background: var(--accent); color: var(--surface); font-family: var(--font-head); font-weight: 500; font-size: .95rem; letter-spacing: 0; padding-block: 7px; }
+.sum tr.grp.sec.sec-core > td { background: var(--ink); }
+.sum tr.grp.acc > td { background: var(--sunk); padding-block: 6px; }
+.sum tr.grp.acc button { font: inherit; font-weight: 700; font-size: .95rem; color: var(--accent); background: none; border: 0; padding: 2px 0; cursor: pointer; }
+.sum tr.grp.acc button::before { content: "◂ "; display: inline-block; transition: transform .15s; }
+.sum tr.grp.acc button[aria-expanded="true"]::before { transform: rotate(-90deg); }
+.sum:not(.show-full) tr.sec-full { display: none; }
+.sum.only-diff tr.same-row { display: none; }
+.sum:not(.only-diff) tr.allsame { display: none; }
+#compare.hide-nc .nc-col, #compare.hide-nc article.result.nc-card { display: none; }
+.sum tr.in-core > th[scope=row] { color: var(--ink); font-weight: 700; }
+/* Sticky topic column + selected-appendix column (RTL: both on the right); --c0-off = the topic column's width, set by stickyCols(). */
+.sum th[scope=row], .sum tr:first-child th:first-child { z-index: 2; }
+.sum .c0 { position: sticky; inset-inline-start: var(--c0-off, 0px); z-index: 1; background: var(--surface); box-shadow: -2px 0 0 var(--line), -8px 0 8px -8px rgb(0 0 0 / .25); }
+.sum tr:first-child th.c0 { z-index: 2; }
+.sum td.c0.adv { background: var(--ok-soft); box-shadow: inset 3px 0 0 var(--ok), -2px 0 0 var(--line), -8px 0 8px -8px rgb(0 0 0 / .25); }
+.sum th[scope=row] { box-shadow: -1px 0 0 var(--line); }
+.sum tr.grp.sec > td .grp-t, .sum tr.grp.acc > td .grp-t { inset-inline-start: 10px; }
+@media (max-width: 600px) {
+  .panel { padding: 12px; }
+  .sum td { min-width: 150px; }
+  .sum .c0 { min-width: 116px; }
+  .sum th[scope=row], .sum tr:first-child th:first-child { min-width: 68px; max-width: 80px; font-size: .78rem; padding-inline: 6px; }
+  .sum td, .sum th { font-size: .86rem; }
+}
+/* Client view: no QA marks, verifier notes or technical chips; page links stay, small and quiet. */
+body.mode-client .qa-only { display: none !important; }
+body.mode-client .sum .pg { border-color: transparent; background: none; color: var(--muted); font-size: .72rem; padding: 0; }
+body.mode-client .sum .pg:hover { color: var(--accent); text-decoration: underline; }
 </style>
 
 <div class="wrap" dir="rtl" lang="he">
+
+  <div class="topbar" id="topbar" hidden>
+    <div class="seg" role="group" aria-label="מצב תצוגה">
+      <button type="button" data-mode="qa" aria-pressed="true">מצב בדיקה (QA)</button>
+      <button type="button" data-mode="client" aria-pressed="false">תצוגת לקוח</button>
+    </div>
+  </div>
 
   <section id="view-list" style="display:grid;gap:16px">
     <header style="display:grid;gap:8px">
       <span class="label" id="count-label">לבדיקה · 45 נספחים · 9 חברות × 5 קטגוריות</span>
       <h1>השוואת נספחים</h1>
       <p class="muted">כל נספח ברשימה עבר את הסבב המלא: שאלות ותשובות, פרופיל, טביעת אצבע והתאמה. לחץ "השווה נספח", בחר חברות, ותקבל את הנספח המקביל בכל חברה יחד עם ההשוואה מול הנספח שבחרת.</p>
-      <p><strong>איך בודקים:</strong> לוחצים "השווה נספח" ליד נספח ובוחרים חברות. לכל התאמה מסמנים נכון / חלקי / לא נכון, ואם צריך כותבים הערה. כל סימון נשמר מיד, אין צורך לשמור או לשלוח.</p>
-      <label class="reviewer">שם הבודק: <input type="text" id="reviewer" placeholder="השם שלך" autocomplete="name"></label>
+      <p class="qa-only"><strong>איך בודקים:</strong> לוחצים "השווה נספח" ליד נספח ובוחרים חברות. לכל התאמה מסמנים נכון / חלקי / לא נכון, ואם צריך כותבים הערה. כל סימון נשמר מיד, אין צורך לשמור או לשלוח.</p>
+      <label class="reviewer qa-only">שם הבודק: <input type="text" id="reviewer" placeholder="השם שלך" autocomplete="name"></label>
     </header>
     <div class="panel" style="display:grid;gap:12px">
       <div class="toolbar">
@@ -229,6 +281,15 @@ const partialChip = d => d && d.partial ? el("span", { class: "chip st-warn", ti
 const UNK_CHIP = () => el("span", { class: "chip st-warn", title: "הנספח לא מתייחס לנושא: לא ידוע אם יש או אין", text: "? לא ידוע" });
 const title = d => d.num ? `${noP(d)}${d.co} · נספח ${d.num}` : `${noP(d)}${d.co} · ${d.name}`;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* ---------- QA mode / client view (2026-12-24) ----------
+   "מצב בדיקה (QA)": everything, as before. "תצוגת לקוח": no marks (נכון / חלקי / לא נכון), verifier notes or technical chips
+   (CSS .qa-only), rejected candidates and disclosures hidden by default. ?mode=client|qa in the link sets it; the choice is kept. */
+let MODE = (() => { const m = new URLSearchParams(location.search).get("mode"); if (m === "qa" || m === "client") { try { localStorage.setItem("review_mode", m); } catch {} return m; }
+  try { return localStorage.getItem("review_mode") === "client" ? "client" : "qa"; } catch { return "qa"; } })();
+const isQA = () => MODE !== "client";
+/* View options of the comparison: "הצג הבדלים בלבד" (on by default), "הצג נדחים ותמציות" (null = the mode's default), the full breakdown open. */
+const VIEW = { onlyDiff: true, showNC: null, fullOpen: false };
+document.body.classList.toggle("mode-client", !isQA());
 
 /* ---------- PDF viewer ---------- */
 const pdfCache = {};
@@ -379,11 +440,12 @@ function topicCell(d, tp, side, opts) {
   const v = tp.v && answered ? tp.v(d) : null;
   const text = a ? a[1] : (!asked.length && tp.raw && d.fpFull[tp.raw]) || null;
   const codes = [];
-  const td = el("td"), chips = {};
+  const td = el("td", side === 0 ? { class: "c0" } : {}), chips = {};
   /* vShown: the derived value is on screen (a row with figures shows the figures instead) - only a shown value is compared. */
   const vShown = !!(v && !numKey(sh));
   if (vShown) td.append(el("div", { class: "sv", text: v }));
   if (a && a[0] === "AMBIGUOUS") td.append(el("span", { class: "chip st-warn", title: "המערכת לא בטוחה בתשובה הזו", text: "לא חד-משמעי" }));
+  if (a && a[0] === "AMBIGUOUS") td.lastChild.classList.add("qa-only");
   const view = text ? (a ? shortView(text, sh) : el("div", { class: "clamp", text })) : null;
   if (view) td.append(view);
   if (codes.length) td.append(el("div", { class: "codes" }, ...codes.map(c => (chips[c] = el("span", { class: "chip", text: c })))));
@@ -586,7 +648,7 @@ function alignedList(tp, cells, ds) {
     const tr = el("tr", { class: "sub" }, ...(li ? [] : [th]));
     cells.forEach((c, i) => {
       if (!pts[i]) { if (!li) { c.td.setAttribute("rowspan", String(lines.length + 1)); tr.append(c.td); } return; }
-      const s = st[li][i], td = el("td", { class: li ? "ln" : "ln first" });
+      const s = st[li][i], td = el("td", { class: (li ? "ln" : "ln first") + (i ? "" : " c0") });
       if (s === "has") {
         const isExtra = others(i).some(j => st[li][j] === "lacks");
         td.append(el("div", { class: `pt${isExtra ? (kind === "good" ? " plus" : " minus") : ""}`, title: isExtra ? (kind === "good" ? "יש רק כאן: יתרון" : "יש רק כאן: חיסרון") : "", text: pts[i][L.at[i]].p }));
@@ -668,27 +730,33 @@ const winOf = (res, n, i) => { if (i) return res(i) === "b"; const rs = Array.fr
 
 /* ds: the appendices as columns (null = no match in that company); heads: header content per column.
    opts.viewer: in-page PDF viewer for page buttons (else page links open a new tab); opts.pre: extra rows on top [{l, cell(i)}]. */
+/* The topic column's width, as the selected column's sticky offset (RTL: both stick on the right while the companies scroll). */
+function stickyCols(t) {
+  const h = t.querySelector("tr > th"); if (!h) return;
+  const set = () => { const w = h.getBoundingClientRect().width; if (w) t.style.setProperty("--c0-off", `${w}px`); };
+  if (window.ResizeObserver) new ResizeObserver(set).observe(h); else addEventListener("resize", set);
+  requestAnimationFrame(set);
+}
+/* opts.sections (2026-12-24, the comparison's display order): [{k, title, items: [{g} | {tp} | point row], acc, topics}] - one table,
+   so the columns line up and scroll together; acc: a collapsed section ("פירוט מלא"), opened by its head row. Rows get "in-<k>"
+   (an accordion section's rows "sec-full"). Without sections: opts.pre on top, then every topic, as before. */
 function summaryTable(ds, heads, opts = {}) {
-  const t = el("table", { class: "grid sum" }, el("tr", {}, el("th", { text: "נושא" }), ...heads.map(h => el("th", {}, ...[].concat(h)))));
+  const t = el("table", { class: "grid sum" }, el("tr", {}, el("th", { text: "נושא" }), ...heads.map((h, i) => el("th", i ? (opts.cos ? { "data-co": opts.cos[i] } : {}) : { class: "c0", ...(opts.cos ? { "data-co": opts.cos[0] } : {}) }, ...[].concat(h)))));
   const span = String(ds.length + 1);
-  const group = g => t.append(el("tr", { class: "grp" }, el("td", { colspan: span, text: g })));
-  if (opts.pre && opts.pre.length) {
-    group("סיכום ההשוואה: נקודה מול נקודה");
-    const fill = c => [].concat(c == null || c === "" ? el("span", { class: "muted", text: "—" }) : c);
-    /* p.span: one cell across every appendix column (a pair-level row when there is one company) */
-    /* p.g: a group heading; p.cls(i): a class for that cell (e.g. "diff"); p.win(i): that side is better here (green) */
-    const cls = (p, i) => p.win && p.win(i) ? { class: "adv", title: "יתרון" } : p.cls && p.cls(i) ? { class: p.cls(i) } : {};
-    opts.pre.forEach(p => p.g ? group(p.g) : t.append(el("tr", {}, el("th", { scope: "row", text: p.l }),
-      ...(p.span ? [el("td", { colspan: String(ds.length) }, ...fill(p.cell(1)))] : ds.map((d, i) => el("td", cls(p, i), ...fill(p.cell(i))))))));
-  }
+  let buf = null, rowCls = "";
+  const add = tr => { if (rowCls) tr.classList.add(...rowCls.split(" ")); (buf || t).append(tr); return tr; };
+  const group = (g, cls = "") => add(el("tr", { class: `grp ${cls}`.trim() }, el("td", { colspan: span }, el("span", { class: "grp-t", text: g }))));
+  const fill = c => [].concat(c == null || c === "" ? el("span", { class: "muted", text: "—" }) : c);
+  /* p.span: one cell across every appendix column (a pair-level row when there is one company) */
+  /* p.g: a group heading; p.cls(i): a class for that cell (e.g. "diff"); p.win(i): that side is better here (green); p.qa: QA view only */
+  const cls = (p, i) => { const a = p.win && p.win(i) ? { class: "adv", title: "יתרון" } : p.cls && p.cls(i) ? { class: p.cls(i) } : {}; if (!i) a.class = a.class ? `${a.class} c0` : "c0"; return a; };
+  const preRow = p => add(el("tr", p.qa ? { class: "qa-only" } : {}, el("th", { scope: "row", text: p.l }),
+    ...(p.span ? [el("td", { colspan: String(ds.length) }, ...fill(p.cell(1)))] : ds.map((d, i) => el("td", cls(p, i), ...fill(p.cell(i)))))));
   const extra = [...new Set(ds.filter(Boolean).flatMap(d => Object.keys(d.qa)).filter(q => !q.startsWith("base.") && !IN_TOPICS.has(q)))].map(q => ({ l: QT[q] || q, q: [q] }));
   const topics = [...TOPICS, ...(extra.length ? [{ g: "שאלות ייעודיות לסוג הכיסוי" }, ...extra] : [])];
-  let pending = null;
-  topics.forEach(tp => {
-    if (tp.g) { pending = tp.g; return; }
+  const topicRows = tp => {
     const cells = ds.map((d, i) => topicCell(d, tp, i, opts));
-    if (cells.every(c => c.empty)) return;
-    if (pending) { group(pending); pending = null; }
+    if (cells.every(c => c.empty)) return null;
     const live = cells.filter((c, i) => ds[i]);
     if (live.length > 1 && tp.v && cells[0].vShown) {
       const base = cells[0].v;
@@ -699,11 +767,38 @@ function summaryTable(ds, heads, opts = {}) {
       cells.forEach((c, i) => { if (i && ds[i] && ((k0.has != null && c.key.has != null && k0.has !== c.key.has) || (k0.nums && c.key.nums && k0.nums !== c.key.nums))) { c.td.classList.add("diff"); cells[0].td.classList.add("diff"); } });
     }
     const aligned = live.length > 1 && tp.adv && tp.adv.list ? alignedList(tp, cells, ds) : null;
-    if (aligned) { aligned.forEach(tr => t.append(tr)); return; }
+    if (aligned) return aligned;
     if (live.length > 1) markAdvantages(tp, cells, ds);
     if (live.length > 1 && tp.c) live.forEach(c => Object.entries(c.chips).forEach(([code, chip]) => { if (live.some(o => o !== c && !o.chips[code])) chip.classList.add("only"); }));
-    t.append(el("tr", {}, el("th", { scope: "row", text: tp.l }), ...cells.map(c => c.td)));
+    return [el("tr", {}, el("th", { scope: "row", text: tp.l }), ...cells.map(c => c.td))];
+  };
+  const allTopics = () => {
+    let pending = null;
+    topics.forEach(tp => {
+      if (tp.g) { pending = tp.g; return; }
+      const rows = topicRows(tp); if (!rows) return;
+      if (pending) { group(pending); pending = null; }
+      rows.forEach(add);
+    });
+  };
+  if (!opts.sections) {
+    if (opts.pre && opts.pre.length) { group("סיכום ההשוואה: נקודה מול נקודה"); opts.pre.forEach(p => p.g ? group(p.g) : preRow(p)); }
+    allTopics();
+  } else opts.sections.forEach(sec => {
+    buf = document.createDocumentFragment(); rowCls = sec.acc ? "sec-full" : `in-${sec.k}`;
+    (sec.items || []).forEach(it => it.g ? group(it.g) : it.tp ? (topicRows(it.tp) || []).forEach(add) : preRow(it));
+    if (sec.topics) allTopics();
+    const body = buf; buf = null; rowCls = "";
+    if (![...body.children].some(tr => !tr.classList.contains("grp"))) return;
+    if (sec.acc) {
+      const b = el("button", { type: "button", "aria-expanded": String(!!opts.fullOpen), text: sec.title });
+      b.addEventListener("click", () => { const open = !t.classList.contains("show-full"); t.classList.toggle("show-full", open); b.setAttribute("aria-expanded", String(open)); if (opts.onFull) opts.onFull(open); });
+      t.classList.toggle("show-full", !!opts.fullOpen);
+      t.append(el("tr", { class: "grp acc" }, el("td", { colspan: span }, el("span", { class: "grp-t" }, b))));
+    } else t.append(el("tr", { class: `grp sec sec-${sec.k}` }, el("td", { colspan: span }, el("span", { class: "grp-t", text: sec.title }))));
+    t.append(body);
   });
+  stickyCols(t);
   return el("div", { class: "scroll" }, t);
 }
 
@@ -824,7 +919,15 @@ function findOutcome(src, coId) {
   return pairView(src.i, pick);
 }
 
-function showCompare(doc, companies) {
+/* Column order (2026-12-24): full comparable policies, then disclosures / summaries, rejected candidates, no match - each group in
+   the order chosen. The gate (check_review_regressions.py) reads the columns and cards in this order through sortCos. */
+const colRank = res => !res ? 3 : res.o.st === "dropped" ? 2 : res.cand.partial ? 1 : 0;
+const sortCos = (doc, companies) => companies.map((c, k) => [c, colRank(findOutcome(doc, c)), k]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
+let LAST = null;
+const rerender = () => { if (LAST && !document.getElementById("view-compare").hidden) showCompare(LAST[0], LAST[1], { keep: true }); };
+function showCompare(doc, companies, how = {}) {
+  LAST = [doc, companies];
+  const y = scrollY;
   const box = document.getElementById("compare"); box.replaceChildren();
   marks.length = 0;
   const sel = el("article", { class: "panel selected" },
@@ -842,9 +945,11 @@ function showCompare(doc, companies) {
   /* The summary table comes first, then one card per company (client request, 2026-11-30).
      One company gets the same screen (client, 2026-12-13): it used to open straight on the card. */
   box.append(overview(doc, results), el("h2", { style: "margin:8px 0 0", text: single ? "הנספחים עצמם" : "פירוט לפי חברה" }));
-  results.forEach(({ coId, res }) => box.append(resultCard(doc, coId, res, single)));
+  /* Cards in the columns' order; a non-comparable one hides with its column ("הצג נדחים ותמציות"). */
+  results.map((r, k) => [r, k]).sort(([a, x], [b, y2]) => colRank(a.res) - colRank(b.res) || x - y2).forEach(([{ coId, res }]) => {
+    const card = resultCard(doc, coId, res, single); if (colRank(res) > 0) card.classList.add("nc-card"); box.append(card); });
   document.getElementById("view-list").hidden = true; document.getElementById("view-compare").hidden = false;
-  window.scrollTo({ top: 0 });
+  window.scrollTo({ top: how.keep ? y : 0 });
 }
 
 const ST = { auto_confirmed: ["נמצא מקביל", "ok"], pending_review: ["ממתין לבדיקה", "warn"], dropped: ["המועמד הקרוב נדחה", "bad"] };
@@ -1205,7 +1310,7 @@ function overview(doc, results) {
     if (!text) return null;
     return el("div", { class: "own" }, el("span", { class: "muted", style: "font-size:.85rem", text: `מתוך "${rel}": ` }), UNKNOWN.test(text) ? UNK_CHIP() : null, text);
   };
-  const pre = [];
+  const pre = [], dif = [];
   topics.forEach(t => {
     /* One statement for the selected appendix: the wording most pairs give (a row merged from several pairs used to
        list every pair's wording of the same thing - client QA round 14). */
@@ -1236,7 +1341,7 @@ function overview(doc, results) {
     pre.push({ l: "מנגנון תשלום", cell: i => { if (!i) return payOf(doc); const r = R(i); if (!r || !r.pay) return null; return r.pay === "same" ? same() : differs(PAYK[r.pay], payOf(r.cand)); } });
   }
   /* The judge's full summary, one click away under each parallel. */
-  pre.push({ l: "הסיכום המלא", cell: i => {
+  pre.push({ l: "הסיכום המלא", qa: true, cell: i => {
     if (!i) return el("span", { class: "muted", text: single ? "הסיכום המלא של הבודק ←" : "הסיכום המלא מול כל חברה – בעמודה שלה" });
     const r = R(i); if (!r || !r.o.r) return null;
     return el("details", {}, el("summary", { text: "הצג" }), shortView(r.o.r, r.o.rs, false));
@@ -1244,9 +1349,8 @@ function overview(doc, results) {
   /* Material differences: one row per topic, each appendix's wording in its own column, differing cells highlighted
      (client, 2026-12-13: a list "מול הראל: ... מול מנורה: ..." in one cell was not readable). */
   const rows = diffRows(results);
-  pre.push({ g: "הבדלים מהותיים" });
   /* A disclosure / summary that lacks the cap or exclusions answers was not compared on them: "cannot compare", not "no differences". */
-  if (!rows.length) pre.push({ l: "הבדלים מהותיים", span: true, cell: () => ds.some(lacksCore) ? el("span", { class: "muted", text: "לא ניתן להשוות – חסר במסמך (גילוי נאות / תמצית)" }) : live.some(r => r.o.v) ? el("span", { class: "muted", text: "לא נמצאו הבדלים מהותיים" }) : null });
+  if (!rows.length) dif.push({ l: "הבדלים מהותיים", span: true, cell: () => ds.some(lacksCore) ? el("span", { class: "muted", text: "לא ניתן להשוות – חסר במסמך (גילוי נאות / תמצית)" }) : live.some(r => r.o.v) ? el("span", { class: "muted", text: "לא נמצאו הבדלים מהותיים" }) : null });
   /* The selected appendix's statements per row, as shown (the payment row in its own kind); a "? לא ידוע" one blocks green on the row. */
   rows.forEach(row => {
     row.own = row.own.map(x => { const text = shownText(doc, row.label, x.text); return { ...x, text, sh: text === x.text ? x.sh : null }; });
@@ -1262,7 +1366,7 @@ function overview(doc, results) {
     const ws = lines.map(x => sideWinner(`${row.label} ${x.topic}`, A, { text: shownText(R(i).cand, row.label, x.text), sh: x.sh, d: R(i).cand }, row.label));
     return ws.length && ws.every(w => w && w === ws[0]) ? ws[0] : null;
   };
-  rows.forEach(row => pre.push({ l: row.label,
+  rows.forEach(row => dif.push({ l: row.label,
     win: i => winOf(diffBetter(row), results.length, i),
     cell: i => {
       const lines = i ? row.cells[i - 1] : row.own;
@@ -1285,10 +1389,104 @@ function overview(doc, results) {
       });
       return i && !lines.every(x => UNKNOWN.test(x.text || "")) ? [el("span", { class: "mk-x" }), ...body] : body;
     } }));
+  /* ---------- Display order (2026-12-24): the deal-breakers first, then the material differences, then point vs point, and the
+     full topic-by-topic breakdown collapsed ("פירוט מלא"). The rows are the same rows as before (same cells, same green / ✗ rules);
+     the core block shows some of them a second time on top. ---------- */
+  const TP = l => TOPICS.find(x => x.l === l);
+  const EXCL = /חריג|סייג/;
+  const difL = new Set(dif.map(p => p.l));
+  const excl = [...dif.filter(p => !p.span && EXCL.test(p.l)), ...pre.filter(p => !p.qa && EXCL.test(p.l) && !difL.has(p.l))];
+  const core = [{ tp: TP("מסלול / שכבת הכיסוי") }, { tp: TP("סכום ביטוח") }, { tp: TP("תקרות") }, { tp: TP("השתתפות עצמית") }, { tp: TP("תקופת אכשרה") },
+    ...pre.filter(p => p.l === "מנגנון תשלום"), { tp: TP("תקופת הישרדות") },
+    ...(excl.length ? excl : [{ l: "חריגים מהותיים", span: true, cell: () => el("span", { class: "muted", text: ds.some(lacksCore) ? "לא ניתן להשוות – חסר במסמך (גילוי נאות / תמצית)" : "אין הבדל מהותי בחריגים מול הנספחים שנבחרו (הרשימה המלאה ב\"פירוט מלא\")" }) }])];
+  const table = summaryTable(ds, heads, { cos: [doc.coId, ...results.map(r => r.coId)], fullOpen: VIEW.fullOpen, onFull: open => { VIEW.fullOpen = open; }, sections: [
+    { k: "core", title: "6 הפרמטרים המרכזיים", items: core },
+    { k: "diff", title: "הבדלים מהותיים", items: dif },
+    { k: "pts", title: "סיכום ההשוואה: נקודה מול נקודה", items: pre },
+    { k: "full", title: "פירוט מלא: נושא מול נושא", acc: true, topics: true },
+  ] });
+  const t = table.querySelector("table");
+  /* Column order (2026-12-24): full comparable policies first, then disclosures / summaries, rejected candidates, no match. Every cell
+     was computed in the chosen order with all companies (list lines are matched company by company, so the order and the set of
+     companies decide which lines share a row - Menorah 128); only the finished cells move, and hidden columns are only hidden. */
+  const order = results.map((r, k) => k).sort((a, b) => colRank(results[a].res) - colRank(results[b].res) || a - b);
+  const ncCols = new Set(results.map((r, k) => colRank(r.res) > 0 ? k + 2 : -1).filter(x => x > 0));
+  arrangeCols(t, [0, 1, ...order.map(k => k + 2)], ncCols);
+  const ncCount = ncCols.size, fullCount = results.length - ncCount;
+  /* "הצג הבדלים בלבד": a row of the differences / point-vs-point sections where every shown company says "זהה" is hidden. */
+  const sameCell = td => { const c = td.cloneNode(true); c.querySelectorAll("details, .pg").forEach(x => x.remove()); return !!td.querySelector(".mk-same") && c.textContent.trim() === "זהה"; };
+  const ptsRows = [...t.querySelectorAll("tr.in-pts")].filter(tr => tr.querySelector("th[scope=row]"));
+  const allSame = el("tr", { class: "allsame in-pts", hidden: "" }, el("td", { colspan: String(ds.length + 1), class: "muted", text: "כל הנקודות זהות בכל החברות המוצגות." }));
+  if (ptsRows.length) ptsRows[ptsRows.length - 1].after(allSame);
+  const take = el("div", { class: "takeaway", role: "note" });
+  const colName = c => { const k = Number(c) - 2; return results[k] ? COS[results[k].coId] : ""; };
+  const refresh = () => {
+    const hide = !(VIEW.showNC ?? isQA()) && fullCount > 0;
+    document.getElementById("compare").classList.toggle("hide-nc", hide);
+    const shown = c => { const k = Number(c) - 2; return k >= 0 && results[k] && results[k].res && !(hide && ncCols.has(k + 2)); };
+    t.querySelectorAll("tr.in-diff, tr.in-pts").forEach(tr => {
+      if (!tr.querySelector("th[scope=row]")) return;
+      const tds = [...tr.children].filter(x => x.tagName === "TD" && x.colSpan === 1 && shown(x.dataset.col));
+      tr.classList.toggle("same-row", tds.length > 0 && tds.every(sameCell));
+    });
+    allSame.hidden = !(ptsRows.length && ptsRows.every(tr => tr.classList.contains("same-row") || tr.classList.contains("qa-only")));
+    /* Top takeaway: where the selected appendix is clearly better (green in its column), and where a shown parallel is. */
+    const selWin = [], parWin = new Map();
+    t.querySelectorAll("tr.in-core, tr.in-diff, tr.in-pts").forEach(tr => {
+      const th = tr.querySelector("th[scope=row]"); if (!th || tr.classList.contains("qa-only")) return;
+      const l = th.textContent;
+      [...tr.children].filter(x => x.tagName === "TD" && x.colSpan === 1 && x.classList.contains("adv")).forEach(td => {
+        if (td.dataset.col === "1") { if (!selWin.includes(l)) selWin.push(l); }
+        else if (shown(td.dataset.col)) { if (!parWin.has(l)) parWin.set(l, new Set()); parWin.get(l).add(colName(td.dataset.col)); }
+      });
+    });
+    const few = (xs, n = 6) => xs.length > n ? `${xs.slice(0, n).join(" · ")} ועוד ${xs.length - n}` : xs.join(" · ");
+    const one = results.filter((r, k) => shown(k + 2)).length === 1;
+    take.replaceChildren();
+    if (selWin.length) take.append(el("div", {}, el("span", { class: "tk-ok", text: "✓ הנספח שבחרת עדיף ב: " }), few(selWin)));
+    if (parWin.size) take.append(el("div", {}, el("span", { class: "tk-par", text: one ? `עדיף ב${[...parWin.values()][0].values().next().value}: ` : "עדיף אצל המקבילים: " }),
+      few([...parWin].map(([l, s]) => one ? l : `${l} (${[...s].join(", ")})`))));
+    if (!selWin.length && !parWin.size) take.append(el("div", { text: dif.some(p => !p.span) ? "אין נושא שבו צד אחד עדיף בבירור – ההבדלים מפורטים בטבלה." : "לא נמצא נושא שבו צד אחד עדיף בבירור." }));
+  };
+  t.classList.toggle("only-diff", VIEW.onlyDiff);
+  /* View options above the table. */
+  const tgl = el("button", { type: "button", class: "btn tgl", "aria-pressed": String(VIEW.onlyDiff), text: "הצג הבדלים בלבד" });
+  tgl.addEventListener("click", () => { VIEW.onlyDiff = !VIEW.onlyDiff; tgl.setAttribute("aria-pressed", String(VIEW.onlyDiff)); t.classList.toggle("only-diff", VIEW.onlyDiff); });
+  const bar = el("div", { class: "viewopts" }, tgl);
+  if (ncCount && fullCount) {
+    const cb = el("input", { type: "checkbox" }); cb.checked = VIEW.showNC ?? isQA();
+    cb.addEventListener("change", () => { VIEW.showNC = cb.checked; refresh(); });
+    bar.append(el("label", { class: "switch" }, cb, `הצג נדחים ותמציות (${ncCount})`));
+  } else if (ncCount) bar.append(el("span", { class: "muted", style: "font-size:.88rem", text: "אין נספח מקביל מלא בחברות שבחרת: מוצגים המועמדים שנדחו וגילויי הנאות / התמציות." }));
+  refresh();
   return el("article", { class: "panel", style: "display:grid;gap:10px" },
     el("h2", { text: results.length === 1 ? `טבלת סיכום: הנספח שבחרת מול ${COS[results[0].coId]}` : "טבלת סיכום: הנספח שבחרת מול כל החברות" }),
-    el("p", { class: "muted", style: "font-size:.88rem", text: SUMNOTE }), legend(),
-    summaryTable(ds, heads, { pre }));
+    take, bar, el("p", { class: "muted", style: "font-size:.88rem", text: SUMNOTE }), legend(), table);
+}
+/* Each cell's grid column (rowspans / colspans counted) as data-col: 0 the topic, 1 the selected appendix, k + 2 the k-th company. */
+function gridCols(t) {
+  const busy = [];
+  [...t.rows].forEach(tr => {
+    let c = 0;
+    [...tr.cells].forEach(cell => {
+      while (busy[c] > 0) c++;
+      cell.dataset.col = String(c);
+      const cs = cell.colSpan || 1, rs = cell.rowSpan || 1;
+      for (let j = 0; j < cs; j++) if (rs > 1) busy[c + j] = Math.max(busy[c + j] || 0, rs);
+      c += cs;
+    });
+    for (let j = 0; j < busy.length; j++) if (busy[j] > 0) busy[j]--;
+  });
+}
+/* Put the finished cells of every row in the display order of their columns; mark the cells of non-comparable columns. */
+function arrangeCols(t, display, nc) {
+  gridCols(t);
+  const at = new Map(display.map((c, k) => [String(c), k]));
+  [...t.rows].forEach(tr => {
+    const cells = [...tr.cells];
+    if (cells.length > 1) [...cells].sort((a, b) => at.get(a.dataset.col) - at.get(b.dataset.col)).forEach(cell => tr.append(cell));
+    cells.forEach(cell => { if ((cell.colSpan || 1) === 1 && nc.has(Number(cell.dataset.col))) cell.classList.add("nc-col"); });
+  });
 }
 
 function resultCard(doc, coId, res, single) {
@@ -1302,7 +1500,7 @@ function resultCard(doc, coId, res, single) {
   const { o, cand, diffs, ev, pay } = res;
   card.append(el("div", { class: "cand" }, el("span", { class: "label", text: o.st === "dropped" ? "המועמד הכי קרוב" : "הנספח המקביל" }), el("p", {}, el("strong", { text: title(cand) }), " · ", cand.name, " ", partialChip(cand))));
 
-  const j = el("div", { class: "judge", ...(single ? { hidden: "" } : {}) });
+  const j = el("div", { class: "judge qa-only", ...(single ? { hidden: "" } : {}) });
   if (o.st === "dropped") j.append(el("p", {}, el("span", { class: "chip st-bad", text: "נדחה: הכיסוי שונה, אין נספח מקביל בחברה הזו" })));
   /* The card's payment chip follows the same appendix-own rule as the summary table (final QA 2026-12-23, #4: "זהה" chip under a "≠ מנגנון שונה" row). */
   const payV = payConflict(doc, cand) ? "different" : pay;
@@ -1320,7 +1518,7 @@ function resultCard(doc, coId, res, single) {
   const sumT = togglePanel("סיכום ההתאמה: נושא מול נושא", () => [el("p", { class: "muted", style: "font-size:.88rem", text: SUMNOTE }), legend(), summaryTable([doc, cand], [sideHead("הנספח שבחרת", doc), sideHead("הנספח המקביל", cand)], { viewer: vt })]);
   if (!single) card.append(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, sumT.btn, vt.btn), sumT.panel);
   card.append(markControl(`c-${doc.i}-${cand.i}`, { src: doc.id, company: coId, cand: cand.id, system: o.st, judge: o.v || null }, "ההכרעה נכונה?"));
-  if (single) { card.append(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, vt.btn)); vt.open(); }
+  if (single) { card.append(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, vt.btn)); if (isQA()) vt.open(); }
   card.append(vt.wrap);
   return card;
 }
@@ -1329,7 +1527,7 @@ function resultCard(doc, coId, res, single) {
 const verdicts = {}; const marks = [];
 let db = null, dbFailed = false;
 function markControl(key, meta, question) {
-  const wrap = el("div", { class: "mark" });
+  const wrap = el("div", { class: "mark qa-only" });
   const state = el("span", { class: "save-state" });
   const btns = el("div", { class: "mark-buttons" }, el("span", { class: "label", text: question }));
   const buttons = [["correct", "נכון"], ["partial", "חלקי"], ["wrong", "לא נכון"]].map(([v, l]) => { const b = el("button", { type: "button", "data-v": v, "aria-pressed": "false", text: l }); btns.append(b); return b; });
@@ -1372,10 +1570,10 @@ function feedbackItems() {
 function markBadge(d) {
   try {
     const n = Object.values(verdicts).filter(v => v && v.src === d.id && (v.verdict || v.note)).length;
-    return n ? el("span", { class: "chip", style: "margin-inline-start:6px;background:var(--accent-soft);color:var(--accent)", text: `${n} סומנו` }) : null;
+    return n ? el("span", { class: "chip qa-only", style: "margin-inline-start:6px;background:var(--accent-soft);color:var(--accent)", text: `${n} סומנו` }) : null;
   } catch { return null; }
 }
-const sumBox = el("div", { class: "panel", hidden: "" });
+const sumBox = el("div", { class: "panel qa-only", hidden: "" });
 document.querySelector("#view-list .panel.scroll").before(sumBox);
 function renderSummary() {
   const items = feedbackItems();
@@ -1402,6 +1600,13 @@ function renderSummary() {
   d.open = wasOpen;
   sumBox.replaceChildren(d);
 }
+const segBtns = [...document.querySelectorAll("#topbar .seg button")];
+const paintMode = () => { document.body.classList.toggle("mode-client", !isQA()); segBtns.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === MODE))); };
+segBtns.forEach(b => b.addEventListener("click", () => {
+  if (b.dataset.mode === MODE) return;
+  MODE = b.dataset.mode; lsSet("review_mode", MODE); VIEW.showNC = null; paintMode(); rerender();
+}));
+paintMode();
 let lastSnap = "";
 function applyServer(all) {
   const snap = JSON.stringify(all);
@@ -1429,6 +1634,7 @@ function showGate(message) {
   if (r.status === 401) { try { localStorage.removeItem("review_code"); } catch {} return showGate("קוד הגישה לא נכון."); }
   if (!r.ok) return showGate("הדף לא זמין כרגע. נסה שוב מאוחר יותר.");
   lsSet("review_code", code);
+  document.getElementById("topbar").hidden = false;
   db = { collection: () => ({ doc: key => ({ set: v => {
     const body = { ...v, by: nameInput.value.trim() || v.by || null };
     verdicts[key] = body;
