@@ -123,3 +123,9 @@ def test_fingerprint_minor_end_age():
 def test_fingerprint_period_not_in_answers():
     d = _doc(8, "איילון", qa={"base.qualifying_period_details": "90 ימים."}, fp={"qualifying_period_days": 7})
     assert [x.where for x in check_fingerprint(d)] == ["fp:qualifying_period_days"]
+
+
+def test_general_terms_note_is_unknown() -> None:
+    # 2026-12-25: an appendix that defers its general exclusions to the general terms says nothing about them.
+    from core.matching.pair_consistency import said  # noqa: PLC0415
+    assert said("אין אכשרה לתאונה. חריגי מלחמה, איבה ושירות צבאי: כפוף לתנאים הכלליים (לא מפורט בנספח).", r"מלחמה", exclusion=True) is None

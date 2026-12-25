@@ -441,6 +441,99 @@ JS_FULLTEXT = r"""
 """
 
 
+# Check 15: the client's global guardrails of 2026-12-25 (#7 Clal 2670, #40 Phoenix 9629) - every compare view with all companies,
+# plus the two appendices' own items. Written apart from the page's own rules (its own regexes), so a page change that drops a
+# rule fails here.
+JS_GUARD25 = r"""
+() => {
+  const bad = [];
+  const GT = "כפוף לתנאים הכלליים (לא מפורט בנספח)";
+  const TERM = /^(?:\d{1,2}[.)]\s*)?(?:ו|ה)?(?:אי[- ]תשלום|ביטול(?:\s+(?:ה)?(?:פוליסה|ביטוח))?$|ביטול\s+(?:ה)?(?:פוליסה|ביטוח|חוזה)|(?:פירעון|פרעון)\s+(?:ה)?הלוואה)/;
+  const DEDUCT = /(?<!(?:אינו|לא|אינה|ללא|אין)\s{1,3})(?:מנוכה|מנוכים|ינוכה|ינוכו|יקוזז|בניכוי)\s+(?:מ|מן\s+)?(?:ה)?(?:פיצוי|תשלום|תגמול|סכום)/;
+  const DAYS_OF = { "ימים": 1, "יום": 1, "חודשים": 365 / 12, "חודש": 365 / 12, "שנים": 365, "שנה": 365 };
+  const figs = t => { const out = new Set(); const s = String(t).replace(/שנה אחת/g, "1 שנה").replace(/חודש אחד/g, "1 חודש");
+    for (const m of s.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(ימים|יום|חודשים|חודש|שנים|שנה|%|₪)/g)) { const v = Number(m[1].replace(/,/g, ""));
+      out.add(DAYS_OF[m[2]] ? `${Math.round(v * DAYS_OF[m[2]] / 5) * 5}d` : `${v}${m[2]}`); } return [...out].sort().join("|"); };
+  const clean = td => { const c = td.cloneNode(true); c.querySelectorAll(".pg, details, .qa-only").forEach(x => x.remove()); return c.textContent.replace(/\s+/g, " ").trim(); };
+  /* data: termination events / invented deductions / "no congenital exclusion" on a general-terms appendix */
+  docs.forEach(d => {
+    const ex = ((d.qs || {})["base.exclusions"] || {}).pts || [];
+    ex.filter(p => TERM.test(p)).forEach(p => bad.push(`${d.co} ${d.num}: termination event "${p}" listed as an exclusion`));
+    if (d.deducts === false) Object.entries(d.qa).forEach(([q, a]) => { if (a[1] && /partial|benefit_calculation|extensions|covered/.test(q) && DEDUCT.test(a[1])) bad.push(`${d.co} ${d.num} ${q}: deduction the PDF never states`); });
+    if (d.gt) { const c = d.qa["base.congenital_preexisting_exclusions"]; if (c && /אין[^.]{0,40}(מלידה|מולד|תורשת)/.test(c[1] || "")) bad.push(`${d.co} ${d.num}: "אין חריג מלידה" on an appendix that defers to the general terms`); }
+    [["qualifying_period_days", "base.qualifying_period_details", "qualifying_period_raw"], ["waiting_period_days", "base.waiting_period_details", "waiting_period_raw"], ["survival_period_days", "base.survival_period_details", "survival_period_raw"]].forEach(([f, q, raw]) => {
+      const v = PERIOD(d, f, [q], raw), t = (d.qa[q] && d.qa[q][1]) || d.fpFull[raw] || "";
+      if (v && /ימים$/.test(v) && !/(\d\s*)(ימים|יום)/.test(t) && /\d\s*(חודש|שנ)/.test(t)) bad.push(`${d.co} ${d.num}: ${f} shown as "${v}" - the appendix says "${t.slice(0, 50)}"`); });
+  });
+  DATA.outcomes.forEach(o => {
+    const A = docs[o.f], B = docs[o.t];
+    (o.diffs || []).forEach(x => [["document_a", A], ["document_b", B]].forEach(([k, d]) => { const t = x[k] || "";
+      if (/חריג|סייג/.test(x.topic || "") && t.split(/[,;]\s*/).some(s => TERM.test(s.replace(/^[^:]*:\s*/, "").trim()) && /^(ו)?(אי תשלום|ביטול|פירעון)/.test(s.replace(/^[^:]*:\s*/, "").trim()))) bad.push(`${A.co} ${A.num} -> ${B.co} ${B.num} "${x.topic}": termination event in the exclusions`);
+      if (d.deducts === false && DEDUCT.test(t)) bad.push(`${A.co} ${A.num} -> ${B.co} ${B.num} "${x.topic}": deduction the PDF never states`); }));
+  });
+  /* render: no empty / tail / cap / tie green, general-terms side never "✓ אין", identical figures never green */
+  for (const d of ORDER) {
+    const cs = sortCos(d, Object.keys(COS).filter(c => c !== d.coId && findOutcome(d, c))); if (!cs.length) continue;
+    showCompare(d, cs);
+    const ov = document.getElementById("compare").querySelectorAll("article.panel")[1]; if (!ov) continue;
+    const heads = ["sel", ...cs], left = heads.map(() => 0); let label = "";
+    const docOf = k => k ? (findOutcome(d, heads[k]) || {}).cand : d;
+    [...ov.querySelectorAll("table.sum tr")].slice(1).forEach(tr => {
+      if (tr.classList.contains("grp")) return;
+      const th = tr.querySelector("th[scope=row]"); if (th) label = th.textContent;
+      const tds = [...tr.querySelectorAll("td")], row = []; let col = 0;
+      tds.forEach(c => { while (col < heads.length && left[col] > 0) col++; const rs = Number(c.getAttribute("rowspan") || 1); if (rs > 1) left[col] = rs; row.push({ td: c, k: col, t: clean(c) }); col++; });
+      left.forEach((v, k) => { if (v > 0) left[k] = v - 1; });
+      row.forEach(x => {
+        const green = x.td.classList.contains("adv");
+        if (green && (!x.t || /^[—-]$/.test(x.t))) bad.push(`#${d.no} "${label}" col ${x.k}: empty green cell`);
+        if (green && tr.classList.contains("tail")) bad.push(`#${d.no} "${label}" col ${x.k}: green list tail`);
+        if ((green || x.td.querySelector(".lead")) && /תקר/.test(label)) bad.push(`#${d.no} "${label}" col ${x.k}: green / bold on a cap`);
+        const dk = docOf(x.k);
+        if (dk && dk.gt && tr.classList.contains("sub") && /^חריג/.test(label) && /^✓ אין/.test(x.t)) bad.push(`#${d.no} "${label}" ${dk.co} ${dk.num}: "✓ אין" on an appendix that defers to the general terms`);
+      });
+      if (!tr.classList.contains("sub") && !tr.classList.contains("tail")) {
+        const c0 = row.find(x => x.k === 0); if (!c0) return;
+        const f0 = figs(c0.t);
+        row.forEach(x => { if (x.td.classList.contains("adv") && x.k && f0 && figs(x.t) === f0) bad.push(`#${d.no} "${label}" col ${x.k}: green on the same figures as the selected appendix (${f0})`); });
+        if (c0.td.classList.contains("adv") && f0 && row.some(x => x.k && figs(x.t) === f0 && !/^(✗|—|לא|\?)/.test(x.t))) bad.push(`#${d.no} "${label}": selected green beside a parallel with the same figures (${f0})`);
+      }
+    });
+  }
+  /* #7 Clal 2670 and #40 Phoenix 9629 (client, 2026-12-25) */
+  const by = (co, n) => docs.find(x => x.coId === co && x.num === n);
+  const c = by("clal", "2670"), ph = by("phoenix", "9629"), A = (d, q) => (d.qa[q] && d.qa[q][1]) || "";
+  [[/שאינם מחייבים פעולה רפואית מעבר לכריתה מקומית/, "polyps"], [/MGUS[^;]*ובלבד שהמבוטח לא מקבל טיפול תרופתי/, "MGUS"], [/T-cell lymphoma[^;]*נגעים שטחיים/, "T-cell"],
+   [/Carcinoma in Situ, כולל דיספלזיה של צוואר הרחם/, "general CIS"], [/3\.2 Squamous Cell Carcinoma, אלא אם כן התפשטו/, "SCC only"]].forEach(([re, w]) => { if (!re.test(A(c, "base.exclusions"))) bad.push(`#7 Clal 2670 exclusions: ${w} sub-clause`); });
+  if (!/Basal Cell Carcinoma ו-Hyperkeratosis מוחרגות תמיד/.test(A(c, "base.exceptions_to_exceptions"))) bad.push("#7 Clal 2670: 'אלא אם כן התפשטו' must be SCC only");
+  if (/מנוכה|ינוכה/.test(A(c, "critical_illness.partial_offset")) || !/בנוסף/.test(A(c, "critical_illness.partial_offset"))) bad.push("#7 Clal 2670: early-cancer payment is 'בנוסף', not deducted");
+  if (!c.gt || /אין חריג/.test(A(c, "base.congenital_preexisting_exclusions"))) bad.push("#7 Clal 2670: congenital exclusion must be 'כפוף לתנאים הכלליים'");
+  if (!/30 חודשים/.test(PERIOD(ph, "qualifying_period_days", ["base.qualifying_period_details"], "qualifying_period_raw") || "")) bad.push("#40 Phoenix 9629: qualifying period not '30 חודשים'");
+  if (!/מוגבלות מקצרת חיים/.test(targetOf(ph) || "")) bad.push(`#40 Phoenix 9629: target population "${targetOf(ph)}"`);
+  if (!/50%/.test(A(ph, "mortgage.payout_basis"))) bad.push("#40 Phoenix 9629: payout basis without the 50% coverage ratio");
+  if (!/תוך 30 ימים מהיום בו הוגשו/.test(A(ph, "base.claim_requirements"))) bad.push("#40 Phoenix 9629: claim payment within 30 days of the documents");
+  if (/הפוליסה מתחדשת/.test(A(ph, "base.policy_term_renewal")) || !/אין חידוש אוטומטי/.test(A(ph, "base.policy_term_renewal"))) bad.push("#40 Phoenix 9629: §7 is reinstatement, not renewal");
+  const view = (d, test) => { const cs = sortCos(d, Object.keys(COS).filter(x => x !== d.coId && findOutcome(d, x))); showCompare(d, cs);
+    const heads = ["sel", ...cs], left = heads.map(() => 0); let label = "";
+    [...document.getElementById("compare").querySelectorAll("article.panel")[1].querySelectorAll("table.sum tr")].slice(1).forEach(tr => {
+      if (tr.classList.contains("grp")) return; const th = tr.querySelector("th[scope=row]"); if (th) label = th.textContent;
+      const row = []; let col = 0;
+      [...tr.querySelectorAll("td")].forEach(x => { while (col < heads.length && left[col] > 0) col++; const rs = Number(x.getAttribute("rowspan") || 1); if (rs > 1) left[col] = rs; row.push({ k: col, t: clean(x) }); col++; });
+      left.forEach((v, k) => { if (v > 0) left[k] = v - 1; });
+      if (tr.classList.contains("sub")) test(label, row, row.filter(x => !/^(✓|✗|נזכר|כלול|—|לא מפורט|לפי התנאים|כפוף|חסר במסמך)/.test(x.t)).map(x => x.t).join(" | "));
+    }); };
+  view(c, (label, row, key) => { const c0 = row.find(x => x.k === 0); if (!c0) return;
+    if (/סרטן מוקדם/.test(label) && /CIN ?3/.test(key) && /^(נזכר|כלול)/.test(c0.t)) bad.push(`#7 "${label}": Clal CIN3 shown as "${c0.t}" (excluded p.3)`);
+    if (/סרטן מוקדם|הרחבות|אירועים/.test(label) && /שד מקומי/.test(key) && /^✗ אין/.test(c0.t)) bad.push(`#7 "${label}": Clal "✗ אין" opposite breast CIS (§2.2.1)`);
+    if (/^חריג/.test(label) && /התאבד|סמים|קרינ|גרעיני/.test(key) && /^✓ אין/.test(c0.t)) bad.push(`#7 "${label}": Clal "✓ אין" on "${key.slice(0, 40)}"`); });
+  view(ph, (label, row, key) => { const c0 = row.find(x => x.k === 0); if (!c0) return;
+    if (/^חריג/.test(label) && row.some(x => /^(ביטול הפוליסה|אי תשלום|פירעון ההלוואה)/.test(x.t))) bad.push(`#40 "${label}": termination event as an exclusion line`);
+    if (/מה מכוסה|אירועים מכוסים/.test(label) && /פירעון הלוואת|ביטוח חיים|מקרה מוות|במות המבוטח/.test(key) && row.some(x => /^✗ אין/.test(x.t))) bad.push(`#40 "${label}": "✗ אין" on the core mortgage cover ("${key.slice(0, 50)}")`); });
+  return bad;
+}
+"""
+
+
 def open_page(p, html: str):
     browser = p.chromium.launch()
     page = browser.new_page()
@@ -546,6 +639,7 @@ def main() -> int:
         ft = page.evaluate(JS_FULLTEXT, [SUBJECTS, pdf_subjects(data, args.pdf_dir if args.pdf_dir.exists() else None)])
         fails["14 normalized full-text matching 2026-12-25 (no false none, no green on a mention, full exclusions in points)"] = (
             ft["none"] + ft["green"] + ft["wholeGreen"] + ft["kalul"] + ft["pts"] + ft["empty"])
+        fails["15 global guardrails 2026-12-25 (general terms, termination≠exclusion, units, no cap / tie / empty green, #7 / #40)"] = page.evaluate(JS_GUARD25)
         fails["page errors"] = r["errors"] + errors
         aig = next(d for d in docs if d["num"] == "AIG-SURGERY-IL-SHABAN-DEDUCTIBLE-2023.09")
         if aig["fpFull"].get("qualifying_period_days") != 90:

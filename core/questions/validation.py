@@ -406,6 +406,127 @@ def _drop_clauses(text: str, bad) -> str:
     return "\n".join(lines).strip(" ,;:\n")
 
 
+# ---------- global guardrails (client, 2026-12-25: #7 Clal 2670, #40 Phoenix 9629) ----------
+# Shared by validate_answers (every future answer run) and scripts/export_review_data.py (the review page, over the PDF).
+GENERAL_TERMS_NOTE = "כפוף לתנאים הכלליים (לא מפורט בנספח)"
+# 1. An appendix that sends its exclusions to the general terms ("ראה סעיף 'חריגים כלליים וחריג מצב רפואי קודם' לתנאים
+#    הכלליים", Clal 2670 p.1) while the general terms are not in the PDF: its general exclusions are unknown, never "none".
+_DEFERS_TO_GENERAL = re.compile(
+    r"(?:חריגים|חריג|החריגים)\s+(?:ה)?כלליים[^.\n]{0,80}?(?:ב|ל)?(?:ה)?תנאים\s+(?:ה)?כלליים"
+    r"|(?:כפוף|בכפוף|כפופים|בהתאם|ראה)\s+(?:ל)?(?:ה)?חריגים\s+(?:ה)?כלליים")
+# The general exclusions themselves: a PDF that names two or more of these holds its own list (the general terms are in it).
+_GENERAL_EXCLUSION_TOPICS = (
+    re.compile(r"התאבד"), re.compile(r"(?<![א-ת])[ובלה]?סמים(?![א-ת])|אלכוהול|שכרות"),
+    re.compile(r"מלחמה(?!תי)|(?<![א-ת])[ובלה]?איבה(?![א-ת])|טרור"), re.compile(r"קרינה|רדיואקטיב|גרעיני"),
+    re.compile(r"(?:פגיעה|חבלה|פציעה) (?:ה)?עצמית"))
+
+
+def defers_to_general_terms(document_text: str) -> bool:
+    """The appendix refers its (general) exclusions to the general terms, and the general terms are not in the document."""
+    flat = re.sub(r"\s+", " ", document_text or "")
+    if not (_DEFERS_TO_GENERAL.search(flat) or _DEFERS_TO_GENERAL.search(flat[::-1])):
+        return False
+    both = flat + " " + flat[::-1]
+    return sum(bool(rx.search(both)) for rx in _GENERAL_EXCLUSION_TOPICS) <= 1
+
+
+# 1b. A deduction rule ("הפיצוי החלקי מנוכה מהתשלום המלא") the document never states (Clal 2670 §2.2 says "בנוסף").
+DEDUCTION_CLAIM = re.compile(
+    r"(?:מנוכה|מנוכים|מנוכות|ינוכה|ינוכו|יקוזז|יקוזזו|מקוזז|בניכוי)\s+(?:מ|מן\s+)?(?:ה)?(?:פיצוי|תשלום|תגמול|סכום|תגמולי)")
+_DOC_DEDUCTS = re.compile(r"מנוכ|ינוכ|יקוזז|קיזוז|ייגרע|יופחת\s+מ|על\s+חשבון|בניכוי\s+(?!השתתפות|הוצאות|דמי|מס|ה?פרמי)")
+_DEDUCTION_QUESTIONS = {
+    "critical_illness.partial_states_covered", "critical_illness.partial_offset", "critical_illness.partial_payment_cap",
+    "base.benefit_calculation", "base.extensions_exist", "base.covered_scope", "base.covered_events",
+    "critical_illness.repeat_compensation", "critical_illness.second_event_conditions"}
+
+
+# ...about a benefit, not a premium debit ("תשלומי הוראת קבע ינוכו בעשירי", Clal 2670 p.2) or a debt set-off.
+_BENEFIT_NEAR = re.compile(r"פיצוי|תגמול|סכום\s+(?:ה)?ביטוח|(?:ה)?סכום\s+(?:ה)?מלא|(?:ה)?תשלום\s+(?:ה)?מלא|סרטן\s+מוקדם|חלקי|in\s*situ", re.I)
+_PREMIUM_NEAR = re.compile(r"פרמי|הוראת\s+קבע|דמי\s+(?:ה)?ביטוח|כרטיס\s+אשראי")
+
+
+def document_deducts(document_text: str) -> bool:
+    """The document itself states a deduction / offset of a benefit (within 100 characters of a benefit word)."""
+    flat = re.sub(r"\s+", " ", document_text or "")
+    for text in (flat, flat[::-1]):
+        for m in _DOC_DEDUCTS.finditer(text):
+            around = text[max(0, m.start() - 100):m.end() + 100]
+            if _BENEFIT_NEAR.search(around) and not _PREMIUM_NEAR.search(text[max(0, m.start() - 60):m.end() + 60]):
+                return True
+    return False
+
+
+# 3. Cancellation / termination events are not exclusions (Phoenix 9629: non-payment, cancellation, loan payoff were listed
+#    as exclusions and lined up against the other side's suicide exclusion).
+TERMINATION_ITEM = re.compile(
+    r"^\s*(?:\d{1,2}[.)]\s*)?(?:ה)?(?:אי[- ]תשלום|ביטול\s+(?:ה)?(?:פוליסה|ביטוח|חוזה|כיסוי)|(?:פירעון|פרעון)\s+(?:מלא\s+(?:של\s+)?)?(?:ה)?הלוואה"
+    r"|סיום\s+(?:תוקף\s+)?(?:ה)?(?:פוליסה|ביטוח|כיסוי)|תום\s+תקופת\s+(?:ה)?ביטוח|הגעת\s+(?:ה)?מבוטח\s+לגיל|תשלום\s+מלוא\s+סכום)")
+_EXCLUSION_QUESTION = "base.exclusions"
+# 3b. "הפוליסה מתחדשת" when the only renewal the document has is reinstating a cancelled policy (Phoenix 9629 §7).
+_RENEWS = re.compile(r"(?<![א-ת])(?:ה)?(?:פוליסה|ביטוח|כיסוי)\s+(?:מתחדשת|מתחדש)(?:\s+אוטומטית)?(?![^.;\n]{0,40}(?:ביטול|בוטל))[^.;\n]*[.;]?")
+_DOC_RENEWAL = re.compile(r"מתחדש|יתחדש|תתחדש|חידוש|לחדש")
+_CANCEL_NEAR = re.compile(r"בוטל|ביטול|נתבטל|שבוטלה")
+
+
+# A periodic renewal ("תקופת הביטוח מתחדשת כל שנתיים. ראה ... סעיף 'ביטול'", Clal 4154) is a real renewal even with
+# "ביטול" right after it.
+_PERIODIC_RENEWAL = re.compile(r"(?:מתחדש|יתחדש|תתחדש)\S*\s+(?:מדי|כל|ל)\s*(?:שנה|שנתיים|\d+|תקופ)|(?:ה)?מתחדשות")
+
+
+def renewal_only_after_cancellation(document_text: str) -> bool:
+    flat = re.sub(r"\s+", " ", document_text or "")
+    if _PERIODIC_RENEWAL.search(flat) or _PERIODIC_RENEWAL.search(flat[::-1]):
+        return False
+    hits = [m.start() for m in _DOC_RENEWAL.finditer(flat)]
+    return bool(hits) and all(_CANCEL_NEAR.search(flat[max(0, i - 150):i + 150]) for i in hits)
+
+
+def claims_deduction(segment: str) -> bool:
+    """A positive deduction claim; "אינו מנוכה" / "לא ינוכה" (the document's "בנוסף") is not one."""
+    for m in DEDUCTION_CLAIM.finditer(segment or ""):
+        if not _NEGATED.search(segment[max(0, m.start() - 12):m.start()]):
+            return True
+    return False
+
+
+_SEGMENT = re.compile(r"(?:[^,;.\n·]|,(?=\d{3})|\.(?=\d))+[,;.\n·]?")  # never inside a figure ("50,000", "0.75")
+
+
+def drop_segments(text: str, bad) -> str:
+    """`text` without the comma / clause segments `bad(segment)` flags ("15% עד 50,000 ₪, מנוכה מהפיצוי המלא" -> "15% עד 50,000 ₪")."""
+    kept = [seg for seg in _SEGMENT.findall(text or "") if not bad(seg)]
+    out = re.sub(r"\s{2,}", " ", "".join(kept)).strip(" ,;:·\n")
+    return out + "." if out and (text or "").rstrip().endswith(".") and not out.endswith(".") else out
+
+
+def apply_global_guardrails(question_id: str, answer_text: str, document_text: str) -> str:
+    """The client's global guardrails (2026-12-25) on one answer: general terms, invented deductions, termination events
+    listed as exclusions, reinstatement written as renewal. Returns the text (empty when nothing is left)."""
+    text = answer_text or ""
+    if not text:
+        return text
+    if question_id == _CONGENITAL_QUESTION and defers_to_general_terms(document_text) and not _CONGENITAL_IN_DOC.search(
+            re.sub(r"\s+", " ", document_text or "")):
+        if _CONGENITAL_WORD.search(text):
+            text = _drop_clauses(_CONGENITAL_ASIDE.sub("", text), _CONGENITAL_WORD.search)
+        note = f"חריג מחלה מלידה / תורשתית: {GENERAL_TERMS_NOTE}."
+        if GENERAL_TERMS_NOTE not in text:
+            text = f"{text} {note}".strip() if text else note
+    if question_id in _DEDUCTION_QUESTIONS and claims_deduction(text) and not document_deducts(document_text):
+        text = drop_segments(text, claims_deduction)
+    if question_id == _EXCLUSION_QUESTION:
+        is_term = lambda c: bool(TERMINATION_ITEM.match(_LIST_NUMBER_START.sub("", c)))  # noqa: E731
+        if any(is_term(c) for line in text.split("\n") for c in _CLAUSE.findall(line)):
+            text = _drop_clauses(text, is_term)
+            if text and text[-1] not in ".?!":
+                text += "."
+    if question_id == _RENEWAL_QUESTION and _RENEWS.search(text) and renewal_only_after_cancellation(document_text):
+        text = re.sub(r"[ \t]{2,}", " ", _RENEWS.sub("", text)).strip(" ,;:\n")
+        if "ביטול" not in text:
+            text = f"{text} חידוש רק לאחר ביטול (החזרה לתוקף), לא חידוש אוטומטי.".strip()
+    return text
+
+
 def drop_unsupported_claims(question_id: str, answer_text: str, document_text: str) -> str:
     """Remove three claims the model makes without the document saying them (audit 2026-12-21)."""
     text = answer_text or ""
@@ -440,11 +561,12 @@ def drop_unsupported_claims(question_id: str, answer_text: str, document_text: s
         and _CONGENITAL_WORD.search(text)
         and not _CONGENITAL_DENIED.search(text)
         and not _CONGENITAL_IN_DOC.search(doc)
+        and not defers_to_general_terms(document_text)  # there: unknown, never "none" (global guardrails 2026-12-25)
     ):
         text = _CONGENITAL_ASIDE.sub("", text)
         text = _drop_clauses(text, _CONGENITAL_WORD.search)
         text = _NO_CONGENITAL + text if text else _NO_CONGENITAL.strip()
-    return text
+    return apply_global_guardrails(question_id, text, document_text)
 
 
 def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str, str]:
@@ -575,7 +697,8 @@ def validate_answers(batch: QuestionAnswerBatch, document_text: str) -> dict[str
             if fixed != answer.answer_text:
                 if fixed:
                     answer.answer_text = fixed
-                    reasons[answer.question_id] = "removed a claim the document does not make (deductible refund / congenital / insurer may change)"
+                    reasons[answer.question_id] = ("removed a claim the document does not make (deductible refund / congenital / insurer may change / "
+                                                    "general terms / deduction / termination as exclusion / renewal)")
                 else:
                     reasons[answer.question_id] = f"changed {answer.status}->NOT_FOUND: its only claim is not in the document"
                     answer.status = "NOT_FOUND"

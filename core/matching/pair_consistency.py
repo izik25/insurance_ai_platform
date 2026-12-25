@@ -210,6 +210,11 @@ def said(text: str, rx: str, exclusion: bool = False) -> bool | None:
     "מוחרג" means the exclusion exists.
     """
     t = re.sub(r"\([^)]*\)", " ", text or "")
+    # "חריגי מלחמה...: כפוף לתנאים הכלליים (לא מפורט בנספח)" (global guardrails 2026-12-25): the general terms are not in the
+    # PDF - the text does not say whether the exclusion exists.
+    for sentence in re.split(r"[;.\n]\s*", text or ""):
+        if re.search(rx, sentence) and re.search(r"כפוף לתנאים ה?כלליים", sentence):
+            return None
     t = _EXCEPT.split(t)[0]
     for clause in re.split(r"[;.\n]\s*|\s[–-]\s|:\s", t):
         if re.match(r"\s*(?:ב|ל)?(?:סרטן|מחלת)", clause):

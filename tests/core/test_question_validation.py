@@ -743,3 +743,59 @@ def test_real_answer_mentioning_status_word_is_kept() -> None:
     )
     validate_answers(batch, "החברה פטורה אם נגרם מות המבוטח עקב התאבדות תוך שנה מיום תחילת הביטוח.")
     assert batch.answers[0].status == "FOUND"
+
+
+# ---------- global guardrails (client, 2026-12-25: #7 Clal 2670, #40 Phoenix 9629) ----------
+from core.questions.validation import (  # noqa: E402
+    GENERAL_TERMS_NOTE,
+    apply_global_guardrails,
+    claims_deduction,
+    defers_to_general_terms,
+    document_deducts,
+    renewal_only_after_cancellation,
+)
+
+_CLAL_2670 = ("ראה סעיף 'חריגים כלליים וחריג מצב רפואי קודם' לתנאים הכלליים. תשלומי הוראת קבע ינוכו בעשירי לכל חודש. "
+              "2.2 פיצוי בגין מקרה סרטן מוקדם: בנוסף לאמור לעיל, יהיה המבוטח זכאי לפיצוי חד פעמי בשיעור של 15% מתגמולי הביטוח")
+
+
+def test_general_terms_deferral_detected() -> None:
+    assert defers_to_general_terms(_CLAL_2670)
+    # a PDF that holds its own general exclusions (suicide, drugs, war ...) does not defer
+    assert not defers_to_general_terms(_CLAL_2670 + " התאבדות, שימוש בסמים, פעולת מלחמה או איבה, קרינה רדיואקטיבית")
+
+
+def test_congenital_none_becomes_general_terms_note() -> None:
+    out = apply_global_guardrails("base.congenital_preexisting_exclusions",
+                                  "קיים חריג מצב רפואי קודם כללי. אין חריג למחלה או מום מלידה או למחלה תורשתית מפורט בנספח.", _CLAL_2670)
+    assert "אין חריג למחלה" not in out and GENERAL_TERMS_NOTE in out
+
+
+def test_invented_deduction_dropped_but_negation_kept() -> None:
+    assert not document_deducts(_CLAL_2670)  # the premium debit "ינוכו" is not a benefit deduction
+    out = apply_global_guardrails("critical_illness.partial_offset",
+                                  "15% עד 50,000 ₪, רק לפני מקרה ראשון, מנוכה מהפיצוי המלא.", _CLAL_2670)
+    assert out == "15% עד 50,000 ₪, רק לפני מקרה ראשון."
+    assert not claims_deduction("הפיצוי החלקי אינו מנוכה מהתשלום המלא")
+    assert claims_deduction("הפיצוי החלקי מנוכה מהתשלום המלא")
+
+
+def test_termination_events_are_not_exclusions() -> None:
+    text = ("התאבדות בתוך שנה מיום חידוש הפוליסה; מות המבוטח בידי מוטב; אי תשלום פרמיה במועד; "
+            "הסתרה בכוונת מרמה במילוי הצהרת הבריאות; ביטול הפוליסה; פירעון ההלוואה המבוטחת.")
+    out = apply_global_guardrails("base.exclusions", text, "")
+    assert "אי תשלום" not in out and "ביטול הפוליסה" not in out and "פירעון" not in out
+    assert "התאבדות" in out and "בידי מוטב" in out and "מרמה" in out
+    # nothing to drop: the text is left as it was (no stray full stop)
+    same = "מות המבוטח במתכוון; התאבדות בתוך שנה מיום חידוש הפוליסה"
+    assert apply_global_guardrails("base.exclusions", same, "") == same
+
+
+def test_reinstatement_is_not_renewal() -> None:
+    phoenix = "7. חידוש הפוליסה: בוטלה הפוליסה על ידי החברה רשאי המבוטח לדרוש את חידושה. מיום ביטול הפוליסה טרם חלפו שלושה חודשים"
+    assert renewal_only_after_cancellation(phoenix)
+    out = apply_global_guardrails("base.policy_term_renewal", "תקופת הביטוח בדף פרטי הביטוח; הפוליסה מתחדשת; המבטח רשאי לשנות.", phoenix)
+    assert "הפוליסה מתחדשת" not in out and "לא חידוש אוטומטי" in out
+    # a periodic renewal is a renewal, even with "ביטול" right after it (Clal 4154)
+    clal = "תקופת הביטוח מתחדשת כל שנתיים. ראה סעיף 'שינוי דמי הביטוח ותנאים' וסעיף 'ביטול הביטוח'"
+    assert not renewal_only_after_cancellation(clal)

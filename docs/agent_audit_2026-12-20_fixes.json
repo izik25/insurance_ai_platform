@@ -732,6 +732,76 @@
    "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Clal 2909 2.2.1-2.2.x: first condition is about the FIRST event."
   },
   {
+   "document_id": "clal:clal/health/20-1075-0621-medical-pizuy-lesartan-giluy-naot_002-2.pdf",
+   "question_id": "base.accident_war_military_exclusions",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "אין תקופת אכשרה למקרה ביטוח הנובע באופן ישיר מתאונה (סעיף 3). חריגי מלחמה, איבה ושירות צבאי: כפוף לתנאים הכלליים (לא מפורט בנספח).",
+   "evidence_text": "לא תהא תקופת אכשרה למקרה ביטוח הנובע באופן ישיר מתאונה. ראה סעיף 3 לפוליסה",
+   "evidence_page": 1,
+   "why": "2026-12-25 client guardrails (#7 / #40), PDF-verified: p.4 §3 accident; p.1 general exclusions are in the general terms - unknown, not 'none'"
+  },
+  {
+   "document_id": "clal:clal/health/20-1075-0621-medical-pizuy-lesartan-giluy-naot_002-2.pdf",
+   "question_id": "base.congenital_preexisting_exclusions",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "חריג מצב רפואי קודם: כפוף לתנאים הכלליים (לא מפורט בנספח). חריג מחלה מלידה / תורשתית: כפוף לתנאים הכלליים (לא מפורט בנספח).",
+   "evidence_text": "ראה סעיף \"חריגים כלליים וחריג מצב רפואי קודם\" לתנאים הכלליים",
+   "evidence_page": 1,
+   "why": "2026-12-25 client guardrails (#7 / #40), PDF-verified: p.1 refers to 'חריגים כלליים וחריג מצב רפואי קודם' in the general terms (not in the PDF): never 'אין חריג למחלה מלידה'"
+  },
+  {
+   "document_id": "clal:clal/health/20-1075-0621-medical-pizuy-lesartan-giluy-naot_002-2.pdf",
+   "question_id": "base.exceptions_to_exceptions",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "Squamous Cell Carcinoma של העור מוחרגת, אלא אם כן התפשטה לאיברים אחרים (Basal Cell Carcinoma ו-Hyperkeratosis מוחרגות תמיד); CLL ו-MGUS מוחרגות רק כשהמבוטח לא מקבל טיפול תרופתי; T-cell lymphoma של העור מוחרגת רק בנגעים שטחיים - המחלה הקשה תכוסה בשלב בו הגיעה ל-T cell lymphoma.",
+   "evidence_text": "מקרה הביטוח אינו כולל: ... 3. מחלות עור מסוג Basal Cell Carcinoma- וHyperkeratosis; 1. אלא אם כן התפשטו לאיברים אחרים Squamous Cell Carcinoma מחלות עור מסוג",
+   "evidence_page": 3,
+   "why": "2026-12-25 client guardrails (#7 / #40), PDF-verified: p.3 item 3.2: 'אלא אם כן התפשטו' applies to SCC only, not BCC (3.1); items 6/9 'ובלבד...'; item 10"
+  },
+  {
+   "document_id": "clal:clal/health/20-1075-0621-medical-pizuy-lesartan-giluy-naot_002-2.pdf",
+   "question_id": "base.exclusions",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "מקרה הביטוח אינו כולל (עמוד 3): 1. Carcinoma in Situ, כולל דיספלזיה של צוואר הרחם, גידולים המאובחנים כשינויים ממאירים של CIN1, CIN2, CIN3 או גידולים המאובחנים בהיסטולוגיה כטרום ממאירים; 2. מלנומה ממאירה בעובי פחות מ-0.75 מ\"מ, עם פחות ממיטוזה אחת לממ\"ר וללא אולצרציות; 3. מחלות עור: 3.1 Basal Cell Carcinoma ו-Hyperkeratosis; 3.2 Squamous Cell Carcinoma, אלא אם כן התפשטו לאיברים אחרים; 4. סרקומה ע\"ש קפושי בנוכחות מחלת AIDS; 5. סרטן הערמונית המאובחן בהיסטולוגיה עד TNM T2 N0 M0 (כולל) או Gleason Score עד 6 (כולל); 6. לויקמיה לימפוציטית כרונית (CLL) עם ספירה של פחות מ-10,000 B cell lymphocytes/ul, ובלבד שהמבוטח לא מקבל טיפול תרופתי; 7. סרטן תירואיד שבו לא הוסרה כל הבלוטה; 8. פוליפים במעי או בכיס השתן שאינם מחייבים פעולה רפואית מעבר לכריתה מקומית; 9. MGUS (גמופתיה מוקדמת), ובלבד שהמבוטח לא מקבל טיפול תרופתי; 10. T-cell lymphoma של העור, ובלבד שמדובר בנגעים שטחיים על פני העור בלבד - המחלה הקשה תכוסה בשלב בו הגיעה ל-T cell lymphoma. חריגים כלליים וחריג מצב רפואי קודם: כפוף לתנאים הכלליים (לא מפורט בנספח).",
+   "evidence_text": "מקרה הביטוח אינו כולל:\n1. דיספלזיה של צוואר הרחם Carcinoma in Situ גידולים המאובחנים כשינויים ממאירים של CIN1, CIN2, CIN3 או גידולים המאובחנים בהיסטולוגיה כטרום ממאירים;\n2. מלנומה ממאירה בעובי פחות מ 0.75- מ\"מ, עם פחות ממיטוזה אחת לממ\"ר וללא אולצרציות;\n3. מחלות עור מסוג Basal Cell Carcinoma וHyperkeratosis;\n4. אלא אם כן התפשטו לאיברים אחרים Squamous Cell Carcinoma מחלות עור מסוג;\n5. AIDS-מחלות סרטניות מסוג סרקומה ע\"ש קפושי בנוכחות מחלת ה;\n6. סרטן הערמונית המאובחן בהיסטולוגיה עד ל TNM Classification T2 No Mo- (כולל) או לפי Gleason Score עד ל 6- (כולל);\n7. לויקמיה לימפוציטית כרונית ) C.L.L( עם ספירה של פחות מ ul/10,000 B cell lymphocytes- ובלבד שהמבוטח לא מקבל טיפול תרופתי;\n8. סרטן תירואיד שבו לא הוסרה כל הבלוטה;\n9. פוליפים במעי או בכיס השתן שאינם מחייבים פעולה רפואית מעבר לכריתה מקומית ובלבד שהמבוטח לא מקבל טיפול תרופתי;\n10. MGUS גמופתיה מוקדמת של העור, ובלבד שמדובר בנגעים שטחיים על פני העור בלבד;\n11. T-cell lymphoma בשלבים מוקדמים.",
+   "evidence_page": 3,
+   "why": "2026-12-25 client guardrails (#7 / #40), PDF-verified: p.3 'מקרה הביטוח אינו כולל' items 1-10 each bound to its own sub-clause: CIS general (not only cervical), polyps 'שאינם מחייבים פעולה רפואית מעבר לכריתה מקומית', MGUS/CLL 'ובלבד שהמבוטח לא מקבל טיפול תרופתי', T-cell lymphoma 'נגעים שטחיים בלבד', 'אלא אם כן התפשטו' on SCC (3.2) only; p.1 refers general exclusions to the general terms"
+  },
+  {
+   "document_id": "clal:clal/health/20-1075-0621-medical-pizuy-lesartan-giluy-naot_002-2.pdf",
+   "question_id": "critical_illness.excluded_states",
+   "question_scope": "category",
+   "status": "FOUND",
+   "answer_text": "מוחרגים (עמוד 3): 1. Carcinoma in Situ, כולל דיספלזיה של צוואר הרחם, גידולים המאובחנים כשינויים ממאירים של CIN1, CIN2, CIN3 או גידולים המאובחנים בהיסטולוגיה כטרום ממאירים; 2. מלנומה ממאירה בעובי פחות מ-0.75 מ\"מ, עם פחות ממיטוזה אחת לממ\"ר וללא אולצרציות; 3. מחלות עור: 3.1 Basal Cell Carcinoma ו-Hyperkeratosis; 3.2 Squamous Cell Carcinoma, אלא אם כן התפשטו לאיברים אחרים; 4. סרקומה ע\"ש קפושי בנוכחות מחלת AIDS; 5. סרטן הערמונית המאובחן בהיסטולוגיה עד TNM T2 N0 M0 (כולל) או Gleason Score עד 6 (כולל); 6. לויקמיה לימפוציטית כרונית (CLL) עם ספירה של פחות מ-10,000 B cell lymphocytes/ul, ובלבד שהמבוטח לא מקבל טיפול תרופתי; 7. סרטן תירואיד שבו לא הוסרה כל הבלוטה; 8. פוליפים במעי או בכיס השתן שאינם מחייבים פעולה רפואית מעבר לכריתה מקומית; 9. MGUS (גמופתיה מוקדמת), ובלבד שהמבוטח לא מקבל טיפול תרופתי; 10. T-cell lymphoma של העור, ובלבד שמדובר בנגעים שטחיים על פני העור בלבד - המחלה הקשה תכוסה בשלב בו הגיעה ל-T cell lymphoma.",
+   "evidence_text": "מקרה הביטוח אינו כולל:\n1. דיספלזיה של צוואר הרחם Carcinoma in Situ גידולים המאובחנים כשינויים ממאירים של CIN1, CIN2, CIN3 או גידולים המאובחנים בהיסטולוגיה כטרום ממאירים;\n2. מלנומה ממאירה בעובי פחות מ 0.75- מ\"מ, עם פחות ממיטוזה אחת לממ\"ר וללא אולצרציות;\n3. מחלות עור מסוג Basal Cell Carcinoma וHyperkeratosis;\n4. אלא אם כן התפשטו לאיברים אחרים Squamous Cell Carcinoma מחלות עור מסוג;\n5. AIDS-מחלות סרטניות מסוג סרקומה ע\"ש קפושי בנוכחות מחלת ה;\n6. סרטן הערמונית המאובחן בהיסטולוגיה עד ל TNM Classification T2 No Mo- (כולל) או לפי Gleason Score עד ל 6- (כולל);\n7. לויקמיה לימפוציטית כרונית ) C.L.L( עם ספירה של פחות מ ul/10,000 B cell lymphocytes- ובלבד שהמבוטח לא מקבל טיפול תרופתי;\n8. סרטן תירואיד שבו לא הוסרה כל הבלוטה;\n9. פוליפים במעי או בכיס השתן שאינם מחייבים פעולה רפואית מעבר לכריתה מקומית ובלבד שהמבוטח לא מקבל טיפול תרופתי;\n10. MGUS גמופתיה מוקדמת של העור, ובלבד שמדובר בנגעים שטחיים על פני העור בלבד;\n11. T-cell lymphoma בשלבים מוקדמים.",
+   "evidence_page": 3,
+   "why": "2026-12-25 client guardrails (#7 / #40), PDF-verified: same p.3 list as base.exclusions, bullet boundaries kept"
+  },
+  {
+   "document_id": "clal:clal/health/20-1075-0621-medical-pizuy-lesartan-giluy-naot_002-2.pdf",
+   "question_id": "critical_illness.partial_offset",
+   "question_scope": "category",
+   "status": "FOUND",
+   "answer_text": "פיצוי סרטן מוקדם משולם בנוסף לתגמולי הביטוח (\"בנוסף לאמור לעיל\", סעיף 2.2), רק אם הגילוי אירע לפני מקרה ביטוח לפי סעיף 2.1. הנספח אינו קובע ניכוי שלו מתשלום מלא.",
+   "evidence_text": "פיצוי בגין מקרה סרטן מוקדם ... בתנאי שהגילוי אירע לפני שאירע מקרה ביטוח לפי סעיף 2.1 לעיל.",
+   "evidence_page": 4,
+   "why": "2026-12-25 client guardrails (#7 / #40), PDF-verified: p.4 §2.2 says 'בנוסף'; the 'פיצוי חלקי מנוכה מהתשלום המלא' claim was invented"
+  },
+  {
+   "document_id": "clal:clal/health/20-1075-0621-medical-pizuy-lesartan-giluy-naot_002-2.pdf",
+   "question_id": "critical_illness.partial_states_covered",
+   "question_scope": "category",
+   "status": "FOUND",
+   "answer_text": "קיים פיצוי בגין מקרה סרטן מוקדם (סעיף 2.2): פיצוי חד פעמי בשיעור 15% מתגמולי הביטוח ולא יותר מ-50,000 ₪, בנוסף לתגמולי הביטוח, בתנאי שהגילוי אירע לפני מקרה ביטוח לפי סעיף 2.1 ושהמבוטח לא נפטר בתוך 14 יום מהגילוי. מקרה סרטן מוקדם: 2.2.1 סרטן שד CARCINOMA IN SITU (סרטן שד מקומי); 2.2.2 ניתוח לטיפול בסרטן הערמונית מסוג Gleason Score עד 6 (כולל). שאר מצבי ה-Carcinoma in Situ מוחרגים (עמוד 3).",
+   "evidence_text": "2.2 פיצוי בגין מקרה סרטן מוקדם ... בשיעור של 15% מתגמולי הביטוח ולא יותר מ-50,000 ₪ במקרה של גילוי של מקרה סרטן מוקדם, בתנאי שהגילוי אירע לפני שאירע מקרה ביטוח לפי סעיף 2.1 לעיל.",
+   "evidence_page": 4,
+   "why": "2026-12-25 client guardrails (#7 / #40), PDF-verified: p.4 §2.2 'בנוסף לאמור לעיל' 15% up to 50,000 ₪; §2.2.1 breast CIS (the 'סרטן שד מקומי' line was a false ✗ אין vs Harel); §2.2.2 prostate surgery Gleason <= 6; CIN3 is excluded (p.3 item 1), not early-cancer cover"
+  },
+  {
    "document_id": "clal:clal/health/20-1108-0624-hashtalot-vetipulim-meyuhadim_004.pdf",
    "question_id": "base.covered_scope",
    "question_scope": "base",
@@ -1170,6 +1240,16 @@
    "evidence_text": null,
    "evidence_page": null,
    "why": "2026-12-23 client QA round 14 (PDF-verified): no refund wording in the text layer or the OCR of the PDF"
+  },
+  {
+   "document_id": "directinsurance:directinsurance/health/9273.pdf",
+   "question_id": "critical_illness.partial_states_covered",
+   "question_scope": "category",
+   "status": "FOUND",
+   "answer_text": "כן. קיים פיצוי עבור \"סרטן מוקדם\" (סעיף 3.2): 1. סרטן שד מסוג CARCINOMA IN SITU (על אף שהוחרג בסעיף 3.1.2.1); 2. גידול ממאיר בערמונית שהוחרג בסעיף 3.1.2.5 (עד Gleason Score 6), שבעקבותיו ביצע המבוטח ניתוח נדרש רפואית; 3. CIN3 - מצב טרום ממאיר של צוואר הרחם. הפיצוי לכל אחד: 15% מסכום הביטוח, פעם אחת בלבד לכל תקופת הביטוח (כולל חידושים), ורק אם האבחון אירע לפני מקרה ביטוח עיקרי.",
+   "evidence_text": "3.2 גילוי (אבחון) \"סרטן מוקדם\" – 15% מסכום הביטוח ... 3.2.2 לעניין זה, \"סרטן מוקדם\" ייחשב כל אחד מאלה: 3.2.2.1 גידולים המאובחנים כשינויים ממאירים של סרטן שד CARCINOMA IN SITU ... 3.2.2.2 גידול ממאיר בערמונית ... ואשר בעקבותיו ביצע המבוטח ניתוח ... 3.2.2.3 מצב טרום ממאיר של צוואר הרחם ... CIN3 ... 3.2.3 הפיצוי ... מוגבל לפעם אחת בלבד במהלך תקופת הביטוח כולל בתקופות החידוש.",
+   "evidence_page": 3,
+   "why": "2026-12-25 client guardrails (#7 / #40), PDF-verified: p.3 §3.2.2.2 covers prostate surgery for a tumour excluded under §3.1.2.5 (Gleason <= 6) - the answer never said Gleason, so the page showed '✗ אין' opposite it"
   },
   {
    "document_id": "directinsurance:directinsurance/health/9297.pdf",
@@ -3283,13 +3363,63 @@
   },
   {
    "document_id": "phoenix:phoenix/life/300104337_0119.pdf",
+   "question_id": "base.claim_requirements",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "יש להגיש להפניקס תביעה בכתב עם המסמכים והמידע הנדרשים באופן סביר לבירור החבות. התשלום: תוך 30 ימים מהיום בו הוגשו להפניקס כל המסמכים (סעיף 10.4) - זה מועד התשלום, לא מועד להגשת התביעה. תקופת ההתיישנות: 3 שנים ממועד קרות מקרה הביטוח (סעיף 10.8).",
+   "evidence_text": "10.3 הפניקס תשלם את תגמולי הביטוח, בכפוף לתנאי הפוליסה, לאחר שתקבל בחוזר מהמבוטח, המוטב או מי שפועל בשמם את טופס התביעה על כל המבוקש בו וכל מידע ומסמך נוסף הנדרש באופן סביר ככל שקיימים בידיהם ובהתאם להסדר התחיקתי.\n10.4 סכום המגיע על פי הפוליסה, ישולם תוך 30 ימים מהיום בו הוגשו להפניקס כל המסמכים הדרושים כאמור\n10.8 תקופת ההתיישנות לעניין תביעת תגמולי הביטוח היא שלוש שנים ממועד קרות מקרה הביטוח.",
+   "evidence_page": 5,
+   "why": "2026-12-25 client guardrails (#7 / #40), PDF-verified: p.5 §10.4 payment within 30 days of the documents (claim PAYMENT deadline, not a filing deadline); §10.8 limitation"
+  },
+  {
+   "document_id": "phoenix:phoenix/life/300104337_0119.pdf",
+   "question_id": "base.exclusions",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "מות המבוטח שנגרם בידי מוטב (לגבי אותו מוטב, סעיף 3.3); התאבדות בתוך שנה מיום חידוש הפוליסה לאחר שבוטלה שלא בהתאם לסעיף 7 (סעיף 3.4.1), או מיום תחילת ביטוח סכום ביטוח מוגדל - לגבי ההגדלה (סעיף 3.4.2); הסתרה בכוונת מרמה במילוי הצהרת הבריאות (סעיף 4).",
+   "evidence_text": "3.4 הפניקס תהיה פטורה מתשלום תגמולי הביטוח אם מות המבוטח נגרם עקב התאבדותו בתוך שנה:\n3.4.1 מיום חידוש הפוליסה לאחר שבוטלה שלא בהתאם לאמור בסעיף 7\n3.4.2 ממועד תחילת הביטוח של סכום ביטוח מוגדל\n3.3 נגרם מות המבוטח בידי מוטב, הפניקס תהיה פטורה מתשלום תגמולי הביטוח למוטב זה\n5.7 לא שולמה הפרמיה או חלקה במועדה, ולא שולמה גם תוך 15 ימים לאחר שהפניקס דרשה\n6.2 המבוטח רשאי לבטל את הפוליסה בכל עת\n6.5 ביטול הפוליסה כמפורט בפוליסה זו\n6.6 פירעון ההלוואה המבוטחת",
+   "evidence_page": 2,
+   "why": "2026-12-25 client guardrails (#7 / #40), PDF-verified: pp.2-3 §3.3 death by beneficiary, §3.4 suicide within a year of reinstatement / increase, §4 fraud; non-payment, cancellation and loan payoff are termination events (§6), not exclusions"
+  },
+  {
+   "document_id": "phoenix:phoenix/life/300104337_0119.pdf",
    "question_id": "base.insurance_amount_details",
    "question_scope": "base",
    "status": "FOUND",
-   "answer_text": "סכום הביטוח למקרה מוות נקוב בדף פרטי הביטוח ומשתנה לפי הנחת הריבית ולוח הסילוקין. הוא לא יעלה על 500,000 ₪ (נכון לספטמבר 2018, צמוד למדד המחירים לצרכן), או סכום גבוה יותר אם אושר מראש ובכתב. שיעור הכיסוי של יתרת ההלוואה הוא 50%, אלא אם אושר סכום ביטוח גבוה יותר.",
+   "answer_text": "סכום הביטוח למקרה מוות נקוב בדף פרטי הביטוח ומשתנה לפי לוח הסילוקין. סכום הביטוח המקסימלי: 500,000 ₪ (נכון לספטמבר 2018, צמוד למדד המחירים לצרכן), או סכום גבוה יותר אם אושר מראש ובכתב. בנפרד: שיעור הכיסוי של יתרת ההלוואה הוא 50% (סעיף 9.2), אלא אם אושר סכום ביטוח גבוה יותר.",
    "evidence_text": "הסכום הנקוב בדף פרטי הביטוח, המשתנה מעת לעת על פי הנחת הריבית ובהתאם ללוח הסילוקין ... סכום הביטוח המקסימאלי הינו ₪ 500,000 נכון לספטמבר 2018 צמוד למדד המחירים לצרכן, או סכום ביטוח גבוה יותר ככל שאישרה זאת החברה מראש ובכתב.",
    "evidence_page": 2,
-   "why": "2026-12-20 agent audit (10 sampled pairs): PDF-verified hand fix."
+   "why": "2026-12-25 client guardrails (#7 / #40), PDF-verified: p.2 max sum 500,000 ₪ and p.5 §9.2 ratio 50% are two different things"
+  },
+  {
+   "document_id": "phoenix:phoenix/life/300104337_0119.pdf",
+   "question_id": "base.policy_term_renewal",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "תקופת הביטוח נקובה בדף פרטי הביטוח. אין חידוש אוטומטי: סעיף 7 הוא חידוש (החזרה לתוקף) של פוליסה שבוטלה - תוך שלושה חודשים מהביטול, בתנאים זהים וללא הוכחת מצב בריאות, אם המבוטח חי ושולמו כל הפרמיות שבפיגור. הפניקס רשאית לשנות את התעריף לכלל המבוטחים בכפוף לאישור הממונה, בהודעה מוקדמת בכתב של 30 יום (סעיף 5.11).",
+   "evidence_text": "6.4 סיום תוקף הפוליסה לפי הנקוב בדף פרטי הביטוח.\n5.11 הפניקס תהיה זכאית לשנות את התעריף לכלל המבוטחים בביטוח זה, בכפוף לאישור הממונה, בהודעה מוקדמת בכתב של 30 יום למבוטח ולמשלם.",
+   "evidence_page": 4,
+   "why": "2026-12-25 client guardrails (#7 / #40), PDF-verified: p.4 §7 is reinstatement after cancellation within 3 months, not automatic renewal; p.3 §5.11 tariff change"
+  },
+  {
+   "document_id": "phoenix:phoenix/life/300104337_0119.pdf",
+   "question_id": "mortgage.beneficiary_split",
+   "question_scope": "category",
+   "status": "FOUND",
+   "answer_text": "המוטב הבלתי חוזר הוא המלווה: מקבל את יתרת ההלוואה המבוטחת המעודכנת מוכפלת בשיעור הכיסוי (50%, אלא אם אושר סכום מקסימלי גבוה יותר). הפרש סכום הביטוח משולם למוטבים האחרים שקבע המבוטח, או ליורשיו החוקיים בהיעדר הוראה.",
+   "evidence_text": "9.2 ... תשולם יתרת ההלוואה המבוטחת המעודכנת כשהיא מוכפלת בשיעור הכיסוי למוטב הבלתי חוזר והסכום העודף ישולם למוטבים האחרים כפי שנקבעו על ידי המבוטח\n8.1 בטרם אירע מקרה הביטוח, יקבע המבוטח, את המלווה כמוטב בלתי חוזר\n8.5 החלוקה בין המוטבים תהיה בחלקים שווים, אלא אם קבע המבוטח אחרת. לא נקבעו מוטבים - יהיו המוטבים יורשיו החוקיים של המבוטח",
+   "evidence_page": 4,
+   "why": "2026-12-25 client guardrails (#7 / #40), PDF-verified: p.4-5 §9.1-9.2"
+  },
+  {
+   "document_id": "phoenix:phoenix/life/300104337_0119.pdf",
+   "question_id": "mortgage.payout_basis",
+   "question_scope": "category",
+   "status": "FOUND",
+   "answer_text": "למוטב הבלתי חוזר (המלווה) משולמת יתרת ההלוואה המבוטחת המעודכנת (כולל קרן, ריבית, עמלת פירעון מוקדם, פיגורים וריבית פיגורים של עד 12 חודשים) מוכפלת בשיעור הכיסוי - 50%, אלא אם אישרה הפניקס סכום ביטוח מקסימלי גבוה יותר (סעיף 9.2). ההפרש בין סכום הביטוח המעודכן לסכום ששולם למלווה משולם למוטבים האחרים או ליורשים.",
+   "evidence_text": "9.2 ... תשולם יתרת ההלוואה המבוטחת המעודכנת כשהיא מוכפלת בשיעור הכיסוי למוטב הבלתי חוזר והסכום העודף ישולם למוטבים האחרים\n9.5 ... שיעור הכיסוי של יתרת ההלוואה המבוטחת יעמוד על 50%, אלא אם אישרה הפניקס סכום ביטוח מקסימאלי גבוה יותר ואז יהיה שיעור הכיסוי שווה ליחס שבין סכום הביטוח במועד ההצטרפות לבין יתרת ההלוואה במועד ההצטרפות.\n9.2 ... יתרת ההלוואה המבוטחת המעודכנת כוללת יתרת קרן ההלוואה המבוטחת וריבית ההלוואה המבוטחת כשהן מעודכנות ... וכן עמלת פירעון מוקדם, סכומים בגין פיגור בהחזר ההלוואות לתקופה של עד 12 חודשים וריבית פיגורים של עד 12 חודשים",
+   "evidence_page": 5,
+   "why": "2026-12-25 client guardrails (#7 / #40), PDF-verified: p.5 §9.2 coverage ratio 50% (it was missing from the payout answer)"
   },
   {
    "document_id": "phoenix:phoenix/life/7704_nispach_112020.pdf",
@@ -9106,10 +9236,10 @@
     {
      "topic": "תנאי התביעה",
      "document_a": "החברה תשלם תגמולי ביטוח בתוך 7 ימים מיום קבלת התביעה ושאר המסמכים הדרושים לבירור חבותה.",
-     "document_b": "יש להגיש טופס תביעה מלא עם כל המסמכים והמידע הנדרש באופן סביר, ככל שקיימים ביד המבוטח, תוך 30 ימים מקבלת כל המסמכים על ידי הפניקס."
+     "document_b": "הפניקס תשלם תוך 30 ימים מהיום בו הוגשו לה כל המסמכים (סעיף 10.4) - זה מועד תשלום, לא מועד להגשת התביעה; יש להגיש תביעה בכתב עם המסמכים והמידע הנדרשים באופן סביר."
     }
    ],
-   "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Hachshara 665/1: the 3-year clause is the non-disclosure remedy limit, not a pre-existing exclusion - row removed."
+   "why": "2026-12-25 client guardrails #40, PDF-verified: p.5 §10.4: Phoenix PAYS within 30 days of the documents; no filing deadline"
   },
   {
    "document_id": "harel:harel/health/אפגרייד אקסטרה - ביטוח לכיסוי ניתוחים וטיפולים מחליפי ניתוח בישראל.pdf",
@@ -16185,11 +16315,11 @@
     },
     {
      "topic": "תנאי התביעה",
-     "document_a": "יש להגיש טופס תביעה מלא עם כל המסמכים והמידע הנדרש באופן סביר, ככל שקיימים ביד המבוטח, תוך 30 ימים מקבלת כל המסמכים על ידי הפניקס.",
+     "document_a": "הפניקס תשלם תוך 30 ימים מהיום בו הוגשו לה כל המסמכים (סעיף 10.4) - זה מועד תשלום, לא מועד להגשת התביעה; יש להגיש תביעה בכתב עם המסמכים והמידע הנדרשים באופן סביר.",
      "document_b": "החברה תשלם תגמולי ביטוח בתוך 7 ימים מיום קבלת התביעה ושאר המסמכים הדרושים לבירור חבותה."
     }
    ],
-   "why": "2026-12-20 page audit round 2 (10 appendices, PDF-verified): Hachshara 665/1: the 3-year clause is the non-disclosure remedy limit, not a pre-existing exclusion - row removed."
+   "why": "2026-12-25 client guardrails #40, PDF-verified: p.5 §10.4: Phoenix PAYS within 30 days of the documents; no filing deadline"
   },
   {
    "document_id": "phoenix:phoenix/life/300104337_0119.pdf",

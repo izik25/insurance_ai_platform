@@ -35,6 +35,16 @@ from core.database.models import (  # noqa: E402
 )
 from core.database.session import init_db, session_scope  # noqa: E402
 from core.knowledge_base.registry import get_question_bank  # noqa: E402
+from core.questions.validation import (  # noqa: E402
+    claims_deduction,
+    GENERAL_TERMS_NOTE,
+    TERMINATION_ITEM,
+    apply_global_guardrails,
+    defers_to_general_terms,
+    document_deducts,
+    drop_segments,
+)
+from core.questions.validation import _SEGMENT  # noqa: E402
 
 _DROPPED_FILE = Path(__file__).resolve().parent.parent / "data" / "processed" / "review_dropped_verdicts.json"
 _CONDENSED_FILE = Path(__file__).resolve().parent.parent / "data" / "processed" / "review_condensed.json"
@@ -222,6 +232,7 @@ def rebuild(data: dict) -> dict:
             texts.setdefault(q.question_id, q.text_he)
     data["q"] = {**data.get("q", {}), **texts}
     attach_condensed(data)
+    print("global guardrails:", apply_text_guardrails(data, paths))
     attach_full_text_mentions(data, paths)
     return data
 
@@ -263,7 +274,7 @@ _CONCEPT_WORDS = {
     "@revolt": "מהפכה מרד מרידה התקוממות",
     "@terror": "טרור איבה חבלנות חבלני חבלנית חבלניות",
     "@suicide": "התאבדות התאבד להתאבד התאבדותו",
-    "@death": "מוות פטירה פטירת פטירתו נפטר מותו",
+    "@death": "מוות מות פטירה פטירת פטירתו נפטר מותו",  # "במות המבוטח" = "מוות" (global guardrails 2026-12-25, #40)
 }
 _CONCEPT = {w.translate(_FINAL): c for c, ws in _CONCEPT_WORDS.items() for w in ws.split()}
 # "הפרעות" (neurological disturbances, Ayalon 1346 / Direct 216/02) is not "ה" + "פרעות".
@@ -285,6 +296,9 @@ _BAD_CAUSES = {k: re.compile(v) for k, v in {
     "nuclear_waste": r"(?<!\S)[ובלהמשכ]{0,2}פסולת [ה]?גרעינית",
     "xray": r"(?<!\S)[ובלהמשכ]{0,2}(קרינת|קרני) [ה]?רנטגן(?!\S)",  # never "צילום רנטגן" (a test, Ayalon 1346 p.5)
     "ionizing": r"(?<!\S)[ובלהמשכ]{0,2}קרינה [ה]?מיי?ננת",
+    # Fraudulent concealment is the statutory disclosure duty every policy holds ("בכוונת מרמה", #40 Ayalon 1120 / Menorah 319
+    # were "✓ אין חריג כזה" opposite Phoenix 9629's "הסתרה בכוונת מרמה").
+    "fraud": r"(?<!\S)[ובלה]{0,2}מרמה(?!\S)",
 }.items()}
 # A specific term is named where it sits next to its subject, though the words between are scrambled (two-column PDFs, Clal
 # 2670 p.4 "גידול ממאיר בערמונית ... עד לGleason Score"): a point holding the trigger keys is mentioned in a PDF holding every
@@ -359,6 +373,51 @@ def _drop_nuclear_war(toks: list[str]) -> list[str]:
     return out
 
 
+# ---------- exclusion sections (client, 2026-12-25: #7 Clal 2670 showed CIN3 "נזכר בנוסח המלא · עמוד 3" as early-cancer cover -
+# p.3 lists it under "מקרה הביטוח אינו כולל") ----------
+# A cover / definition point is looked up only outside the exclusion sections. A section HEADING ("מקרה הביטוח אינו כולל:",
+# "חריגים", "סייגים", "החברה לא תהא אחראית", "תהיה פטורה") opens a section that runs until the text turns to a cover again
+# ("ייחשב לעניין זה", "בנוסף לאמור", "זכאי ל", "התחייבות המבטח", "מכוסה" ...) or _EXCL_MAX characters; an inline exclusion
+# inside a definition ("לא ייחשבו ...", "מוחרג") masks only its own sentence (at most _EXCL_INLINE characters) - a 1,800
+# character mask from every "לא ייחשב" hid the disease list of AIG Extra Care and Ayalon 307. Pages read backwards are never
+# masked (the phrases do not match there).
+_EXCL_HEADING = re.compile(
+    r"(?:אינו|אינה|אינם|אינן|לא)\s+(?:כולל|כוללת|כוללים|יכלול|יכללו|מכסה|מכסים|תכסה|יכסה)\s*:"
+    r"|(?<![א-ת])(?:ה)?(?:חריגים|סייגים)(?:\s+(?:ה)?כלליים)?(?:\s*[:\n]|\s+\d|\s*$)"
+    r"|לא\s+(?:תהא|תהיה|יהיה|יהא)\s+(?:ה)?(?:אחראי|אחראית|חייב|חייבת)|(?:תהא|תהיה|יהיה|יהא)\s+פטור(?:ה)?\s+מ")
+_EXCL_START = re.compile(
+    r"(?:אינו|אינה|אינם|אינן|לא)\s+(?:כולל|כוללת|כוללים|יכלול|יכללו|ייכלל|ייחשב|יחשב|ייחשבו|יחשבו|תחשב|תיחשב|יכוסה|יכוסו|מכסה|מכסים|תכסה)(?![א-ת])"
+    r"|(?<![א-ת])(?:מוחרג|מוחרגים|מוחרגת|מוחרגות)(?![א-ת])")
+_EXCL_END = re.compile(
+    r"(?:ייחשב|יחשב)\s+לעניין\s+זה|בנוסף\s+לאמור|התחייבות\s+(?:ה)?מבטח|זכאי(?:ם|ת)?\s+ל|מקרה\s+(?:ה)?ביטוח\s+(?:הינו|הוא)"
+    r"|תיאור\s+(?:ה)?כיסוי|(?<![א-ת])(?:יכוסה|יכוסו|תכוסה|מכוסה|מכוסים|מכוסות)(?![א-ת])|(?<![א-ת])כיסוי\s+(?:ל|בגין)|יפצה|ישפה|תשלם\s+את")
+_SENTENCE_END = re.compile(r"\.(?!\d)|;|\n\s*\d{1,2}(?:\.\d{1,2})*[.)]?\s")
+_EXCL_MAX = 1800
+_NONE_PT = re.compile(r"[–:\-]\s*(?:אין|לא|ללא)\s*\.?$")
+_EARLY_CANCER_PT = re.compile(
+    r"in\s*situ|(?<![A-Za-z])(?:CIS|CIN\d?|BCC|SCC|MGUS|CLL|DCIS|LCIS)(?![A-Za-z])|gleason|גליסון|טרום[- ]?סרטני|סרטן\s+מוקדם"
+    r"|מקומי|דיספלזי|מלנומ|בזאלי|קשקשי|ערמונית|פוליפ|לימפומ|קפוסי|קפושי|בלוטת\s+התריס|תירואיד|ממאיר", re.I)
+_EXCL_INLINE = 300
+
+
+def exclusion_spans(text: str) -> list[tuple[int, int]]:
+    """Character spans of the exclusion sections of a (logical-order) text."""
+    found = []
+    for m in _EXCL_HEADING.finditer(text):
+        end = _EXCL_END.search(text, m.end(), m.end() + _EXCL_MAX)
+        found.append((m.start(), end.start() if end else min(len(text), m.end() + _EXCL_MAX)))
+    for m in _EXCL_START.finditer(text):
+        end = _SENTENCE_END.search(text, m.end(), m.end() + _EXCL_INLINE)
+        found.append((m.start(), end.start() if end else min(len(text), m.end() + _EXCL_INLINE)))
+    spans: list[tuple[int, int]] = []
+    for a, b in sorted(found):
+        if spans and a <= spans[-1][1]:
+            spans[-1] = (spans[-1][0], max(spans[-1][1], b))
+        else:
+            spans.append((a, b))
+    return spans
+
+
 class _FullText:
     """One PDF's words in reading order, with their page; each position also as the word spelled backwards (a page whose
     Hebrew comes out reversed, Migdal 2360: "חתנמ רכש")."""
@@ -366,10 +425,15 @@ class _FullText:
     def __init__(self, pages: list[str]) -> None:
         toks: list[str] = []
         self.page: list[int] = []
+        starts: list[int] = []
+        full = "\n".join(pages)
+        off = 0
         for n, text in enumerate(pages, 1):
-            t = _WORD.findall(text)
-            toks += t
-            self.page += [n] * len(t)
+            ms = list(_WORD.finditer(text))
+            toks += [m.group(0) for m in ms]
+            starts += [off + m.start() for m in ms]
+            self.page += [n] * len(ms)
+            off += len(text) + 1
         toks = [t.lower() for t in _drop_nuclear_war(toks)]
         self.toks = toks
         # Pages whose Hebrew comes out spelled backwards: more of the commonest words read backwards than forwards. A concept or
@@ -387,6 +451,14 @@ class _FullText:
             for k in _causes(flat):
                 self.causes.setdefault(k, n)
         self.neg = [t in _NEG_WORDS or t[::-1] in _NEG_WORDS for t in toks]
+        # Tokens inside an exclusion section (logical-order pages only).
+        spans = exclusion_spans(re.sub(r"[\u0591-\u05C7]", "", full))
+        self.excl = [False] * len(toks)
+        k = 0
+        for i, st in enumerate(starts):
+            while k < len(spans) and spans[k][1] <= st:
+                k += 1
+            self.excl[i] = k < len(spans) and spans[k][0] <= st < spans[k][1] and self.page[i] not in rev_pages
         self.at: dict[str, list[int]] = {}
         for i, t in enumerate(toks):
             fwd, back = _stems(t), _stems(t[::-1])
@@ -398,9 +470,10 @@ class _FullText:
         rev = " ".join(t[::-1] for t in reversed(toks))
         self.all_expenses = bool(_ALL_EXPENSES.search(flat) or _ALL_EXPENSES.search(rev))
 
-    def near(self, groups, win: int = _NEAR) -> int | None:
-        """The page of the first place where a key of every group sits within win words of a key of the first group."""
-        pos = [sorted({i for k in g for i in self.at.get(k, [])}) for g in groups]
+    def near(self, groups, win: int = _NEAR, cover: bool = False) -> int | None:
+        """The page of the first place where a key of every group sits within win words of a key of the first group
+        (cover: never inside an exclusion section)."""
+        pos = [sorted({i for k in g for i in self.at.get(k, []) if not (cover and self.excl[i])}) for g in groups]
         if not all(pos):
             return None
         for i in pos[0]:
@@ -418,26 +491,28 @@ class _FullText:
                     return True
         return False
 
-    def holds(self, p: str, surgeries: bool, kind: str = "good", strict: bool = False, parts: bool = True) -> int | None:
-        pg = self._holds(p, surgeries, kind, strict)
-        if pg is None and kind == "bad":
+    def holds(self, p: str, surgeries: bool, kind: str = "good", strict: bool = False, parts: bool = True,
+              cover: bool = False) -> int | None:
+        """cover: a cover / definition point - never found inside an exclusion section (global guardrails 2026-12-25)."""
+        pg = self._holds(p, surgeries, kind, strict, cover)
+        if pg is None and kind == "bad" and not cover:
             flat = " ".join(t.lower() for t in _drop_nuclear_war(_WORD.findall(p)))
             pg = next((self.causes[k] for k in _causes(flat) if k in self.causes), None)
         if pg is None and kind == "bad":
             keys = {s for w in _item_words(p) for s in _stems(w)}
-            pg = next((g for trig, groups in _NEAR_TERMS if trig <= keys and (g := self.near(groups)) is not None), None)
+            pg = next((g for trig, groups in _NEAR_TERMS if trig <= keys and (g := self.near(groups, cover=cover)) is not None), None)
         if pg is None and kind == "bad" and parts:
             # An exclusion point that lists several causes ("חשיפה לקרינה מייננת, זיהום רדיואקטיבי, ... פסולת גרעינית",
             # Direct 220/01) is there when one of its causes is: Ayalon 529 §7.3 holds "זיהום רדיואקטיבי" and "פסולת
             # גרעינית" in other words around them. Only a cause of two words or more - one word ("תאונה") is everywhere.
             for part in _PARTS.split(p):
                 if part != p and len(_item_words(part, True)) >= 2:
-                    pg = self._holds(part, surgeries, kind, strict)
+                    pg = self._holds(part, surgeries, kind, strict, cover)
                     if pg is not None:
                         break
         return pg
 
-    def _holds(self, p: str, surgeries: bool, kind: str = "good", strict: bool = False) -> int | None:
+    def _holds(self, p: str, surgeries: bool, kind: str = "good", strict: bool = False, cover: bool = False) -> int | None:
         """The page whose text holds the point, else None. kind "bad" (an exclusion): no negation test - exclusion clauses
         are worded "לא ישולם ... בשל" - and a wider window. strict (disease lists): not inside a "לא ייחשב" list / under the
         exclusions heading."""
@@ -464,6 +539,8 @@ class _FullText:
                 continue
             if strict and self._excl_context(start):
                 continue
+            if cover and any(self.excl[i] for i, k in hits[a:] if i < start + win):
+                continue
             return self.page[start]
         return None
 
@@ -489,6 +566,7 @@ def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
         with fitz.open(path) as pdf:
             full = _FullText([pg.get_text() for pg in pdf])
         surg = d["cat"].startswith("health.surgeries")
+        deducts = d.get("deducts", True)
         pts = lambda e, q: ((e.get("qs") or {}).get(q) or {}).get("pts") or []  # noqa: E731
         ft, fm = {}, {}
         for group, kind in ((_GOOD_LIST_QS, "good"), (_BAD_LIST_QS, "bad")):
@@ -503,13 +581,21 @@ def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
                         if p in own or p in seen:
                             continue
                         seen.add(p)
-                        pg = full.holds(p, surg, kind, strict=kind == "good" and q != "base.covered_scope")
+                        # A deduction rule is never "mentioned" where the PDF states none (#7: "הסכום מנוכה" matched Clal p.1).
+                        if kind == "good" and not deducts and claims_deduction(p):
+                            continue
+                        if _NONE_PT.search(p):  # "בכיסוי המוות – אין" says what is absent: nothing to look up
+                            continue
+                        # Early-cancer / pre-malignant covers only outside the exclusion sections ("except" cases live
+                        # inside them): the cancer definitions exclude exactly these states (CIN3, CIS, Gleason <= 6 ...).
+                        cover = kind == "good" and q != "base.exceptions_to_exceptions" and bool(_EARLY_CANCER_PT.search(p))
+                        pg = full.holds(p, surg, kind, strict=kind == "good" and q != "base.covered_scope", cover=cover)
                         if pg is not None:
                             found[p] = pg
                         elif kind == "good":
                             # Named in the wording but not in a cover clause (a "לא ייחשב" list, the exclusions): a mention.
                             # Never by one of its parts: "מוות מניתוח ... או תוך 7 ימים" is not held by "תוך 7 ימים".
-                            pg = full.holds(p, surg, "bad", parts=False)
+                            pg = full.holds(p, surg, "bad", parts=False, cover=cover)
                             if pg is not None:
                                 weak[p] = pg
                 if found:
@@ -520,6 +606,133 @@ def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
             d["ft"] = ft
         if fm:
             d["fm"] = fm
+
+
+# ---------- global guardrails over the page's texts (client, 2026-12-25: #7 Clal 2670, #40 Phoenix 9629) ----------
+# The same rules as validate_answers (core/questions/validation.apply_global_guardrails), applied to the texts already in the
+# DB - answers, their short forms and both sides of every pair - against each appendix's own PDF:
+#   d.gt: the appendix sends its exclusions to the general terms, which are not in the PDF - its general exclusions are
+#         "כפוף לתנאים הכלליים (לא מפורט בנספח)", never "אין חריג" (the page shows that wording, neutral, never green);
+#   d.deducts false: the PDF states no deduction of a benefit - "מנוכה מהפיצוי המלא" is dropped wherever it is said of it;
+#   exclusion lists lose termination events (non-payment, cancellation, loan payoff); "הפוליסה מתחדשת" goes when the only
+#   renewal is reinstating a cancelled policy.
+_GT_TOPIC = re.compile(r"חריג|סייג|החרג|התאבד|סמים|אלכוהול|קרינ|מלחמ|איבה|מלידה|תורשת|מצב (?:רפואי )?קודם")
+_GT_NONE = re.compile(r"^(?:[^:]{0,60}:\s*)?(?:אין|לא|ללא|הנספח(?: עצמו)? אינו|לא פורט|לא קיימ|אין פירוט)"
+                      r"|לא פורטו חריגים|אין חריג|אינו כולל חריג|לא קיים חריג|אין פירוט")
+_RENEW_PT = re.compile(r"^(?:ה)?(?:פוליסה|ביטוח|כיסוי)\s+מתחדש")
+_CONGENITAL_PT = re.compile(r"מלידה|מולד|תורשת")
+
+
+def _pdf_text(path: Path) -> str:
+    import fitz  # noqa: PLC0415
+    with fitz.open(path) as pdf:
+        return "\n".join(pg.get_text() for pg in pdf)
+
+
+# A pair's exclusions list naming termination events (#40: "אי תשלום פרמיה, הסתרה במרמה, ביטול הפוליסה, פירעון ההלוואה").
+_EXCL_TOPIC = re.compile(r"חריג|סייג|החרג")
+_TERMINATION_SEG = re.compile(
+    r"(?:ו)?(?:אי[- ]תשלום(?:\s+(?:ה)?פרמי\S*)?(?:\s+במועד)?|ביטול(?:\s+(?:ה)?(?:פוליסה|ביטוח))?"
+    r"|(?:פירעון|פרעון)(?:\s+(?:ה)?הלוואה(?:\s+(?:ה)?מבוטחת)?)?)")
+
+
+def _guard_side(text, sh, topic: str, d: dict):
+    """One side of a pair (a judge's text and its short form) under the guardrails; (text, sh) unchanged when nothing applies."""
+    if not text or text == "=":
+        return text, sh
+    new = text
+    if d.get("gt") and _GT_TOPIC.search(topic or "") and _GT_NONE.search(text) and GENERAL_TERMS_NOTE not in text:
+        return GENERAL_TERMS_NOTE, None
+    if not d.get("deducts", True) and claims_deduction(new):
+        new = drop_segments(new, claims_deduction) or "הנספח אינו קובע ניכוי מתשלום אחר"
+    excl = bool(_EXCL_TOPIC.search(topic or ""))
+    if excl and any(_TERMINATION_SEG.fullmatch(seg.strip(" ,;.")) for seg in _SEGMENT.findall(new)):
+        new = drop_segments(new, lambda seg: bool(_TERMINATION_SEG.fullmatch(seg.strip(" ,;.")))) or text
+    if new == text:
+        return text, sh
+    if sh:
+        sh = {**sh, "pts": [x for x in sh.get("pts") or [] if not claims_deduction(x)
+                            and not (excl and _TERMINATION_SEG.fullmatch(x.strip(" ,;.")))]}
+        if not sh["pts"] and not sh.get("nums"):
+            sh = None
+    return new, sh
+
+
+def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
+    """Sets d.gt / d.deducts from each PDF and rewrites the page's texts by the global guardrails. Idempotent."""
+    docs, n = data["docs"], {"answers": 0, "short": 0, "pairs": 0}
+    texts = {}
+    for d in docs:
+        path = paths.get(d["id"])
+        d.pop("gt", None)
+        d.pop("deducts", None)
+        if not path or not path.exists():
+            continue
+        texts[d["id"]] = t = _pdf_text(path)
+        if defers_to_general_terms(t):
+            d["gt"] = True
+        if not document_deducts(t):
+            d["deducts"] = False
+    for d in docs:
+        t = texts.get(d["id"])
+        if t is None:
+            continue
+        qs = d.get("qs") or {}
+        for q, a in d["qa"].items():
+            if a[0] in ("FOUND", "AMBIGUOUS") and a[1]:
+                new = apply_global_guardrails(q, a[1], t)
+                if new != a[1]:
+                    n["answers"] += 1
+                    a[1] = new or None
+                    if not new:
+                        a[0] = "NOT_FOUND"
+            sh = qs.get(q)
+            if not sh:
+                continue
+            pts = list(sh.get("pts") or [])
+            if q == "base.exclusions":
+                pts = [x for x in pts if not TERMINATION_ITEM.match(x)]
+            if not d.get("deducts", True):
+                pts = [x for x in pts if not claims_deduction(x)]
+            if q == "base.congenital_preexisting_exclusions" and d.get("gt") and GENERAL_TERMS_NOTE in (a[1] or ""):
+                pts = [x for x in pts if not _CONGENITAL_PT.search(x)] + [f"חריג מחלה מלידה / תורשתית: {GENERAL_TERMS_NOTE}"]
+                pts = list(dict.fromkeys(pts))
+            if q == "base.policy_term_renewal" and a[1] and "חידוש רק לאחר ביטול" in a[1]:
+                pts = [x for x in pts if not _RENEW_PT.match(x)]
+                if not any("ביטול" in x for x in pts):
+                    pts.append("חידוש רק לאחר ביטול (החזרה לתוקף), לא חידוש אוטומטי")
+            if pts != list(sh.get("pts") or []):
+                n["short"] += 1
+                if pts or sh.get("nums") or sh.get("has") is not None:
+                    qs[q] = {**sh, "pts": pts}
+                else:
+                    del qs[q]
+            if not a[1]:
+                qs.pop(q, None)
+    for o in data["outcomes"]:
+        A, B = docs[o["f"]], docs[o["t"]]
+        changed = False
+        for x in o.get("diffs") or []:
+            for src, dst, d in (("document_a", "as", A), ("document_b", "bs", B)):
+                new, sh = _guard_side(x.get(src), x.get(dst), x.get("topic"), d)
+                if new != x.get(src):
+                    x[src] = new
+                    changed = True
+                    if sh:
+                        x[dst] = sh
+                    else:
+                        x.pop(dst, None)
+        for pt in o.get("sp") or []:
+            a0 = pt.get("a")
+            na, _ = _guard_side(a0, None, pt.get("t"), A)
+            nb, _ = _guard_side(pt.get("b"), None, pt.get("t"), B)
+            if na != a0 and pt.get("b") == "=":
+                nb, _ = _guard_side(a0, None, pt.get("t"), B)  # "=" stood for the old wording: the parallel keeps it, under its own rules
+            if (na, nb) != (a0, pt.get("b")):
+                pt["a"], pt["b"] = na, nb
+                changed = True
+        n["pairs"] += changed
+    return n
 
 
 def _sha(text: str) -> str:
@@ -581,7 +794,9 @@ def main() -> None:
             m = _DATA_LINE.search(html)
             data = json.loads(m.group(1))
             before = [(d.get("ft"), d.get("fm")) for d in data["docs"]]
-            attach_full_text_mentions(data, {d["id"]: args.ft_only / Path(d["pdf"]).name for d in data["docs"]})
+            pdfs = {d["id"]: args.ft_only / Path(d["pdf"]).name for d in data["docs"]}
+            print("global guardrails:", apply_text_guardrails(data, pdfs))
+            attach_full_text_mentions(data, pdfs)
             changed = sum(b != (d.get("ft"), d.get("fm")) for b, d in zip(before, data["docs"]))
             print(f"{page}: full-text mentions changed in {changed}/{len(data['docs'])} documents")
             if not args.check:

@@ -43,3 +43,22 @@ def test_cover_inside_a_not_counted_list_is_not_held() -> None:
 def test_one_word_cover_is_not_held_in_disease_lists() -> None:
     ft = _FullText(["ביצוע ניתוח לטיפול בסרטן הערמונית"])
     assert ft.holds("תגמולי ניתוח", False, "good", strict=True) is None
+
+
+def test_early_cancer_cover_not_held_by_exclusion_list() -> None:
+    # #7 Clal 2670 p.3 (client, 2026-12-25): CIN3 is under "מקרה הביטוח אינו כולל:" - not an early-cancer cover.
+    from export_review_data import exclusion_spans  # noqa: PLC0415
+    page = ("מקרה הביטוח אינו כולל: 1. Carcinoma in Situ כולל דיספלזיה של צוואר הרחם CIN1, CIN2, CIN3. "
+            "2. מלנומה ממאירה בעובי פחות מ 0.75 מ\"מ.")
+    ft = _FullText([page])
+    assert exclusion_spans(page)
+    assert ft.holds("CIN3 בצוואר הרחם", False, "good", strict=False, cover=True) is None
+    assert ft.holds("CIN3 בצוואר הרחם", False, "good", strict=False) == 1  # without section-awareness it was a match
+
+
+def test_inline_exclusion_masks_only_its_sentence() -> None:
+    # An inline "לא ייחשבו" in one definition must not hide the next definitions (AIG Extra Care / Ayalon 307).
+    from export_review_data import exclusion_spans  # noqa: PLC0415
+    text = "גידול שפיר במוח. לא ייחשבו ציסטות. זאבת אדמנתית מערכתית עם פגיעה בכליות."
+    spans = exclusion_spans(text)
+    assert spans and text.index("זאבת") >= spans[-1][1]
