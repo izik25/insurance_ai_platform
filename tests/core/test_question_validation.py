@@ -799,3 +799,27 @@ def test_reinstatement_is_not_renewal() -> None:
     # a periodic renewal is a renewal, even with "ביטול" right after it (Clal 4154)
     clal = "תקופת הביטוח מתחדשת כל שנתיים. ראה סעיף 'שינוי דמי הביטוח ותנאים' וסעיף 'ביטול הביטוח'"
     assert not renewal_only_after_cancellation(clal)
+
+
+# ---------- verdict guardrails (client, 2026-12-25: #4 Ayalon 1346, #17 Hachshara 532) ----------
+from core.questions.validation import subject_to_general_terms  # noqa: E402
+
+_AYALON_1346 = ("נספח זה כפוף לתנאים הכלליים של נספח 512 ובהתאם לתנאים, סייגים וחריגים המפורטים בתנאים הכלליים. "
+                "8. חריגים: לא תשולם תגמולי ביטוח בגין מקרה ביטוח שנגרם עקב התאבדות או ניסיון התאבדות.")
+
+
+def test_subject_to_general_terms_detected() -> None:
+    assert subject_to_general_terms(_AYALON_1346)
+    # a document that holds its own General Terms chapter is not flagged (AIG Bitachon TOC "פרק ד 5 תנאים כלליים")
+    assert not subject_to_general_terms("פרק ד\n5\n תנאים כלליים\n" + _AYALON_1346)
+    assert not subject_to_general_terms("8. חריגים: התאבדות, שימוש בסמים.")
+
+
+def test_subject_to_general_terms_congenital_note() -> None:
+    out = apply_global_guardrails("base.congenital_preexisting_exclusions",
+                                  "אין חריג למחלה או מום מלידה בנספח", _AYALON_1346)
+    assert "אין חריג" not in out
+    assert out == "חריג מחלה מלידה / תורשתית: " + GENERAL_TERMS_NOTE + "."
+    # a vague "no detail on the time limit" is not a denial of the exclusion and is kept
+    keep = "אין פירוט על הגבלת זמן לחריג מצב רפואי קודם"
+    assert keep in apply_global_guardrails("base.congenital_preexisting_exclusions", keep, _AYALON_1346)

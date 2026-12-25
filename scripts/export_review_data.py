@@ -43,6 +43,7 @@ from core.questions.validation import (  # noqa: E402
     defers_to_general_terms,
     document_deducts,
     drop_segments,
+    subject_to_general_terms,
 )
 from core.questions.validation import _SEGMENT  # noqa: E402
 
@@ -130,7 +131,11 @@ def rebuild(data: dict) -> dict:
     with session_scope() as s:
         answers: dict[str, dict] = {i: {} for i in ids}
         for a in s.scalars(select(DocumentQuestionAnswer).where(DocumentQuestionAnswer.document_id.in_(ids))):
-            answers[a.document_id][a.question_id] = [a.status, _display(a.answer_text), a.evidence_text, a.evidence_page]
+            answers[a.document_id][a.question_id] = row = [a.status, _display(a.answer_text), a.evidence_text, a.evidence_page]
+            # More pages a hand-checked answer cites (raw_response.pages; client 2026-12-25 #17: caps p.2-3, exclusions p.3-4).
+            more = (a.raw_response or {}).get("pages") if isinstance(a.raw_response, dict) else None
+            if more:
+                row.append(sorted({int(x) for x in more} - {a.evidence_page}))
         pages = {d.id: _page_count(get_settings().raw_documents_dir / d.file_path)
                  for d in s.scalars(select(Document).where(Document.id.in_(ids)))}
         for doc_id, qa in answers.items():
@@ -275,7 +280,39 @@ _CONCEPT_WORDS = {
     "@terror": "טרור איבה חבלנות חבלני חבלנית חבלניות",
     "@suicide": "התאבדות התאבד להתאבד התאבדותו",
     "@death": "מוות מות פטירה פטירת פטירתו נפטר מותו",  # "במות המבוטח" = "מוות" (global guardrails 2026-12-25, #40)
+    # Israeli insurance synonyms (client, 2026-12-25, #4): "תשישות נפש" = dementia / Alzheimer (Hachshara 178 §17 p.8 says "דמנציה").
+    "@dementia": "דמנציה דמנטיה דמנטית dementia alzheimer alzheimers אלצהיימר אלצהיימר",
 }
+# Synonyms (client, 2026-12-25, #4). "תשישות נפש" is dementia: a point's "תשישות נפש" becomes the one concept word, and a PDF's
+# gets it added (Hachshara 178 §17 p.8 says only "דמנציה"). "סרטן שד / ערמונית מקומי" and "סרטן מוקדם" are Carcinoma in Situ
+# (Clal 2909 §2.3 p.10-11 "סרטן שד CARCINOMA IN SITU", Migdal 2146 §3.6 p.10): "מקומי" / "מוקדם" right after "שד" / "ערמונית" /
+# "סרטן" also counts as "in situ" (_EARLY_WORD / _EARLY_CTX, word by word, so a point needs no more words than before and
+# "סרטן ערמונית בשלבים מוקדמים" is still held by "סרטן מוקדם"). "מקומי" alone is never in situ ("כריתה מקומית").
+_PDF_DEMENTIA = re.compile(r"(תשישות\s+(?:ה)?נפש(?:ית)?)")
+_PDF_DEMENTIA_REV = re.compile(r"((?:תי)?שפנ(?:ה)?\s+תושישת)")
+_POINT_DEMENTIA = re.compile(r"תשישות\s+(?:ה)?נפש(?:ית)?")
+_EARLY_WORD = re.compile(r"^(?:ה)?(?:מקומי|מקומית|מקומיים|מוקדם|מוקדמת|מוקדמים)$")
+_EARLY_CTX = re.compile(r"^[ובהלמש]{0,2}(?:שד|ערמונית|סרטן|הערמונית|השד)$")
+
+
+def _synonyms(text: str, point: bool = False) -> str:
+    if point:
+        return _POINT_DEMENTIA.sub("דמנציה", text)
+    return _PDF_DEMENTIA_REV.sub(r"היצנמד \1", _PDF_DEMENTIA.sub(r"\1 דמנציה", text))
+
+
+_PROSTATE = re.compile(r"^[ובהלמש]{0,2}ערמונית$")
+
+
+def _early_alts(prev: str, w: str) -> list[str]:
+    """The concept keys of `w` when it is "מקומי" / "מוקדם" right after a breast / prostate / cancer word: in situ, and for the
+    prostate also Gleason (Clal 2909 §2.3.2 / Migdal 2146 §3.6.2 cover it as surgery for "Gleason Score עד 6")."""
+    if not (_EARLY_WORD.match(w) and _EARLY_CTX.match(prev)):
+        return []
+    # "carcinoma" too: a "Carcinoma in Situ" point is held by "סרטן ערמונית מקומי" (the word alone is not a concept - BCC is one)
+    return ["@cis", *_stems("carcinoma"), "@gleason"] if _PROSTATE.match(prev) else ["@cis", *_stems("carcinoma")]
+
+
 _CONCEPT = {w.translate(_FINAL): c for c, ws in _CONCEPT_WORDS.items() for w in ws.split()}
 # "הפרעות" (neurological disturbances, Ayalon 1346 / Direct 216/02) is not "ה" + "פרעות".
 _NO_HE_PREFIX = {"@riot"}
@@ -354,7 +391,7 @@ def _stems(w: str) -> list[str]:
 
 def _item_words(p: str, bad: bool = False) -> list[str]:
     stop = _STOPW | _BAD_STOPW if bad else _STOPW
-    return list(dict.fromkeys(w for w in (t.lower() for t in _drop_nuclear_war(_WORD.findall(p))) if len(w) > 1 and w not in stop))
+    return list(dict.fromkeys(w for w in (t.lower() for t in _drop_nuclear_war(_WORD.findall(_synonyms(p, point=True)))) if len(w) > 1 and w not in stop))
 
 
 def _causes(text: str) -> list[str]:
@@ -423,6 +460,7 @@ class _FullText:
     Hebrew comes out reversed, Migdal 2360: "חתנמ רכש")."""
 
     def __init__(self, pages: list[str]) -> None:
+        pages = [_synonyms(t) for t in pages]
         toks: list[str] = []
         self.page: list[int] = []
         starts: list[int] = []
@@ -464,6 +502,10 @@ class _FullText:
             fwd, back = _stems(t), _stems(t[::-1])
             if self.page[i] in rev_pages:
                 fwd, back = back, fwd
+                fwd = [*fwd, *(_early_alts(toks[i + 1][::-1], t[::-1]) if i + 1 < len(toks) else []),
+                       *(_early_alts(toks[i - 1][::-1], t[::-1]) if i else [])]
+            elif i:
+                fwd = [*fwd, *_early_alts(toks[i - 1], t)]
             for s in {*fwd, *(s for s in back if not s.startswith("@"))}:
                 self.at.setdefault(s, []).append(i)
         flat = " ".join(toks)
@@ -499,7 +541,8 @@ class _FullText:
             flat = " ".join(t.lower() for t in _drop_nuclear_war(_WORD.findall(p)))
             pg = next((self.causes[k] for k in _causes(flat) if k in self.causes), None)
         if pg is None and kind == "bad":
-            keys = {s for w in _item_words(p) for s in _stems(w)}
+            iw = _item_words(p)
+            keys = {s for k, w in enumerate(iw) for s in [*_stems(w), *(_early_alts(iw[k - 1], w) if k else [])]}
             pg = next((g for trig, groups in _NEAR_TERMS if trig <= keys and (g := self.near(groups, cover=cover)) is not None), None)
         if pg is None and kind == "bad" and parts:
             # An exclusion point that lists several causes ("חשיפה לקרינה מייננת, זיהום רדיואקטיבי, ... פסולת גרעינית",
@@ -522,7 +565,7 @@ class _FullText:
             return None
         if bad and len(ws) == 1 and len(ws[0]) < 4:  # one short word ("תום", "שכר") is everywhere
             return None
-        if strict and len(ws) == 1 and len(ws[0]) < _ONE_WORD_MIN:  # "תגמולי ניתוח" is only "ניתוח": Clal 2670's prostate-surgery clause is not a surgery benefit
+        if strict and len(ws) == 1 and len(ws[0]) < _ONE_WORD_MIN and not _concept(ws[0].translate(_FINAL)):  # "תגמולי ניתוח" is only "ניתוח": Clal 2670's prostate-surgery clause is not a surgery benefit
             return None
         if surgeries and not bad and self.all_expenses and _EXPENSE_ITEM.search(p):
             return 0
@@ -530,7 +573,8 @@ class _FullText:
         # transplant definition that only names "לב, כליה".
         need = len(ws) if len(ws) <= 3 else -(-len(ws) * 3 // 4)
         win = _WINDOW_BAD if bad else _WINDOW
-        hits = sorted({(i, k) for k, w in enumerate(ws) for s in _stems(w) for i in self.at.get(s, [])})
+        alt = [[*_stems(w), *(_early_alts(ws[k - 1], w) if k else [])] for k, w in enumerate(ws)]
+        hits = sorted({(i, k) for k, w in enumerate(ws) for s in alt[k] for i in self.at.get(s, [])})
         for a, (start, _) in enumerate(hits):
             got = {k for i, k in hits[a:] if i < start + win}
             if len(got) < need:
@@ -619,8 +663,18 @@ def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
 _GT_TOPIC = re.compile(r"חריג|סייג|החרג|התאבד|סמים|אלכוהול|קרינ|מלחמ|איבה|מלידה|תורשת|מצב (?:רפואי )?קודם")
 _GT_NONE = re.compile(r"^(?:[^:]{0,60}:\s*)?(?:אין|לא|ללא|הנספח(?: עצמו)? אינו|לא פורט|לא קיימ|אין פירוט)"
                       r"|לא פורטו חריגים|אין חריג|אינו כולל חריג|לא קיים חריג|אין פירוט")
+# d.gtr (client, 2026-12-25, #4 Ayalon 1346 p.1 "ובתנאים הכלליים (נספח 512)"): own exclusions, and general terms it lacks - only
+# an exclusion of the general kind is unknown there ("אין חריג מלחמה / מהומות / מלידה" -> the note).
+_GTR_TOPIC = re.compile(r"התאבד|סמים|אלכוהול|שכרות|קרינ|גרעינ|מלחמ|איבה|טרור|מהומ|פרעות|אלימ|פלילי|מלידה|תורשת|מצב (?:רפואי )?קודם")
 _RENEW_PT = re.compile(r"^(?:ה)?(?:פוליסה|ביטוח|כיסוי)\s+מתחדש")
 _CONGENITAL_PT = re.compile(r"מלידה|מולד|תורשת")
+_PREEXIST_PT = re.compile(r"מצב (?:ה)?רפואי (?:ה)?קודם|מצב קודם")
+_GTR_NONE_PT = re.compile(r"^(?:אין|לא|ללא)\s")
+# A pair side of a d.gtr appendix that says the exclusion is absent - only a "none" about the exclusion itself, with no "יש / קיים"
+# part ("קיים חריג למצב רפואי קודם: לא מכוסה ..." and "ללא הגבלת זמן מפורשת" keep their wording).
+_GTR_NONE = re.compile(r"^(?:[^:]{0,60}:\s*)?(?:(?:אין|לא|ללא)\s+(?:ה)?(?:חריג|סייג|החרג|אזכור|מידע|פירוט)|לא\s+(?:מוזכר|נמצא|צוינ|צוין|פורט|מופיע|קיים\s+חריג))"
+                       r"|לא פורטו חריגים")
+_GTR_POSITIVE = re.compile(r"(?:^|[.;:]\s*)(?:יש|קיים|קיימת|קיימים)\s")
 
 
 def _pdf_text(path: Path) -> str:
@@ -642,6 +696,9 @@ def _guard_side(text, sh, topic: str, d: dict):
         return text, sh
     new = text
     if d.get("gt") and _GT_TOPIC.search(topic or "") and _GT_NONE.search(text) and GENERAL_TERMS_NOTE not in text:
+        return GENERAL_TERMS_NOTE, None
+    if (d.get("gtr") and _GTR_TOPIC.search(topic or "") and _GTR_NONE.search(text) and not _GTR_POSITIVE.search(text)
+            and GENERAL_TERMS_NOTE not in text):
         return GENERAL_TERMS_NOTE, None
     if not d.get("deducts", True) and claims_deduction(new):
         new = drop_segments(new, claims_deduction) or "הנספח אינו קובע ניכוי מתשלום אחר"
@@ -665,12 +722,15 @@ def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
     for d in docs:
         path = paths.get(d["id"])
         d.pop("gt", None)
+        d.pop("gtr", None)
         d.pop("deducts", None)
         if not path or not path.exists():
             continue
         texts[d["id"]] = t = _pdf_text(path)
         if defers_to_general_terms(t):
             d["gt"] = True
+        elif subject_to_general_terms(t):
+            d["gtr"] = True
         if not document_deducts(t):
             d["deducts"] = False
     for d in docs:
@@ -697,6 +757,16 @@ def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
             if q == "base.congenital_preexisting_exclusions" and d.get("gt") and GENERAL_TERMS_NOTE in (a[1] or ""):
                 pts = [x for x in pts if not _CONGENITAL_PT.search(x)] + [f"חריג מחלה מלידה / תורשתית: {GENERAL_TERMS_NOTE}"]
                 pts = list(dict.fromkeys(pts))
+            elif q == "base.congenital_preexisting_exclusions" and d.get("gtr") and GENERAL_TERMS_NOTE in (a[1] or ""):
+                # Only the inferred "none" points go (a positive "חריג ... ללא הגבלת זמן" stays); the note is the answer's own.
+                m = re.search(r"חריג (?:מחלה מלידה / תורשתית|מצב רפואי קודם / מחלה מלידה): " + re.escape(GENERAL_TERMS_NOTE), a[1])
+                note = m.group(0) if m else None
+                pts = [x for x in pts if not (_GTR_NONE_PT.match(x) and (_CONGENITAL_PT.search(x) or _PREEXIST_PT.search(x)))
+                       and GENERAL_TERMS_NOTE not in x] + ([note] if note else [])
+                pts = list(dict.fromkeys(pts))
+                if sh.get("has") is False:
+                    sh = {k: v for k, v in sh.items() if k != "has"}
+                    qs[q] = sh
             if q == "base.policy_term_renewal" and a[1] and "חידוש רק לאחר ביטול" in a[1]:
                 pts = [x for x in pts if not _RENEW_PT.match(x)]
                 if not any("ביטול" in x for x in pts):

@@ -62,3 +62,18 @@ def test_inline_exclusion_masks_only_its_sentence() -> None:
     text = "גידול שפיר במוח. לא ייחשבו ציסטות. זאבת אדמנתית מערכתית עם פגיעה בכליות."
     spans = exclusion_spans(text)
     assert spans and text.index("זאבת") >= spans[-1][1]
+
+
+def test_insurance_synonyms_are_held() -> None:
+    # client 2026-12-25 (#4 Ayalon 1346): תשישות נפש = דמנציה; local breast / prostate cancer = CIS.
+    ft = _FullText(["מקרה ביטוח: תשישות נפש חמורה שאובחנה על ידי רופא מומחה"])
+    assert ft.holds("דמנציה", False, "good", strict=True) == 1
+    clal = _FullText(["פיצוי בגין סרטן מוקדם: CARCINOMA IN SITU של השד"])
+    assert clal.holds("סרטן שד מקומי", False, "good", strict=True) == 1
+    migdal = _FullText(["סרטן ערמונית מקומי בדרגת גליסון נמוכה"])
+    assert migdal.holds("Carcinoma in Situ של הערמונית", False, "good", strict=True) == 1
+
+
+def test_local_excision_is_not_cis() -> None:
+    ft = _FullText(["כריתה מקומית של גידול שפיר בעור"])
+    assert ft.holds("Carcinoma in Situ", False, "good", strict=True) is None

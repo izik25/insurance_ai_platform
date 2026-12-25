@@ -371,6 +371,10 @@ _DOC_DEDUCTIBLE_AMOUNT = re.compile(r"השתתפות\s+(?:ה)?עצמית[^.]{0,4
 _CONGENITAL_WORD = re.compile(r"מלידה|מולד|תורשת")
 _CONGENITAL_IN_DOC = re.compile(r"מלידה|מולד|תורשת|גנטי")
 _CONGENITAL_DENIED = re.compile(r"(?:אין|לא|אינ[הו]|אינם)[^.;]{0,40}(?:מלידה|מולד|תורשת)")
+# "אין [בנספח] חריג ... למצב רפואי קודם" - never "אין פירוט על הגבלת זמן לחריג מצב רפואי קודם" (Migdal 2350: the exclusion is there).
+_PREEXIST_DENIED = re.compile(
+    r"(?:אין|לא|ללא)\s+(?:(?:ב)?(?:ה)?נספח\s+)?(?:קיים\s+|מוזכר\s+|אזכור\s+(?:ל)?)?(?:ה)?(?:חריג|סייג|החרגה)[^.;]{0,80}?מצב\s+(?:ה)?רפואי\s+(?:ה)?קודם")
+_PREEXIST_IN_DOC = re.compile(r"מצב\s+(?:ה)?רפואי\s+(?:ה)?קודם|םדוק(?:ה)?\s+(?:י)?אופר(?:ה)?\s+בצמ")
 _CONGENITAL_ASIDE = re.compile(r"\s*\((?:כולל|לרבות)[^)]*(?:מלידה|מולד|תורשת)[^)]*\)")
 _NO_CONGENITAL = "אין בנספח חריג למחלה או מום מלידה או למחלה תורשתית. "
 # Harel 516: "the insurer may change the terms or the premium at renewal" - not in the document
@@ -428,6 +432,32 @@ def defers_to_general_terms(document_text: str) -> bool:
         return False
     both = flat + " " + flat[::-1]
     return sum(bool(rx.search(both)) for rx in _GENERAL_EXCLUSION_TOPICS) <= 1
+
+
+# 1c. An appendix with its own exclusions that is also subject to general terms it does not hold ("בכפוף לתנאים, לסייגים ולחריגים
+#     המפורטים להלן ובתנאים הכלליים (נספח 512)", Ayalon 1346 p.1, client 2026-12-25 #4): an exclusion of the general kind
+#     (pre-existing condition, war, riots, suicide, drugs ...) it does not list may sit in the general terms - unknown, never "none".
+_INCORPORATES_GENERAL = re.compile(
+    r"(?:סייגים|חריגים)[^.]{0,160}?תנאים[^.]{0,120}?(?<![א-ת])(?:ה)?כללי?ים(?![א-ת])"
+    r"|(?<![א-ת])[בל]?(?:ה)?תנאים\s+(?:ה)?כללי?ים[^.]{0,80}?(?:סייגים|חריגים)")
+# ...unless the PDF holds the general terms itself (AIG: "פרק ה' – תנאים כלליים", "חריגים כלליים בפוליסה"; Direct 92/01 p.7).
+_HOLDS_GENERAL = re.compile(
+    r"^\s*(?:\d{1,2}\s*[.)]?\s*)?(?:חריגים\s+כלליים(?:\s+בפוליסה)?|תנאים\s+כלליים(?:\s+(?:לביטוח\s+בריאו\s*ת|לפוליסה))?)"
+    r"\s*(?:\.?\s*\d{1,2})?\s*\.?\s*$"
+    r"|פרק\s+[א-ת]['׳‘’]?\s*[\d\s\-–]{0,10}תנאים\s+כלליים|תנאים\s+כלליים[^\n]{0,12}-\s*['׳‘’]פרק", re.M)
+
+
+def _line_reversed(text: str) -> str:
+    return "\n".join(" ".join(line.split()[::-1]) for line in (text or "").split("\n"))
+
+
+def subject_to_general_terms(document_text: str) -> bool:
+    """The appendix is subject to general terms (their exclusions included) that the document does not hold."""
+    text = document_text or ""
+    if _HOLDS_GENERAL.search(text) or _HOLDS_GENERAL.search(_line_reversed(text)):
+        return False
+    flat = re.sub(r"\s+", " ", text)
+    return any(_INCORPORATES_GENERAL.search(t) for t in (flat, re.sub(r"\s+", " ", _line_reversed(text)), flat[::-1]))
 
 
 # 1b. A deduction rule ("הפיצוי החלקי מנוכה מהתשלום המלא") the document never states (Clal 2670 §2.2 says "בנוסף").
@@ -512,6 +542,21 @@ def apply_global_guardrails(question_id: str, answer_text: str, document_text: s
         note = f"חריג מחלה מלידה / תורשתית: {GENERAL_TERMS_NOTE}."
         if GENERAL_TERMS_NOTE not in text:
             text = f"{text} {note}".strip() if text else note
+    elif question_id == _CONGENITAL_QUESTION and (_CONGENITAL_DENIED.search(text) or _PREEXIST_DENIED.search(text)) \
+            and subject_to_general_terms(document_text):
+        # Own exclusions, but subject to general terms it does not hold (1c): "אין חריג מלידה / למצב רפואי קודם" where the PDF
+        # never names the subject is inferred from silence (Phoenix 5282: "אין בנספח חריג ... למצב רפואי קודם", §4.3 -> general terms).
+        flat = re.sub(r"\s+", " ", document_text or "")
+        both = " ".join((flat, flat[::-1], re.sub(r"\s+", " ", _line_reversed(document_text))))
+        cong, pre = not _CONGENITAL_IN_DOC.search(both), not _PREEXIST_IN_DOC.search(both)
+        bad = lambda c: bool(cong and _CONGENITAL_DENIED.search(c) or pre and _PREEXIST_DENIED.search(c))  # noqa: E731
+        if any(bad(c) for line in text.split("\n") for c in _CLAUSE.findall(line)):
+            subject = "חריג מצב רפואי קודם / מחלה מלידה" if pre and _PREEXIST_DENIED.search(text) else "חריג מחלה מלידה / תורשתית"
+            text = _drop_clauses(_CONGENITAL_ASIDE.sub("", text), bad).rstrip(" ,;:")
+            if text and text[-1] not in ".?!":
+                text += "."
+            note = f"{subject}: {GENERAL_TERMS_NOTE}."
+            text = f"{text} {note}".strip() if text else note
     if question_id in _DEDUCTION_QUESTIONS and claims_deduction(text) and not document_deducts(document_text):
         text = drop_segments(text, claims_deduction)
     if question_id == _EXCLUSION_QUESTION:
@@ -562,6 +607,7 @@ def drop_unsupported_claims(question_id: str, answer_text: str, document_text: s
         and not _CONGENITAL_DENIED.search(text)
         and not _CONGENITAL_IN_DOC.search(doc)
         and not defers_to_general_terms(document_text)  # there: unknown, never "none" (global guardrails 2026-12-25)
+        and not subject_to_general_terms(document_text)  # nor where general terms it lacks apply (Ayalon 1346, #4)
     ):
         text = _CONGENITAL_ASIDE.sub("", text)
         text = _drop_clauses(text, _CONGENITAL_WORD.search)

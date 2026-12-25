@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import urllib.request
@@ -534,6 +535,63 @@ JS_GUARD25 = r"""
 """
 
 
+JS_VERDICT26 = r"""
+() => {
+  const bad = [];
+  const GT = "כפוף לתנאים הכלליים (לא מפורט בנספח)";
+  const clean = td => { const c = td.cloneNode(true); c.querySelectorAll(".pg, details, .qa-only").forEach(x => x.remove()); return c.textContent.replace(/\s+/g, " ").trim(); };
+  /* One table per selected appendix (cos: the parallels shown); test(label, row, tr) per row, row = [{k, td, t}] (k 0 = selected). */
+  const view = (d, cos, test) => { showCompare(d, cos); const ov = document.getElementById("compare").querySelectorAll("article.panel")[1]; if (!ov) return;
+    const heads = ["sel", ...cos], left = heads.map(() => 0); let label = "";
+    [...ov.querySelectorAll("table.sum tr")].slice(1).forEach(tr => {
+      if (tr.classList.contains("grp")) return; const th = tr.querySelector("th[scope=row]"); if (th) label = th.textContent;
+      const row = []; let col = 0;
+      [...tr.querySelectorAll("td")].forEach(x => { while (col < heads.length && left[col] > 0) col++; const rs = Number(x.getAttribute("rowspan") || 1); if (rs > 1) left[col] = rs; row.push({ k: col, td: x, t: clean(x) }); col++; });
+      left.forEach((v, k) => { if (v > 0) left[k] = v - 1; });
+      test(label, row, tr);
+    }); };
+  const docOf = (d, cos, k) => k ? (findOutcome(d, cos[k - 1]) || {}).cand : d;
+  /* global: procedural lines never green, a d.gtr side never "✓ אין" on a general-kind exclusion line, no "אין" green on a waiting
+     row of an appendix that states a gap between claims elsewhere */
+  for (const d of ORDER) {
+    const cos = sortCos(d, Object.keys(COS).filter(c => c !== d.coId && findOutcome(d, c))); if (!cos.length) continue;
+    view(d, cos, (label, row, tr) => {
+      if (tr.classList.contains("sub")) {
+        const own = row.filter(x => !/^(✓|✗|נזכר|כלול|—|לא מפורט|לפי התנאים|כפוף|חסר במסמך)/.test(x.t)).map(x => x.t);
+        if (own.some(t => PROC_PT.test(t))) row.forEach(x => { if (x.td.classList.contains("adv") || /^(✓ אין|✗ אין)/.test(x.t)) bad.push(`#${d.no} "${label}" col ${x.k}: "${x.t.slice(0, 30)}" opposite a procedural line "${own[0].slice(0, 40)}"`); });
+        row.forEach(x => { const dk = docOf(d, cos, x.k);
+          if (dk && dk.gtr && /^חריג/.test(label) && /^✓ אין/.test(x.t) && own.some(t => GEN_EXCL.test(t))) bad.push(`#${d.no} "${label}" ${dk.co} ${dk.num}: "✓ אין" on "${own.find(t => GEN_EXCL.test(t)).slice(0, 40)}" - subject to general terms it lacks`); });
+      } else if (label === "תקופת המתנה") row.forEach(x => { const dk = docOf(d, cos, x.k);
+        if (dk && x.td.classList.contains("adv") && /^(✓ )?אין$/.test(x.t) && gapElsewhere(dk)) bad.push(`#${d.no} waiting row: ${dk.co} ${dk.num} green "אין" though it states a gap between claims`); });
+    });
+  }
+  /* #4 Ayalon 1346 and #17 Hachshara 532 (client, 2026-12-25) */
+  const by = (co, n) => docs.find(x => x.coId === co && x.num === n);
+  const ay = by("ayalon", "1346"), h = by("hachshara", "532"), A = (d, q) => (d.qa[q] && d.qa[q][1]) || "", P = (d, q) => d.qa[q] ? [d.qa[q][3], ...(d.qa[q][4] || [])] : [];
+  if (!ay.gtr) bad.push("#4 Ayalon 1346: not flagged as subject to the general terms (appendix 512, p.1)");
+  if (!/365 ימים/.test(A(ay, "base.waiting_period_exists")) || !/180 ימים/.test(A(ay, "base.waiting_period_exists"))) bad.push("#4 Ayalon 1346: waiting period 365 / 180 days (§3.2.4-3.2.5, §7)");
+  if (/ראשון או שני/.test(A(ay, "base.termination_after_claim")) || !/3\.2\.7/.test(A(ay, "base.termination_after_claim"))) bad.push("#4 Ayalon 1346: coverage ends only after a group-1 event (§3.2.7)");
+  if (!/9\.4/.test(A(ay, "base.policy_term_renewal")) || ay.qa["base.policy_term_renewal"][3] !== 7) bad.push("#4 Ayalon 1346: renewal / termination cited to §9.4 p.7");
+  if (!P(ay, "base.exclusions").includes(7)) bad.push("#4 Ayalon 1346: exclusions citation lacks p.7 (§8)");
+  if (!A(ay, "base.congenital_preexisting_exclusions").includes(GT)) bad.push("#4 Ayalon 1346: pre-existing condition not deferred to the general terms");
+  if (/אין הגבלת זמן/.test(A(h, "base.congenital_preexisting_exclusions")) || !/5\.4/.test(A(h, "base.congenital_preexisting_exclusions"))) bad.push("#17 Hachshara 532: pre-existing condition 'בכפוף לתקנות (סעיף 5.4, עמ' 4)'");
+  if (!P(h, "base.cap_exists").includes(3)) bad.push("#17 Hachshara 532: expense caps lack p.3");
+  if (!P(h, "base.exclusions").includes(4)) bad.push("#17 Hachshara 532: exclusions lack p.4");
+  DATA.outcomes.forEach(o => { [["document_a", docs[o.f]], ["document_b", docs[o.t]]].forEach(([k, dd]) => (o.diffs || []).forEach(x => {
+    if (dd === ay && /צנתור/.test(x.topic || "") && (/לא מכוסה/.test(x[k] || "") || !/2\.3\.7/.test(x[k] || ""))) bad.push(`#4 Ayalon 1346 -> ${(dd === docs[o.f] ? docs[o.t] : docs[o.f]).co}: catheterization "${(x[k] || "").slice(0, 40)}" (§2.3.7: a full insured event)`); })); });
+  const one = (d, co, test) => view(d, [co], (label, row, tr) => { const c0 = row.find(x => x.k === 0), c1 = row.find(x => x.k === 1); if (c0 && c1) test(label, c0, c1, tr); });
+  one(ay, "hachshara", (label, c0, c1, tr) => { if (tr.classList.contains("sub") && /תשישות נפש/.test(c0.t) && (/^✗ אין/.test(c1.t) || c0.td.classList.contains("adv"))) bad.push(`#4 vs Hachshara 178 "${label}": תשישות נפש = דמנציה (§17 p.8), shown "${c1.t.slice(0, 20)}"${c0.td.classList.contains("adv") ? " + green" : ""}`); });
+  ["clal", "migdal"].forEach(co => one(ay, co, (label, c0, c1, tr) => { if (tr.classList.contains("sub") && /(שד|ערמונית) מקומי/.test(c0.t) && (/^✗ אין/.test(c1.t) || c0.td.classList.contains("adv"))) bad.push(`#4 vs ${co} "${label}": "${c0.t.slice(0, 30)}" = in situ / Gleason ≤ 6, shown "${c1.t.slice(0, 20)}"${c0.td.classList.contains("adv") ? " + green" : ""}`); }));
+  one(ay, "aig", (label, c0, c1, tr) => {
+    if (tr.classList.contains("sub") && /אלימ|מהומ/.test(c1.t) && !/^(✗|✓)/.test(c1.t) && (c0.td.classList.contains("adv") || /^✓ אין/.test(c0.t))) bad.push(`#4 vs AIG "${label}": "${c0.t.slice(0, 25)}" opposite "${c1.t.slice(0, 30)}" - general terms 512`);
+    if (label === "תקופת המתנה" && (c0.td.classList.contains("adv") || c1.td.classList.contains("adv") || /^✗? ?אין$/.test(c0.t))) bad.push(`#4 vs AIG waiting row: "${c0.t.slice(0, 30)}" | "${c1.t.slice(0, 30)}"`); });
+  one(ay, "harel", (label, c0, c1) => { if (label === "תקופת המתנה" && (c0.td.classList.contains("adv") || c1.td.classList.contains("adv") || /^✗? ?אין$/.test(c0.t))) bad.push(`#4 vs Harel waiting row: "${c0.t.slice(0, 30)}" | "${c1.t.slice(0, 30)}"`); });
+  one(h, "clal", (label, c0, c1, tr) => { if (/צבא/.test(c1.t + c0.t) && /כפוף להנחיות/.test(c1.t + c0.t) && (c0.td.classList.contains("adv") || c1.td.classList.contains("adv"))) bad.push(`#17 vs Clal 4152 "${label}": green on the military-service notice`); });
+  return bad;
+}
+"""
+
+
 def open_page(p, html: str):
     browser = p.chromium.launch()
     page = browser.new_page()
@@ -640,6 +698,7 @@ def main() -> int:
         fails["14 normalized full-text matching 2026-12-25 (no false none, no green on a mention, full exclusions in points)"] = (
             ft["none"] + ft["green"] + ft["wholeGreen"] + ft["kalul"] + ft["pts"] + ft["empty"])
         fails["15 global guardrails 2026-12-25 (general terms, termination≠exclusion, units, no cap / tie / empty green, #7 / #40)"] = page.evaluate(JS_GUARD25)
+        fails["16 verdict guardrails 2026-12-25 (synonyms, procedural never green, general terms, waiting gap, #4 / #17)"] = page.evaluate(JS_VERDICT26)
         fails["page errors"] = r["errors"] + errors
         aig = next(d for d in docs if d["num"] == "AIG-SURGERY-IL-SHABAN-DEDUCTIBLE-2023.09")
         if aig["fpFull"].get("qualifying_period_days") != 90:
@@ -649,7 +708,7 @@ def main() -> int:
     n_bad = 0
     for k, v in fails.items():
         print(("FAIL " if v else "ok   ") + k + (f": {len(v)}" if v else ""))
-        for x in v[:15]:
+        for x in (v if os.environ.get("ALL_FAILS") else v[:15]):
             print("       " + x)
         n_bad += len(v)
     print("ALL PASS" if not n_bad else f"{n_bad} failures")
