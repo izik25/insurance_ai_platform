@@ -295,7 +295,13 @@ _EARLY_WORD = re.compile(r"^(?:ה)?(?:מקומי|מקומית|מקומיים|מ�
 _EARLY_CTX = re.compile(r"^[ובהלמש]{0,2}(?:שד|ערמונית|סרטן|הערמונית|השד)$")
 
 
+# Bariatric surgery (client, 2026-12-26, #21): "ניתוח לקיצור קיבה" (Harel 462 §4.3.2) = "ניתוח בריאטרי" (Direct 200/01 §7.3.2,
+# Migdal 2356 §8.3.2, Phoenix 6786 §6.3): the phrase gets the word "בריאטרי" added, in points and PDFs alike.
+_STOMACH_STAPLING = re.compile(r"(קיצור\s+(?:ה)?קיבה)")
+
+
 def _synonyms(text: str, point: bool = False) -> str:
+    text = _STOMACH_STAPLING.sub(r"\1 בריאטרי", text)
     if point:
         return _POINT_DEMENTIA.sub("דמנציה", text)
     return _PDF_DEMENTIA_REV.sub(r"היצנמד \1", _PDF_DEMENTIA.sub(r"\1 דמנציה", text))
@@ -336,6 +342,18 @@ _BAD_CAUSES = {k: re.compile(v) for k, v in {
     # Fraudulent concealment is the statutory disclosure duty every policy holds ("בכוונת מרמה", #40 Ayalon 1120 / Menorah 319
     # were "✓ אין חריג כזה" opposite Phoenix 9629's "הסתרה בכוונת מרמה").
     "fraud": r"(?<!\S)[ובלה]{0,2}מרמה(?!\S)",
+    # Service in a security / police body and taking part in military activity are one exclusion (client, 2026-12-26, #21: Harel
+    # 462 §4.7 "שירות המבוטח בגוף ביטחוני או משטרתי" was "✓ אין חריג כזה" + green against Ayalon 1331 §6.7, Clal 4154 §6.2.1 and AIG
+    # §10.7, which all exclude "פעילות (ישירה) בעלת אופי צבאי"). Never the administrative notice "בעת שירות צבאי ... כפוף להנחיות".
+    "military": r"(?<!\S)[ובלהמשכ]{0,2}(פעילות|פעולה|פעולות)( ישירה)?( בעלת אופי)? צבאי(ת|ות)?(?!\S)|(?<!\S)אופי צבאי(?!\S)"
+                r"|(?<!\S)[ובלהמשכ]{0,2}גוף (ביטחוני|בטחוני)(?!\S)|(?<!\S)(ביטחוני|בטחוני) או משטרתי(?!\S)",
+}.items()}
+# Carve-outs of an exclusion ("מקרים שבהם חריג לא חל") by their subject (client, 2026-12-26, #21): bariatric surgery under the
+# aesthetic exclusion is in every uniform surgery policy, worded "קיצור קיבה" / "ניתוח בריאטרי" / by the BMI - a carve-out point
+# naming it is held by a PDF naming it anywhere ("כלול" when every BMI figure of the point is on that page, else "נזכר": Migdal
+# 2356 writes BMI 30 where the others write 40).
+_CARVE_CAUSES = {k: re.compile(v) for k, v in {
+    "bariatric": r"(?<!\S)[ובלהמשכ]{0,2}בריאטרי\S*|(?<!\S)[ובלהמשכ]{0,2}קיצור (ה)?קיבה(?!\S)|(?<!\S)bmi(?!\S)",
 }.items()}
 # A specific term is named where it sits next to its subject, though the words between are scrambled (two-column PDFs, Clal
 # 2670 p.4 "גידול ממאיר בערמונית ... עד לGleason Score"): a point holding the trigger keys is mentioned in a PDF holding every
@@ -360,6 +378,7 @@ _EXCL_VERB = re.compile(r"^(ייחשב|יחשב|ייחשבו|יחשבו|תחשב
 _ALL_EXPENSES = re.compile(r"כל ההוצאות הרפואיות|את כל ההוצאות")
 # The coverage layer ("משלים שב"ן", "שקל ראשון") is its own row (tier), never a cover item found in a wording.
 _LAYER_ITEM = re.compile(r'שב["״]?ן|משלים|שקל ראשון')
+_DEDUCT_TAIL = re.compile(r"\s*,?\s*(?:ב|ל)?(?:ניכוי|אחרי ניכוי|לאחר ניכוי)\s+(?:ה)?השתתפות\s+(?:ה)?עצמית\s*$")
 _EXPENSE_ITEM = re.compile(r"שכר (מנתח|רופא|מרדים)|רופא מרדים|חדר ניתוח|ציוד מתכלה|שתלים|תרופות|בדיקות")
 # "חומר גרעיני מלחמתי" (Direct 220/01 §7.2.3) is nuclear material, not war: the adjective never counts as a war word.
 _NUCLEAR = re.compile(r"^ה?גרעיני(ת|ים|ות)?$")
@@ -488,6 +507,16 @@ class _FullText:
             flat = " ".join(w[::-1] for w in reversed(ws)) if n in rev_pages else " ".join(ws)
             for k in _causes(flat):
                 self.causes.setdefault(k, n)
+        # Carve-out subjects (_CARVE_CAUSES) and the first page naming each, with that page's words.
+        self.carve: dict[str, int] = {}
+        self.page_words: dict[int, set[str]] = {}
+        for n in sorted(set(self.page)):
+            ws = [t for t, p in zip(toks, self.page) if p == n]
+            flat = " ".join(w[::-1] for w in reversed(ws)) if n in rev_pages else " ".join(ws)
+            self.page_words[n] = set(flat.split())
+            for k, rx in _CARVE_CAUSES.items():
+                if rx.search(flat):
+                    self.carve.setdefault(k, n)
         self.neg = [t in _NEG_WORDS or t[::-1] in _NEG_WORDS for t in toks]
         # Tokens inside an exclusion section (logical-order pages only).
         spans = exclusion_spans(re.sub(r"[\u0591-\u05C7]", "", full))
@@ -521,6 +550,16 @@ class _FullText:
         for i in pos[0]:
             if all(any(abs(j - i) <= win for j in p) for p in pos[1:]):
                 return self.page[i]
+        return None
+
+    def carve_out(self, p: str) -> tuple[int, bool] | None:
+        """(page, every figure of the point on it) when the point names a carve-out subject this PDF names too."""
+        flat = " ".join(t.lower() for t in _WORD.findall(_synonyms(p, point=True)))
+        for k, rx in _CARVE_CAUSES.items():
+            if rx.search(flat) and k in self.carve:
+                pg = self.carve[k]
+                figs = set(re.findall(r"\d+", p))
+                return pg, figs <= self.page_words.get(pg, set())
         return None
 
     def _excl_context(self, start: int) -> bool:
@@ -633,7 +672,14 @@ def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
                         # Early-cancer / pre-malignant covers only outside the exclusion sections ("except" cases live
                         # inside them): the cancer definitions exclude exactly these states (CIN3, CIS, Gleason <= 6 ...).
                         cover = kind == "good" and q != "base.exceptions_to_exceptions" and bool(_EARLY_CANCER_PT.search(p))
-                        pg = full.holds(p, surg, kind, strict=kind == "good" and q != "base.covered_scope", cover=cover)
+                        # The deductible is its own row: "שכר מנתח בניכוי השתתפות עצמית" (Harel 462) is held by a first-shekel PDF's
+                        # "שכר מנתח" (client, 2026-12-26, #21: Migdal 2360 §3.1.2 showed "✗ אין").
+                        look = _DEDUCT_TAIL.sub("", p) if kind == "good" else p
+                        pg = full.holds(look or p, surg, kind, strict=kind == "good" and q != "base.covered_scope", cover=cover)
+                        carve = full.carve_out(p) if q == "base.exceptions_to_exceptions" and pg is None else None
+                        if carve is not None:
+                            (found if carve[1] else weak)[p] = carve[0]
+                            continue
                         if pg is not None:
                             found[p] = pg
                         elif kind == "good":

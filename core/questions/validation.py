@@ -529,6 +529,40 @@ def drop_segments(text: str, bad) -> str:
     return out + "." if out and (text or "").rstrip().endswith(".") and not out.endswith(".") else out
 
 
+# A consultation cap is a count a year and an amount a consultation (client, 2026-12-26, #21: Harel 462 §3.1 "שלוש התייעצויות בכל
+# שנת ביטוח ועד לסך של 1500 ₪ להתייעצות" was shown "1,500 ₪ להתייעצות בשנה" / "עד 1,500 ₪ בשנה").
+_COUNT_WORD = {"אחת": 1, "שתי": 2, "שתיים": 2, "שלוש": 3, "ארבע": 4, "חמש": 5, "שש": 6}
+_CONSULT_DOC = re.compile(
+    r"(אחת|שתי|שתיים|שלוש|ארבע|חמש|שש|\d)\s+התייעצויות\s+(?:בכל\s+)?(?:שנת\s+(?:ה)?ביטוח|בשנה|לשנה)"
+    r"[^.;]{0,30}?(\d{1,3}(?:,\d{3})+|\d{3,})\s*(?:₪|ש[\"״]ח)?[^.;]{0,25}?להתייעצות")
+_CONSULT_PER_YEAR = re.compile(r"(עד\s+)?(\d{1,3}(?:,\d{3})+|\d{3,})\s*₪\s+(?:(?:ל|לכל\s+)התייעצות\s+)?(?:בשנה|לשנה)(?![^.;]{0,12}התייעצויות)")
+
+
+def consultation_cap(document_text: str) -> tuple[int, int] | None:
+    """(consultations a year, amount a consultation) when the document states a per-consultation cap."""
+    m = _CONSULT_DOC.search(re.sub(r"\s+", " ", document_text or ""))
+    if not m:
+        return None
+    n = int(m.group(1)) if m.group(1).isdigit() else _COUNT_WORD[m.group(1)]
+    return n, int(m.group(2).replace(",", ""))
+
+
+def fix_consultation_cap(text: str, document_text: str) -> str:
+    """'1,500 ₪ (להתייעצות) בשנה' -> '3 התייעצויות בשנה, עד 1,500 ₪ להתייעצות' when the document caps each consultation."""
+    if not text or "התייעצ" not in text or not _CONSULT_PER_YEAR.search(text):
+        return text
+    cap = consultation_cap(document_text)
+    if not cap:
+        return text
+    n, amount = cap
+
+    def sub(m: re.Match) -> str:
+        if int(m.group(2).replace(",", "")) != amount:
+            return m.group(0)
+        return f"{n} התייעצויות בשנה, עד {amount:,} ₪ להתייעצות"
+    return _CONSULT_PER_YEAR.sub(sub, text)
+
+
 def apply_global_guardrails(question_id: str, answer_text: str, document_text: str) -> str:
     """The client's global guardrails (2026-12-25) on one answer: general terms, invented deductions, termination events
     listed as exclusions, reinstatement written as renewal. Returns the text (empty when nothing is left)."""
@@ -565,6 +599,7 @@ def apply_global_guardrails(question_id: str, answer_text: str, document_text: s
             text = _drop_clauses(text, is_term)
             if text and text[-1] not in ".?!":
                 text += "."
+    text = fix_consultation_cap(text, document_text)
     if question_id == _RENEWAL_QUESTION and _RENEWS.search(text) and renewal_only_after_cancellation(document_text):
         text = re.sub(r"[ \t]{2,}", " ", _RENEWS.sub("", text)).strip(" ,;:\n")
         if "ביטול" not in text:

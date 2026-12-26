@@ -77,3 +77,30 @@ def test_insurance_synonyms_are_held() -> None:
 def test_local_excision_is_not_cis() -> None:
     ft = _FullText(["כריתה מקומית של גידול שפיר בעור"])
     assert ft.holds("Carcinoma in Situ", False, "good", strict=True) is None
+
+
+# ---------- tier & synonym guardrails (client, 2026-12-26, #21 Harel 462) ----------
+_DIRECT_200 = ("7.3. ניתוח או טיפול מחליף ניתוח שאינו נובע מצורך רפואי ונועד למטרות אסתטיקה, קוסמטיקה או תיקון קוצר ראיה, "
+               "למעט הניתוחים הבאים: 7.3.1. ניתוח שיקום השד לאחר כריתת שד; 7.3.2. ניתוח בריאטרי למבוטח עם יחס BMI מעל36 "
+               "הסובל בנוסף מבעיות של סכרת או לחץ דם או מבוטח עם יחס BMI גבוה מ- 40. "
+               "7.7. מקרה ביטוח שארע באופן ישיר עקב פעילות מלחמתית או פעולת איבה או עקב פעילות בעלת אופי צבאי;")
+
+
+def test_bariatric_carve_out_is_held() -> None:
+    # "ניתוח לקיצור קיבה" (Harel 462 §4.3.2) = "ניתוח בריאטרי" (Direct 200/01 §7.3.2): a carve-out, beside "למעט".
+    ft = _FullText(["", "", "", _DIRECT_200])
+    assert ft.carve_out("ניתוח קיצור קיבה עם BMI מעל 36 עם סכרת או לחץ דם מכוסה") == (4, True)
+    assert ft.carve_out("ניתוח קיצור קיבה עם BMI מעל 40 מכוסה") == (4, True)
+    # Migdal 2356 §8.3.2 writes BMI 30: a point naming 40 is only a mention there
+    migdal = _FullText(["ניתוח בריאטרי למבוטח עם יחס BMI מעל36 ... או למבוטח עם יחס BMI גבוה מ- 30"])
+    assert migdal.carve_out("ניתוח קיצור קיבה עם BMI מעל 40 מכוסה") == (1, False)
+    assert _FullText(["ניתוח שיקום השד לאחר כריתת שד"]).carve_out("ניתוח קיצור קיבה עם BMI מעל 40") is None
+
+
+def test_security_body_service_is_military_activity() -> None:
+    # Harel 462 §4.7 "שירות המבוטח בגוף ביטחוני או משטרתי" = Ayalon / Clal / AIG "פעילות (ישירה) בעלת אופי צבאי".
+    ft = _FullText([_DIRECT_200])
+    assert ft.holds("חריג שירות בגוף ביטחוני או משטרתי", True, "bad") == 1
+    # the administrative notice "בעת שירות צבאי ... כפוף להנחיות הצבא" is no military exclusion
+    clal = _FullText(["ניצול הזכויות כפוף, בעת שירות צבאי (סדיר, מילואים או קבע), להוראות ולהנחיות של הצבא"])
+    assert clal.holds("חריג שירות בגוף ביטחוני או משטרתי", True, "bad") is None

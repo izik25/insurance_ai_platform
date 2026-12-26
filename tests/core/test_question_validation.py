@@ -823,3 +823,23 @@ def test_subject_to_general_terms_congenital_note() -> None:
     # a vague "no detail on the time limit" is not a denial of the exclusion and is kept
     keep = "אין פירוט על הגבלת זמן לחריג מצב רפואי קודם"
     assert keep in apply_global_guardrails("base.congenital_preexisting_exclusions", keep, _AYALON_1346)
+
+
+# ---------- consultation cap wording (client, 2026-12-26, #21 Harel 462 §3.1) ----------
+from core.questions.validation import consultation_cap, fix_consultation_cap  # noqa: E402
+
+_HAREL_462 = "3.1 שלוש התייעצויות בכל שנת ביטוח ועד לסך של 1500 ₪ להתייעצות (לפי מדד 12354) אצל רופא שאין לגביו הסדר"
+
+
+def test_consultation_cap_per_consultation() -> None:
+    assert consultation_cap(_HAREL_462) == (3, 1500)
+    assert fix_consultation_cap("קיימות תקרות: 1,500 ₪ להתייעצות בשנה; 30 ימי אשפוז", _HAREL_462) == \
+        "קיימות תקרות: 3 התייעצויות בשנה, עד 1,500 ₪ להתייעצות; 30 ימי אשפוז"
+    assert fix_consultation_cap("ולגבי התייעצויות - עד 1,500 ₪ בשנה.", _HAREL_462) == \
+        "ולגבי התייעצויות - 3 התייעצויות בשנה, עד 1,500 ₪ להתייעצות."
+    # correct wording, another amount, or no per-consultation cap in the document: unchanged
+    ok = "תקרה של 1,500 ₪ להתייעצות (3 התייעצויות בשנה)"
+    assert fix_consultation_cap(ok, _HAREL_462) == ok
+    assert fix_consultation_cap("התייעצויות עד 2,000 ₪ בשנה", _HAREL_462) == "התייעצויות עד 2,000 ₪ בשנה"
+    assert fix_consultation_cap("התייעצויות עד 1,500 ₪ בשנה", "התייעצויות עד 1,500 ₪ בשנה") == "התייעצויות עד 1,500 ₪ בשנה"
+    assert "3 התייעצויות בשנה" in apply_global_guardrails("base.cap_exists", "תקרה של 1,500 ₪ להתייעצות בשנה.", _HAREL_462)

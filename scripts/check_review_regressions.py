@@ -144,9 +144,11 @@ JS_TIERS = r"""
   const bad = [];
   ORDER.filter(d => d.tier).forEach(d => Object.keys(COS).filter(c => c !== d.coId).forEach(c => {
     const pool = outcomes.filter(o => (o.f === d.i && docs[o.t].coId === c) || (o.t === d.i && docs[o.f].coId === c)).map(o => o.f === d.i ? o.t : o.f);
-    if (!pool.some(t => docs[t].tier === d.tier)) return;
+    const fam = t => String(t || "").replace(/\s+עם השתתפות עצמית$/, "");
+    const want = pool.some(t => docs[t].tier === d.tier) ? (t => t === d.tier) : pool.some(t => fam(docs[t].tier) === fam(d.tier)) ? (t => fam(t) === fam(d.tier)) : null;
+    if (!want) return;
     const r = findOutcome(d, c);
-    if (!r || r.cand.tier !== d.tier) bad.push(`#${d.no} ${d.co} ${d.num} [${d.tier}] -> ${COS[c]}: picked ${r ? r.cand.num + " [" + (r.cand.tier || "-") + "]" : "none"}`);
+    if (!r || !want(r.cand.tier)) bad.push(`#${d.no} ${d.co} ${d.num} [${d.tier}] -> ${COS[c]}: picked ${r ? r.cand.num + " [" + (r.cand.tier || "-") + "]" : "none"}`);
   }));
   return bad;
 }
@@ -360,6 +362,12 @@ SUBJECTS = {
     "recovery_days": (r"ימי החלמה", r"ימי החלמה|ימי הבראה"),
     "surgery_death": (r"(מוות|פטירה|נפטר).*ניתוח",
                       r"(מוות|פטירה|נפטר|מותו)[^.]{0,40}ניתוח|ניתוח[^.]{0,40}(מוות|פטירה|נפטר|מותו)"),
+    # client #21 (2026-12-26): "קיצור קיבה" = "ניתוח בריאטרי" / BMI (Direct 200/01 §7.3.2, Migdal 2356 §8.3.2, Phoenix 6786 §6.3);
+    # "שירות בגוף ביטחוני או משטרתי" = "פעילות (ישירה) בעלת אופי צבאי" (Ayalon 1331 §6.7, Clal 4154 §6.2.1, AIG §10.7) - never the
+    # administrative "בעת שירות צבאי" notice
+    "bariatric": (r"(?i)קיצור (ה)?קיבה|בריאטרי|\bbmi\b", r"(?i)בריאטרי|קיצור ה?קיבה|(?<![a-z])bmi(?![a-z])"),
+    "security_body": (r"גוף (ביטחוני|בטחוני)|(ביטחוני|בטחוני) או משטרתי|אופי צבאי",
+                      r"אופי צבאי|גוף (ביטחוני|בטחוני)|(ביטחוני|בטחוני) או משטרתי|(פעילות|פעולה|פעולות) (ישירה )?צבאי"),
 }
 
 
@@ -592,6 +600,86 @@ JS_VERDICT26 = r"""
 """
 
 
+
+# Check 17: tier and synonym guardrails of 2026-12-26 (client, #21 Harel 462). Written apart from the page's rules.
+def tier_fields(data: dict, pdf_dir: Path | None) -> list[str]:
+    """The PDF's own "סוג הביטוח" field against the tag: "משלים" / "מעבר לזכאות" -> a משלים tier; "מהשקל הראשון" or
+    "עם השתתפות עצמית" without "משלים" -> never a משלים tier (a SHABAN deductible waiver does not make it one)."""
+    bad = []
+    for d in data["docs"]:
+        t = d.get("tier") or ""
+        path = pdf_dir / d["pdf"].split("/")[-1] if pdf_dir else None
+        if not ("שב" in t or "שקל" in t) or not path or not path.exists():
+            continue
+        text = re.sub(r"\s+", " ", " ".join(p.get_text() for p in fitz.open(path)))
+        m = re.search(r"סוג הביטוח:? ?(.{0,45})", text)
+        if not m:
+            continue
+        v = m.group(1)
+        if re.search(r"משלים|מעבר", v) and not t.startswith("משלים"):
+            bad.append(f"{d['co']} {d['num']}: PDF 'סוג הביטוח: {v[:35]}' but tier [{t}]")
+        elif re.search(r"השקל הראשון|\"שקל הראשון\"|עם השתתפות עצמית", v) and not re.search(r"משלים|מעבר", v) and t.startswith("משלים"):
+            bad.append(f"{d['co']} {d['num']}: PDF 'סוג הביטוח: {v[:35]}' (no SHABAN exhaustion) but tier [{t}]")
+    return bad
+
+
+JS_TIER26 = r"""
+() => {
+  const bad = [];
+  const clean = td => { const c = td.cloneNode(true); c.querySelectorAll(".pg, details, .qa-only").forEach(x => x.remove()); return c.textContent.replace(/\s+/g, " ").trim(); };
+  const view = (d, cos, test) => { showCompare(d, cos); const ov = document.getElementById("compare").querySelectorAll("article.panel")[1]; if (!ov) return;
+    const heads = ["sel", ...cos], left = heads.map(() => 0); let label = "";
+    [...ov.querySelectorAll("table.sum tr")].slice(1).forEach(tr => {
+      if (tr.classList.contains("grp")) return; const th = tr.querySelector("th[scope=row]"); if (th) label = th.textContent;
+      const row = []; let col = 0;
+      [...tr.querySelectorAll("td")].forEach(x => { while (col < heads.length && left[col] > 0) col++; const rs = Number(x.getAttribute("rowspan") || 1); if (rs > 1) left[col] = rs; row.push({ k: col, td: x, t: clean(x) }); col++; });
+      left.forEach((v, k) => { if (v > 0) left[k] = v - 1; });
+      test(label, row, tr);
+    }); };
+  const MARK = /^(✓|✗|נזכר|כלול|—|לא מפורט|לפי התנאים|כפוף|חסר במסמך)/;
+  /* a line that only names the SHABAN layer ("מעבר לזכאות שב"ן", "משלים שב"ן אינו חלק") is no cover item: never green, never
+     "✗ אין" with green opposite */
+  const LAYER = /^(ה)?(כיסוי )?(מעבר|מעל|בנוסף) ל?(ה)?(זכאות|זכויות|כיסוי)( (ה)?מבוטח)? (ב|מ|של )?(ה)?(שב["״”]?ן|תכנית (ה)?שב["״”]?ן)$|משלים שב["״”]?ן (אינו|אינה|לא) (חלק|כלול)|^(ה)?(כיסוי )?(ניתוחים (בישראל )?)?מהשקל הראשון$/;
+  const SURG = t => /שב"ן|שקל ראשון/.test(t || ""), SUPP = t => /^משלים/.test(t || "");
+  for (const d of ORDER) {
+    const cos = sortCos(d, Object.keys(COS).filter(c => c !== d.coId && findOutcome(d, c))); if (!cos.length) continue;
+    for (const cs of [cos, ...cos.map(c => [c])]) view(d, cs, (label, row, tr) => {
+      if (!tr.classList.contains("sub")) return;
+      const own = row.filter(x => !MARK.test(x.t)).map(x => x.t);
+      if (own.some(t => LAYER.test(t))) row.forEach(x => { if (x.td.classList.contains("adv")) bad.push(`#${d.no} (${cs.length > 1 ? "all" : COS[cs[0]]}) "${label}" col ${x.k}: green beside the SHABAN-layer line "${own.find(t => LAYER.test(t)).slice(0, 40)}"`); });
+    });
+  }
+  /* pair texts never say both are SHABAN-supplementary when only one is */
+  DATA.outcomes.forEach(o => { const a = docs[o.f], b = docs[o.t];
+    if (!SURG(a.tier) || !SURG(b.tier) || SUPP(a.tier) === SUPP(b.tier)) return;
+    const s = JSON.stringify([o.r, o.rs, o.sp, o.s, o.diffs]);
+    const m = s.match(/בשני(הם|הנספחים)[^."]{0,40}משלים[^."]{0,10}שב/);
+    if (m) bad.push(`${a.co} ${a.num} [${a.tier}] vs ${b.co} ${b.num} [${b.tier}]: "${m[0]}"`); });
+  /* a per-consultation cap is never "₪ להתייעצות בשנה" (client #21, Harel 462 §3.1: 3 a year, up to 1,500 ₪ each) */
+  docs.forEach(d => Object.entries(d.qa).forEach(([q, a]) => { if (/₪ להתייעצות בשנה/.test(a[1] || "")) bad.push(`${d.co} ${d.num} ${q}: "₪ להתייעצות בשנה" - write "N התייעצויות בשנה, עד X ₪ להתייעצות"`); }));
+  DATA.outcomes.forEach(o => { if (/₪ להתייעצות בשנה/.test(JSON.stringify([o.r, o.rs, o.sp, o.s, o.diffs]))) bad.push(`${docs[o.f].co} ${docs[o.f].num} vs ${docs[o.t].co} ${docs[o.t].num}: "₪ להתייעצות בשנה" in the pair text`); });
+  /* #21 Harel 462 */
+  const h = docs.find(x => x.coId === "harel" && x.num === "462"), A = q => (h.qa[q] && h.qa[q][1]) || "";
+  if (h.tier !== "שקל ראשון עם השתתפות עצמית" || h.tierLabel !== 'ניתוחים עם השתתפות עצמית (3,000 ₪, ללא חובת מיצוי שב"ן)') bad.push(`#21 Harel 462: tier [${h.tier}] / "${h.tierLabel}" (p.5 "סוג הביטוח: ניתוחים עם השתתפות עצמית")`);
+  if (!/לא משלים שב"ן/.test(A("surgeries.shaban_layer")) || h.qa["surgeries.shaban_layer"][3] !== 5) bad.push("#21 Harel 462: SHABAN layer answer = first shekel with a deductible, not משלים (p.5)");
+  ["base.cap_exists", "base.insurance_amount_details"].forEach(q => { if (!/3 התייעצויות בשנה, עד 1,500 ₪ להתייעצות/.test(A(q))) bad.push(`#21 Harel 462 ${q}: "3 התייעצויות בשנה, עד 1,500 ₪ להתייעצות" (§3.1 p.2)`); });
+  if (h.qa["base.covered_scope"][3] !== 2) bad.push(`#21 Harel 462: "מה מכוסה" cited p.${h.qa["base.covered_scope"][3]}, §3 is on p.2`);
+  Object.keys(COS).filter(c => c !== "harel").forEach(c => { const r = findOutcome(h, c); if (r && SUPP(r.cand.tier) && DATA.outcomes.some(o => (o.f === h.i && docs[o.t].coId === c && !SUPP(docs[o.t].tier)) || (o.t === h.i && docs[o.f].coId === c && !SUPP(docs[o.f].tier))))
+    bad.push(`#21 Harel 462 -> ${COS[c]}: parallel ${r.cand.num} [${r.cand.tier}] though a first-shekel one exists`); });
+  DATA.outcomes.filter(o => (o.f === h.i || o.t === h.i) && docs[o.f === h.i ? o.t : o.f].coId === "aig").forEach(o => { const s = JSON.stringify([o.r, o.rs, o.sp, o.s, o.diffs]);
+    if (/פעם אחת/.test(s) && /התייעצ/.test(s)) bad.push(`#21 Harel 462 vs AIG ${docs[o.f === h.i ? o.t : o.f].num}: consultation "פעם אחת" (Harel: 3 a year)`); });
+  const one = (co, cand, test) => { const r = DATA.outcomes.find(o => (o.f === h.i && docs[o.t].coId === co && docs[o.t].num === cand) || (o.t === h.i && docs[o.f].coId === co && docs[o.f].num === cand)); if (!r) { bad.push(`#21: no pair with ${co} ${cand}`); return; }
+    const save = findOutcome; findOutcome = (d, c) => d === h && c === co ? pairView(h.i, r.f === h.i ? r.t : r.f) : save(d, c);
+    try { view(h, [co], (label, row, tr) => { const c0 = row.find(x => x.k === 0), c1 = row.find(x => x.k === 1); if (c0 && c1) test(label, c0, c1, tr); }); } finally { findOutcome = save; } };
+  one("clal", "4154", (label, c0, c1, tr) => {
+    if (label === "הרחבות" && c0.td.classList.contains("adv")) bad.push(`#21 vs Clal 4154 "הרחבות": Harel green on "${c0.t.slice(0, 40)}"`);
+    if (/גוף (ביטחוני|בטחוני)/.test(c0.t) && /^✓ אין/.test(c1.t)) bad.push(`#21 vs Clal 4154 "${label}": "✓ אין" on the security-body exclusion (§6.2.1 "פעילות בעלת אופי צבאי")`); });
+  [["directinsurance", "200/01"], ["migdal", null], ["phoenix", "6786"]].forEach(([co, n]) => { const c = n || (docs.find(x => x.coId === co && /2356/.test(x.num)) || {}).num; if (!c) return;
+    one(co, c, (label, c0, c1, tr) => { if (tr.classList.contains("sub") && /קיצור (ה)?קיבה|בריאטרי/.test(c0.t) && (/^✗ אין/.test(c1.t) || c0.td.classList.contains("adv"))) bad.push(`#21 vs ${COS[co]} ${c} "${label}": bariatric carve-out shown "${c1.t.slice(0, 20)}"${c0.td.classList.contains("adv") ? " + Harel green" : ""}`); }); });
+  return bad;
+}
+"""
+
 def open_page(p, html: str):
     browser = p.chromium.launch()
     page = browser.new_page()
@@ -699,6 +787,8 @@ def main() -> int:
             ft["none"] + ft["green"] + ft["wholeGreen"] + ft["kalul"] + ft["pts"] + ft["empty"])
         fails["15 global guardrails 2026-12-25 (general terms, termination≠exclusion, units, no cap / tie / empty green, #7 / #40)"] = page.evaluate(JS_GUARD25)
         fails["16 verdict guardrails 2026-12-25 (synonyms, procedural never green, general terms, waiting gap, #4 / #17)"] = page.evaluate(JS_VERDICT26)
+        fails["17 tier & synonym guardrails 2026-12-26 (SHABAN layer, bariatric / security-body synonyms, consultation cap, #21)"] = (
+            tier_fields(data, args.pdf_dir if args.pdf_dir.exists() else None) + page.evaluate(JS_TIER26))
         fails["page errors"] = r["errors"] + errors
         aig = next(d for d in docs if d["num"] == "AIG-SURGERY-IL-SHABAN-DEDUCTIBLE-2023.09")
         if aig["fpFull"].get("qualifying_period_days") != 90:

@@ -43,8 +43,25 @@ prompt rules and the code backstops in step when changing either.
    - Code: page `PROC_PT`, `SCOPE_NOTE_PT` (in `SKIP_PT`), neutral `TOPIC_DIR` entry; judge prompt rule.
 8. **A gap between claims is a waiting period.** "365 יום בין מקרה ראשון לשני" makes the waiting row neutral ("ראה מקרה
    ביטוח נוסף"), never a green "אין תקופת המתנה" on the other side. Code: page `gapElsewhere`.
+9. **SHABAN layer = exhaustion duty, not the deductible waiver.** A surgery appendix is "משלים שב"ן" only when it requires
+   using the HMO plan (שב"ן) first. One with a deductible and no such duty is "מהשקל הראשון עם השתתפות עצמית" even if the
+   deductible is waived when the HMO plan takes part (#21 Harel 462: tier `שקל ראשון עם השתתפות עצמית`, label "ניתוחים עם
+   השתתפות עצמית (3,000 ₪, ללא חובת מיצוי שב"ן)"). Its parallels are of the same tier, else the same family (first shekel);
+   against a משלים שב"ן appendix the tier row shows the difference, never "בשניהם ... משלים לשב"ן". A line that only names the
+   layer ("מעבר לזכאות שב"ן", "משלים שב"ן אינו חלק מהנספח", "מהשקל הראשון") is no cover item: never green, never "✗ אין".
+   The tier is hand-tagged from the PDF's own "סוג הביטוח" field (a regex on "מעבר לשב"ן" is unreliable).
+   - Code: `docs/review_doc_tags.json`; page `findOutcome` (family fallback `fam`), `LAYER_PT` in `SKIP_PT.good`.
+10. **More synonyms.** "ניתוח קיצור קיבה" = "ניתוח בריאטרי" / BMI (a carve-out "למעט" from the cosmetic exclusion);
+    "שירות בגוף ביטחוני או משטרתי" = "פעילות (ישירה) בעלת אופי צבאי" (never the administrative "בעת שירות צבאי" notice).
+    A good point that ends "בניכוי השתתפות עצמית" is matched without that tail.
+    - Code: export `_STOMACH_STAPLING` in `_synonyms`, `_CARVE_CAUSES` / `_FullText.carve_out`, `_BAD_CAUSES["military"]`,
+      `_DEDUCT_TAIL`; page `namedBy` in `markAdvantages` (no green on a good list row the other side names).
+11. **Consultation caps per consultation.** "3 התייעצויות בשנה, עד 1,500 ₪ להתייעצות" – count per year and amount per
+    consultation; never "1,500 ₪ להתייעצות בשנה" or "עד 1,500 ₪ בשנה" when the PDF caps each consultation.
+    - Code: `core/questions/validation.py` `consultation_cap`, `fix_consultation_cap` (in `apply_global_guardrails`).
 
-Rules 6–8 and the extension of rule 1 are in the "כללי פסיקה (לקוח, 25.12.2026, #4 / #17)" block of both prompts.
+Rules 6–8 and the extension of rule 1 are in the "כללי פסיקה (לקוח, 25.12.2026, #4 / #17)" block of both prompts; rules
+9–11 in the "כללי פסיקה (לקוח, 26.12.2026, #21)" block.
 Manual DB fixes keep extra cited pages in `raw_response.pages`; the page shows them as additional page links.
 
 ## Before deploying the review page
@@ -52,7 +69,9 @@ Manual DB fixes keep extra cited pages in `raw_response.pages`; the page shows t
 All must pass:
 - `$PY scripts/check_review_regressions.py frontend/public/review.html --pdf-dir ../../polydata-review/pdf` → `ALL PASS`.
   Check 15 covers guardrails 1–5 plus the #7 Clal 2670 and #40 Phoenix 9629 items; check 16 covers 6–8, the `gtr`
-  extension and the #4 Ayalon 1346 / #17 Hachshara 532 items. `ALL_FAILS=1` prints every failure.
+  extension and the #4 Ayalon 1346 / #17 Hachshara 532 items; check 17 covers 9–11 (the PDF "סוג הביטוח" field against the
+  tag, no green beside a layer line, no "בשניהם משלים" across tiers, no "₪ להתייעצות בשנה") and the #21 Harel 462 items;
+  check 14 has the bariatric and security-body subjects. `ALL_FAILS=1` prints every failure.
 - `$PY scripts/check_pair_consistency.py frontend/public/review.html` → `{} pairs: 0`.
 - `$PY -m pytest -q`.
 
