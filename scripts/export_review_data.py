@@ -40,9 +40,11 @@ from core.questions.validation import (  # noqa: E402
     GENERAL_TERMS_NOTE,
     TERMINATION_ITEM,
     apply_global_guardrails,
+    inferred_denial,
     defers_to_general_terms,
     document_deducts,
     drop_segments,
+    fix_bcc_spread,
     subject_to_general_terms,
 )
 from core.questions.validation import _SEGMENT  # noqa: E402
@@ -669,8 +671,94 @@ class _FullText:
         return None
 
 
+# ---------- strict line statuses (client, 2026-12-27: systemic QA, check 3 - "tighten 'נזכר בנוסח המלא'") ----------
+# Every list line a parallel shows is looked up in this appendix: its distinctive words as whole words, together
+# (core/matching/strict_words). d.ft {q: {line: page}}: its PDF holds the line in a cover clause (an exclusion: anywhere) -
+# "כלול / נזכר בנוסח המלא · עמוד N"; d.fm: a documented concept only (Gleason / CIS near terms) - "נזכר"; d.fo {q: {line: 1}}: one
+# sentence / point of its own answers holds it - "נזכר בנוסח המלא"; d.fp: some of the line's words are there but not together
+# ("פגיעה פסיכולוגית" for "טיפולים פסיכולוגיים") - neutral "לא מפורט בנספח", no green either side; d.fn: none of it - "✗ אין" /
+# "✓ אין חריג כזה" (the general-terms rules still come first). A cover line the PDF names only inside an exclusions section is not
+# held by it. Concept rules that stay (each documented in CLAUDE.md): exclusion causes (_BAD_CAUSES), a surgery's "כל ההוצאות
+# הרפואיות", the synonym words (_synonyms), a bundle's items, a carve-out's subject, a recurrent cancer. Pages: never a Table of
+# Contents page. Text: the pipeline's own reading (core/pdf_processing/page_text_cache: OCR for scanned PDFs, RTL repair).
+_KIND_Q = {"bad": re.compile(r"exclu|limitation|preexisting|congenital|war|waiting|qualifying"),
+           "good": re.compile(r"cover|extension|partial|event|benefit|scope|repeat|second|compensation|exceptions|calculation")}
+_EXCEPT_TAIL = re.compile(r"\s+(?:למעט|פרט\s+ל|אלא\s+אם|מלבד)\s.*$")
+
+
+def _own_segments(d: dict, kind: str) -> list[str]:
+    out = []
+    for q, a in d["qa"].items():
+        if _KIND_Q[kind].search(q) and a and a[1]:
+            out.append(" ".join(x for x in re.split(r"(?<=[.;\n])", a[1]) if GENERAL_TERMS_NOTE not in x))
+            out += [x for x in (((d.get("qs") or {}).get(q) or {}).get("pts") or []) if GENERAL_TERMS_NOTE not in x]
+    return out
+
+
+def line_status(p: str, kind: str, q: str, idx, full: "_FullText", own: list[str], surg: bool) -> tuple[str, int]:
+    """(status, page) of one parallel's line in this appendix: ft / fm / fo / fp / fn (see above)."""
+    from core.matching.strict_words import distinctive, segments_hold  # noqa: PLC0415
+    good = kind == "good"
+    look = _DEDUCT_TAIL.sub("", p) if good else p
+    looks = [look or p]
+    if _synonyms(looks[0], point=True) != looks[0]:
+        looks.append(_synonyms(looks[0], point=True))
+    if not good:
+        core = _EXCEPT_TAIL.sub("", looks[0])  # an exclusion is its subject: "אלכוהוליזם / סמים למעט בהוראת רופא"
+        if core != looks[0]:
+            looks.append(core)
+    strict_list = good and q not in ("base.covered_scope", "base.exceptions_to_exceptions")
+    win = 14 if good else 24
+    for t in looks:
+        dw = distinctive(t)
+        if not dw or _LAYER_ITEM.search(p):
+            continue
+        if strict_list and len(dw) == 1 and len(dw[0]) < _ONE_WORD_MIN and not _concept(dw[0].translate(_FINAL)):
+            continue
+        pg = idx.find(dw, cover=good and q != "base.exceptions_to_exceptions", win=win, no_neg=good and q != "base.exceptions_to_exceptions")
+        if pg is not None:
+            return "ft", pg
+    # documented concepts
+    if surg and good and full.all_expenses and _EXPENSE_ITEM.search(p):
+        return "ft", 0
+    if not good:
+        flat = " ".join(t.lower() for t in _drop_nuclear_war(_WORD.findall(p)))
+        pg = next((full.causes[k] for k in _causes(flat) if k in full.causes), None)
+        if pg:
+            return "ft", pg
+        for part in _PARTS.split(_EXCEPT_TAIL.sub("", p)):
+            dw = distinctive(part)
+            if part != p and len(dw) >= 2 and (pg := idx.find(dw, win=win)) is not None:
+                return "ft", pg
+        iw = _item_words(p)
+        keys = {s for k, w in enumerate(iw) for s in [*_stems(w), *(_early_alts(iw[k - 1], w) if k else [])]}
+        pg = next((g for trig, groups in _NEAR_TERMS if trig <= keys and (g := full.near(groups)) is not None), None)
+        if pg:
+            return "fm", pg
+    else:
+        pg = full.good_concept(p) or full.bundle_part(p, surg)
+        if pg:
+            return "ft", pg
+        if q == "base.exceptions_to_exceptions":
+            carve = full.carve_out(p)
+            if carve is not None:
+                return ("ft" if carve[1] else "fm"), carve[0]
+    # its own answers
+    for t in looks:
+        if segments_hold(own, distinctive(t)):
+            return "fo", 1
+    # partly there
+    dw = distinctive(looks[-1] if not good else looks[0])
+    if dw and (idx.share(dw, cover=good) >= 0.5 or any(segments_hold(own, [w]) for w in dw) and
+               sum(segments_hold(own, [w]) for w in dw) / len(dw) >= 0.5):
+        return "fp", 1
+    return "fn", 1
+
+
 def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
-    import fitz  # noqa: PLC0415
+    from core.matching.strict_words import WordIndex  # noqa: PLC0415
+    from core.pdf_processing.page_text_cache import page_texts  # noqa: PLC0415
+    from core.questions.evidence_page import toc_pages  # noqa: PLC0415
 
     docs = data["docs"]
     near: dict[int, set[int]] = {i: set() for i in range(len(docs))}
@@ -682,63 +770,60 @@ def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
         near[o["f"]].add(o["t"])
         near[o["t"]].add(o["f"])
     for i, d in enumerate(docs):
-        d.pop("ft", None)
-        d.pop("fm", None)
+        for k in ("ft", "fm", "fo", "fp", "fn"):
+            d.pop(k, None)
         path = paths.get(d["id"])
         if not path or not path.exists():
             continue
-        with fitz.open(path) as pdf:
-            full = _FullText([pg.get_text() for pg in pdf])
+        pages = page_texts(path)
+        toc = toc_pages(pages)
+        body = ["" if n in toc else t for n, t in enumerate(pages, 1)]  # never a Table of Contents page (guardrail 13)
+        full = _FullText(body)
+        idx = WordIndex(body, exclusion_spans)
         surg = d["cat"].startswith("health.surgeries")
         deducts = d.get("deducts", True)
+        own_segs = {k: _own_segments(d, k) for k in ("good", "bad")}
         pts = lambda e, q: ((e.get("qs") or {}).get(q) or {}).get("pts") or []  # noqa: E731
-        ft, fm = {}, {}
+        res: dict[str, dict] = {k: {} for k in ("ft", "fm", "fo", "fp", "fn")}
         for group, kind in ((_GOOD_LIST_QS, "good"), (_BAD_LIST_QS, "bad")):
-            # A point listed under another question of the same kind on the other side (an exclusion under "war and
-            # military" there, under "exclusions" here) is looked up too: the page looks a point up in the whole group.
             own = {p for q in group for p in pts(d, q)}
             seen: set[str] = set()
             for q in group:
-                found, weak = {}, {}
-                for j in sorted(near[i]):
+                # every appendix: a view of one company alone pairs documents of other categories too (QA check 3, 2026-12-27:
+                # Menorah 762 had no status for Migdal 2150's "הסכום מנוכה מסכום הביטוח לסרטן" and fell back to the word bag)
+                for j in [*sorted(near[i]), *(j for j in range(len(docs)) if j != i and j not in near[i])]:
                     for p in pts(docs[j], q):
                         if p in own or p in seen:
                             continue
                         seen.add(p)
-                        # A deduction rule is never "mentioned" where the PDF states none (#7: "הסכום מנוכה" matched Clal p.1).
                         if kind == "good" and not deducts and claims_deduction(p):
+                            # a deduction this PDF never states: neutral "לא מפורט בנספח", never the old word-bag "נזכר" (#3 Migdal 2150)
+                            res["fp"].setdefault(q, {})[p] = 1
                             continue
-                        if _NONE_PT.search(p):  # "בכיסוי המוות – אין" says what is absent: nothing to look up
+                        if _NONE_PT.search(p):
                             continue
-                        # Early-cancer / pre-malignant covers only outside the exclusion sections ("except" cases live
-                        # inside them): the cancer definitions exclude exactly these states (CIN3, CIS, Gleason <= 6 ...).
-                        cover = kind == "good" and q != "base.exceptions_to_exceptions" and bool(_EARLY_CANCER_PT.search(p))
-                        # The deductible is its own row: "שכר מנתח בניכוי השתתפות עצמית" (Harel 462) is held by a first-shekel PDF's
-                        # "שכר מנתח" (client, 2026-12-26, #21: Migdal 2360 §3.1.2 showed "✗ אין").
-                        look = _DEDUCT_TAIL.sub("", p) if kind == "good" else p
-                        pg = full.holds(look or p, surg, kind, strict=kind == "good" and q != "base.covered_scope", cover=cover)
-                        if pg is None and kind == "good":
-                            pg = full.good_concept(p) or full.bundle_part(p, surg)
-                        carve = full.carve_out(p) if q == "base.exceptions_to_exceptions" and pg is None else None
-                        if carve is not None:
-                            (found if carve[1] else weak)[p] = carve[0]
-                            continue
-                        if pg is not None:
-                            found[p] = pg
-                        elif kind == "good":
-                            # Named in the wording but not in a cover clause (a "לא ייחשב" list, the exclusions): a mention.
-                            # Never by one of its parts: "מוות מניתוח ... או תוך 7 ימים" is not held by "תוך 7 ימים".
-                            pg = full.holds(p, surg, "bad", parts=False, cover=cover)
-                            if pg is not None:
-                                weak[p] = pg
-                if found:
-                    ft[q] = dict(sorted(found.items()))
-                if weak:
-                    fm[q] = dict(sorted(weak.items()))
-        if ft:
-            d["ft"] = ft
-        if fm:
-            d["fm"] = fm
+                        st, pg = line_status(p, kind, q, idx, full, own_segs[kind], surg)
+                        res[st].setdefault(q, {})[p] = pg
+        for k, v in res.items():
+            if v:
+                d[k] = {q: dict(sorted(m.items())) for q, m in v.items()}
+    _index_lines(data)
+
+
+def _index_lines(data: dict) -> None:
+    """Each line once (data.lines); d.ft / d.fm are {q: {line index: page}}, d.fo / d.fp / d.fn {q: [line index]} (their page is 1).
+    Every appendix is looked up against every other's lines - written out in full the page grew from 8 to 15 MB."""
+    table: dict[str, int] = {}
+    for d in data["docs"]:
+        for k in ("ft", "fm", "fo", "fp", "fn"):
+            if k not in d:
+                continue
+            out = {}
+            for q, m in d[k].items():
+                ids = {table.setdefault(p, len(table)): pg for p, pg in m.items()}
+                out[q] = {str(n): pg for n, pg in sorted(ids.items())} if k in ("ft", "fm") else sorted(ids)
+            d[k] = out
+    data["lines"] = list(table)
 
 
 # ---------- global guardrails over the page's texts (client, 2026-12-25: #7 Clal 2670, #40 Phoenix 9629) ----------
@@ -767,9 +852,9 @@ _GTR_POSITIVE = re.compile(r"(?:^|[.;:]\s*)(?:יש|קיים|קיימת|קיימ�
 
 
 def _pdf_text(path: Path) -> str:
-    import fitz  # noqa: PLC0415
-    with fitz.open(path) as pdf:
-        return "\n".join(pg.get_text() for pg in pdf)
+    """The PDF's text as the pipeline reads it (OCR for a scanned page): a scanned appendix (Phoenix 1541) had no text here."""
+    from core.pdf_processing.page_text_cache import page_texts  # noqa: PLC0415
+    return "\n".join(page_texts(path))
 
 
 # A pair's exclusions list naming termination events (#40: "אי תשלום פרמיה, הסתרה במרמה, ביטול הפוליסה, פירעון ההלוואה").
@@ -783,12 +868,22 @@ def _guard_side(text, sh, topic: str, d: dict):
     """One side of a pair (a judge's text and its short form) under the guardrails; (text, sh) unchanged when nothing applies."""
     if not text or text == "=":
         return text, sh
-    new = text
+    new = fix_bcc_spread(text, d.get("_text") or "") if d.get("_text") is not None else text
     if d.get("gt") and _GT_TOPIC.search(topic or "") and _GT_NONE.search(text) and GENERAL_TERMS_NOTE not in text:
         return GENERAL_TERMS_NOTE, None
     if (d.get("gtr") and _GTR_TOPIC.search(topic or "") and _GTR_NONE.search(text) and not _GTR_POSITIVE.search(text)
             and GENERAL_TERMS_NOTE not in text):
         return GENERAL_TERMS_NOTE, None
+    if d.get("gtr") and _GTR_TOPIC.search(topic or "") and d.get("_text") is not None:
+        # QA check 1 (2026-12-27, #39 Clal 4152 / Migdal 2350): "קיים חריג מצב קודם; לא נמצא חריג מלידה" kept its "אין חריג למחלה
+        # מלידה" points - the none part of a mixed side is inferred from silence too.
+        g = apply_global_guardrails("base.congenital_preexisting_exclusions", new, d["_text"])
+        if g != new:
+            new, bad = g, inferred_denial(d["_text"])
+            if sh:
+                pts = [x for x in sh.get("pts") or [] if not bad(x)]
+                sh = {**sh, "pts": pts + [f"חריג מחלה מלידה / תורשתית: {GENERAL_TERMS_NOTE}"]}
+            return new, sh
     if not d.get("deducts", True) and claims_deduction(new):
         new = drop_segments(new, claims_deduction) or "הנספח אינו קובע ניכוי מתשלום אחר"
     excl = bool(_EXCL_TOPIC.search(topic or ""))
@@ -816,6 +911,7 @@ def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
         if not path or not path.exists():
             continue
         texts[d["id"]] = t = _pdf_text(path)
+        d["_text"] = t
         if defers_to_general_terms(t):
             d["gt"] = True
         elif subject_to_general_terms(t):
@@ -838,7 +934,7 @@ def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
             sh = qs.get(q)
             if not sh:
                 continue
-            pts = list(sh.get("pts") or [])
+            pts = [fix_bcc_spread(x, t) for x in sh.get("pts") or []]
             if q == "base.exclusions":
                 pts = [x for x in pts if not TERMINATION_ITEM.match(x)]
             if not d.get("deducts", True):
@@ -891,6 +987,8 @@ def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
                 pt["a"], pt["b"] = na, nb
                 changed = True
         n["pairs"] += changed
+    for d in docs:
+        d.pop("_text", None)
     return n
 
 

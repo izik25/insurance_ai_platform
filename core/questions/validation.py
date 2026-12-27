@@ -371,6 +371,11 @@ _DOC_DEDUCTIBLE_AMOUNT = re.compile(r"השתתפות\s+(?:ה)?עצמית[^.]{0,4
 _CONGENITAL_WORD = re.compile(r"מלידה|מולד|תורשת")
 _CONGENITAL_IN_DOC = re.compile(r"מלידה|מולד|תורשת|גנטי")
 _CONGENITAL_DENIED = re.compile(r"(?:אין|לא|אינ[הו]|אינם)[^.;]{0,40}(?:מלידה|מולד|תורשת)")
+# A congenital exclusion the PDF itself prints: the word within 80 characters of an exclusion word. "מום לב מולד" in a disease
+# definition (Menorah 903) is no congenital exclusion - an appendix under the General Terms that only defines it is still unknown.
+_CONGENITAL_EXCL_IN_DOC = re.compile(
+    r"(?:חריג|מוחרג|סייג|לא\s+(?:יכסה|תכסה|ישולם|ישולמו|יחול|תחול)|אינו\s+(?:כולל|מכסה)|אינה\s+(?:כוללת|מכסה)|לא\s+יהיה\s+זכאי)"
+    r"[^.;]{0,80}(?:מלידה|מולד|תורשת|גנטי)|(?:מלידה|מולד|תורשת|גנטי)[^.;]{0,80}(?:מוחרג|לא\s+(?:יכוסה|יכוסו|ישולם)|אינו\s+מכוסה)")
 # "אין [בנספח] חריג ... למצב רפואי קודם" - never "אין פירוט על הגבלת זמן לחריג מצב רפואי קודם" (Migdal 2350: the exclusion is there).
 _PREEXIST_DENIED = re.compile(
     r"(?:אין|לא|ללא)\s+(?:(?:ב)?(?:ה)?נספח\s+)?(?:קיים\s+|מוזכר\s+|אזכור\s+(?:ל)?)?(?:ה)?(?:חריג|סייג|החרגה)[^.;]{0,80}?מצב\s+(?:ה)?רפואי\s+(?:ה)?קודם")
@@ -451,13 +456,23 @@ def _line_reversed(text: str) -> str:
     return "\n".join(" ".join(line.split()[::-1]) for line in (text or "").split("\n"))
 
 
+# 1d. Client, 2026-12-27 (systemic QA, check 1): any reference to the General Terms - "תנאים כלליים", "כפוף לתנאים הכלליים",
+#     "חריגים כלליים" - in an appendix that does not hold them makes its unprinted general exclusions unknown (Ayalon 529 "בהתאם
+#     לתנאים הכלליים", Menorah 903 §7 "כל ההוראות בתנאים הכלליים ... יחולו", Clal 4055, Harel 481 ...), not only the "סייגים / חריגים
+#     ... תנאים כלליים" wording of 1c.
+_REFERS_GENERAL = re.compile(
+    r"(?<![א-ת])(?:ב|ל|ו|וב|ול)?(?:ה)?תנאים\s+(?:ה)?כללי?ים(?![א-ת])|(?<![א-ת])(?:ה)?חריגים\s+(?:ה)?כלליים(?![א-ת])"
+    r"|(?<![א-ת])(?:ה)?תנאי\s+(?:ה)?פוליסה\s+(?:ה)?כלליים")
+
+
 def subject_to_general_terms(document_text: str) -> bool:
     """The appendix is subject to general terms (their exclusions included) that the document does not hold."""
     text = document_text or ""
     if _HOLDS_GENERAL.search(text) or _HOLDS_GENERAL.search(_line_reversed(text)):
         return False
     flat = re.sub(r"\s+", " ", text)
-    return any(_INCORPORATES_GENERAL.search(t) for t in (flat, re.sub(r"\s+", " ", _line_reversed(text)), flat[::-1]))
+    variants = (flat, re.sub(r"\s+", " ", _line_reversed(text)), flat[::-1])
+    return any(_INCORPORATES_GENERAL.search(t) or _REFERS_GENERAL.search(t) for t in variants)
 
 
 # 1b. A deduction rule ("הפיצוי החלקי מנוכה מהתשלום המלא") the document never states (Clal 2670 §2.2 says "בנוסף").
@@ -563,6 +578,53 @@ def fix_consultation_cap(text: str, document_text: str) -> str:
     return _CONSULT_PER_YEAR.sub(sub, text)
 
 
+# 5b. Bullet boundaries, BCC vs SCC (client, 2026-12-27, systemic QA check 2; #7 Clal 2670, #29 Menorah 903, Direct 220/01,
+#     Hachshara 178): "אלא אם כן התפשטו" is printed under Squamous Cell Carcinoma only - "Basal Cell Carcinoma מוחרג אלא אם התפשט"
+#     moves SCC's carve-out onto BCC. Unless the document ties a spread condition to BCC itself, a BCC item loses it.
+_BCC = re.compile(r"BCC|Basal\s*Cell|בזאלי|תאי\s+בסיס", re.I)
+_SCC = re.compile(r"SCC|Squamous|קשקש", re.I)
+_SPREAD = re.compile(r"\s*,?\s*(?:אלא\s+אם(?:\s+כן)?|למעט\s+(?:אם|כאשר)|אם\s+לא|אך\s+מכוסה\s+אם|מכוסה\s+אם)[^;.,⁞\n]*?התפשט\S*(?:\s+(?:ל|אל)\S+(?:\s+\S+){0,3})?|\s*,?\s*(?:אם|כאשר)\s+התפשט\S*(?:\s+(?:ל|אל)\S+(?:\s+\S+){0,3})?")
+_SEG_BREAK = re.compile(r"[;⁞\n]|(?<=[.])\s|,(?=\s*(?:\d|[A-Za-z]{3,}|ו?(?:ה)?(?:SCC|BCC|מלנומ|Squam|Basal)))", re.I)
+
+
+def document_ties_spread_to_bcc(document_text: str) -> bool:
+    """The document prints a spread condition right after BCC (before SCC or the next numbered item)."""
+    flat = re.sub(r"\s+", " ", document_text or "")
+    for m in _BCC.finditer(flat):
+        seg = re.split(r"Squamous|SCC|קשקש|\d+\.\d+", flat[m.end():m.end() + 120], maxsplit=1, flags=re.I)[0]
+        if re.search(r"התפשט", seg):
+            return True
+    return False
+
+
+def fix_bcc_spread(text: str, document_text: str) -> str:
+    """'Basal Cell Carcinoma מוחרג אלא אם התפשט' -> 'Basal Cell Carcinoma מוחרג' when the carve-out is SCC's (see 5b)."""
+    if not text or not _BCC.search(text) or "התפשט" not in text or document_ties_spread_to_bcc(document_text):
+        return text
+    out, pos = [], 0
+    for m in list(_SEG_BREAK.finditer(text)) + [None]:
+        end = m.start() if m else len(text)
+        seg = text[pos:end]
+        if _BCC.search(seg) and not _SCC.search(seg) and "התפשט" in seg:
+            new = _SPREAD.sub("", seg).rstrip()
+            seg = new + "." if seg.rstrip().endswith(".") and not new.endswith(".") else new
+        out.append(seg + (text[m.start():m.end()] if m else ""))
+        pos = m.end() if m else len(text)
+    return "".join(out)
+
+
+def inferred_denial(document_text: str):
+    """1c: a predicate on one clause - "אין חריג מלידה / למצב רפואי קודם" where the PDF never prints that exclusion (it is in General
+    Terms the PDF does not hold). pre_only=True asks only about the pre-existing subject."""
+    flat = re.sub(r"\s+", " ", document_text or "")
+    both = " ".join((flat, flat[::-1], re.sub(r"\s+", " ", _line_reversed(document_text))))
+    cong, pre = not _CONGENITAL_EXCL_IN_DOC.search(both), not _PREEXIST_IN_DOC.search(both)
+
+    def bad(c: str, pre_only: bool = False) -> bool:
+        return bool((not pre_only and cong and _CONGENITAL_DENIED.search(c)) or pre and _PREEXIST_DENIED.search(c))
+    return bad
+
+
 def apply_global_guardrails(question_id: str, answer_text: str, document_text: str) -> str:
     """The client's global guardrails (2026-12-25) on one answer: general terms, invented deductions, termination events
     listed as exclusions, reinstatement written as renewal. Returns the text (empty when nothing is left)."""
@@ -580,12 +642,9 @@ def apply_global_guardrails(question_id: str, answer_text: str, document_text: s
             and subject_to_general_terms(document_text):
         # Own exclusions, but subject to general terms it does not hold (1c): "אין חריג מלידה / למצב רפואי קודם" where the PDF
         # never names the subject is inferred from silence (Phoenix 5282: "אין בנספח חריג ... למצב רפואי קודם", §4.3 -> general terms).
-        flat = re.sub(r"\s+", " ", document_text or "")
-        both = " ".join((flat, flat[::-1], re.sub(r"\s+", " ", _line_reversed(document_text))))
-        cong, pre = not _CONGENITAL_IN_DOC.search(both), not _PREEXIST_IN_DOC.search(both)
-        bad = lambda c: bool(cong and _CONGENITAL_DENIED.search(c) or pre and _PREEXIST_DENIED.search(c))  # noqa: E731
+        bad = inferred_denial(document_text)
         if any(bad(c) for line in text.split("\n") for c in _CLAUSE.findall(line)):
-            subject = "חריג מצב רפואי קודם / מחלה מלידה" if pre and _PREEXIST_DENIED.search(text) else "חריג מחלה מלידה / תורשתית"
+            subject = "חריג מצב רפואי קודם / מחלה מלידה" if bad(text, pre_only=True) else "חריג מחלה מלידה / תורשתית"
             text = _drop_clauses(_CONGENITAL_ASIDE.sub("", text), bad).rstrip(" ,;:")
             if text and text[-1] not in ".?!":
                 text += "."
@@ -600,6 +659,7 @@ def apply_global_guardrails(question_id: str, answer_text: str, document_text: s
             if text and text[-1] not in ".?!":
                 text += "."
     text = fix_consultation_cap(text, document_text)
+    text = fix_bcc_spread(text, document_text)
     if question_id == _RENEWAL_QUESTION and _RENEWS.search(text) and renewal_only_after_cancellation(document_text):
         text = re.sub(r"[ \t]{2,}", " ", _RENEWS.sub("", text)).strip(" ,;:\n")
         if "ביטול" not in text:

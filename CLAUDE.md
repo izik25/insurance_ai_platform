@@ -74,14 +74,36 @@ prompt rules and the code backstops in step when changing either.
     "אפשרות ביטול פוליסה" is procedural (a termination item).
     - Code: page `RESTRICT_PT` in `SKIP_PT.good`, `SURVIVAL_PT` in `SKIP_PT.bad`, `sideWinner` (both none → tie),
       `TERMINATION_PT` / `TERMINATION_ITEM` with the "אפשרות / זכות ל" prefix.
+15. **Systemic QA gate (client, 2026-12-27).** Every rule above holds on all 48 appendices, every view (all companies and each
+    company alone), not only on the reviewed pairs. `scripts/qa_all_48.py` renders all 411 views and checks them against each
+    PDF's own text (the pipeline's reading, OCR for scanned pages: `core/pdf_processing/page_text_cache.py`).
+    - "נזכר / כלול בנוסח המלא" only when the line's distinctive words stand together as whole words in one window of the PDF,
+      or in one sentence of the appendix's own answers (`core/matching/strict_words.py`). "טיפולים פסיכולוגיים" is never in
+      "נוירופסיכולוגיות". "כלול" needs a cover clause, outside an exclusion section. Only some of the words → neutral "לא מפורט
+      בנספח" (`d.fp`, `data-ment="part"`); none → "✗ אין". A parallel's status is of the selected appendix's own wording of the
+      line, the exact wording before its key. Export `line_status`, `d.ft/fm/fo/fp/fn` as indices into `DATA.lines`; page
+      `lineSt`, `wordsOf`, `stOf`.
+    - Never "✗ אין" on the core cover: death in a mortgage life appendix, critical-illness diagnosis, cancer in a CI document
+      (page `CORE_DEATH`, `CORE_CI`, `CORE_CANCER`).
+    - BCC never carries the SCC "אלא אם כן התפשטו" (`validation.fix_bcc_spread`). A mixed side of a gtr appendix ("קיים חריג
+      מצב קודם; לא נמצא חריג מלידה") drops its inferred "אין חריג מלידה" (`validation.inferred_denial`, export `_guard_side`).
+    - No green "אין השתתפות" against a deductible on ancillary services only (page `noGreenAncillaryDeductible`); no green
+      "✓ אין" when two parallels lack the same exclusion (`sharedLack`).
+    - Point-vs-point keeps the base period of "פרמטרים מרכזיים" (90 days, not only 365 / 180; page `withBase`). "תקרות" shows
+      no partial-payout rate ("סרטן מוקדם: 15%", "קרוהן: 20% מסכום הביטוח"; page `capText`, `PCT_RATE`).
 
 Rules 6–8 and the extension of rule 1 are in the "כללי פסיקה (לקוח, 25.12.2026, #4 / #17)" block of both prompts; rules
 9–11 in the "כללי פסיקה (לקוח, 26.12.2026, #21)" block; rules 12–14 in the "כללי פסיקה (לקוח, 27.12.2026, #47)" block.
 Manual DB fixes keep extra cited pages in `raw_response.pages`; the page shows them as additional page links.
 
-## Before deploying the review page
+## Before deploying the review page (and before every new batch)
 
 All must pass:
+- `$PY scripts/qa_all_48.py` → `ALL 48 PASS` (0 failures and 0 JS errors on all 48 appendices; about 5 minutes). It is the
+  systemic gate of rule 15. Run it after every data or page change, before any deploy and before starting a new batch. `--all`
+  prints every failure, `--only 3,7` runs some checks, and `--from-dump` re-checks a saved render. After a page data change,
+  re-run `$PY scripts/export_review_data.py frontend/public/review.html --ft-only ../../polydata-review/pdf` (about 10 minutes, no
+  DB, no OpenAI cost).
 - `$PY scripts/check_review_regressions.py frontend/public/review.html --pdf-dir ../../polydata-review/pdf` → `ALL PASS`.
   Check 15 covers guardrails 1–5 plus the #7 Clal 2670 and #40 Phoenix 9629 items; check 16 covers 6–8, the `gtr`
   extension and the #4 Ayalon 1346 / #17 Hachshara 532 items; check 17 covers 9–11 (the PDF "סוג הביטוח" field against the
