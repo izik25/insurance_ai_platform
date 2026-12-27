@@ -59,9 +59,24 @@ prompt rules and the code backstops in step when changing either.
 11. **Consultation caps per consultation.** "3 התייעצויות בשנה, עד 1,500 ₪ להתייעצות" – count per year and amount per
     consultation; never "1,500 ₪ להתייעצות בשנה" or "עד 1,500 ₪ בשנה" when the PDF caps each consultation.
     - Code: `core/questions/validation.py` `consultation_cap`, `fix_consultation_cap` (in `apply_global_guardrails`).
+12. **More synonyms (#47).** "איבוד לדעת" / "איבוד דעת" = "התאבדות" / "פגיעה עצמית"; "סרטן חוזר" = "סרטן שני" / "גידול ממאיר
+    נוסף"; "צנתור כלילי טיפולי" = "מקרה ביטוח מיוחד" when it names catheterization; "לאחר תום תקופת הביטוח" is held by "לפני
+    מועד תחילת תקופת הביטוח, או לאחר תום תקופת הביטוח". Never "✓ אין חריג כזה" or "✗ אין" when the other side holds the synonym.
+    - Code: export `_SELF_KILL`, `_RECUR_CANCER` in `_synonyms`, `_BAD_CAUSES["suicide"/"after_end"]`, `_GOOD_CONCEPTS` /
+      `_FullText.good_concept`, `_BUNDLE` / `_FullText.bundle_part`; page `SYN_PHRASES`, `CONCEPT["@recur"]`, `STRONG`,
+      `BUNDLE` in `hasPoint`; `NOT_IN_DOC` no longer fires on "מחלות שאינן מפורטות".
+13. **Never cite a Table of Contents page.** A citation on a "תוכן עניינים" page moves to the page that holds the clause
+    (quote coverage), else no page. #47 AIG Extra Care: cover / conditions p.10–14, renewal p.18, never p.2.
+    - Code: `core/questions/evidence_page.py` `is_toc_page`, `toc_pages`, `off_toc_page` (in `checked_page`).
+14. **Disease-list completeness and strict green.** A numbered disease list is copied with every item, exact names and the
+    same count (#47: 48 items incl. זאבת (לופוס), "לב-ריאות" not "כבד-לב", "צנתור כלילי טיפולי"). A restriction ("ערמונית רק
+    אחרי כריתה מלאה") is never green; "אין" on both sides (e.g. no age reduction of the sum) is a tie, never green;
+    "אפשרות ביטול פוליסה" is procedural (a termination item).
+    - Code: page `RESTRICT_PT` in `SKIP_PT.good`, `SURVIVAL_PT` in `SKIP_PT.bad`, `sideWinner` (both none → tie),
+      `TERMINATION_PT` / `TERMINATION_ITEM` with the "אפשרות / זכות ל" prefix.
 
 Rules 6–8 and the extension of rule 1 are in the "כללי פסיקה (לקוח, 25.12.2026, #4 / #17)" block of both prompts; rules
-9–11 in the "כללי פסיקה (לקוח, 26.12.2026, #21)" block.
+9–11 in the "כללי פסיקה (לקוח, 26.12.2026, #21)" block; rules 12–14 in the "כללי פסיקה (לקוח, 27.12.2026, #47)" block.
 Manual DB fixes keep extra cited pages in `raw_response.pages`; the page shows them as additional page links.
 
 ## Before deploying the review page
@@ -71,7 +86,9 @@ All must pass:
   Check 15 covers guardrails 1–5 plus the #7 Clal 2670 and #40 Phoenix 9629 items; check 16 covers 6–8, the `gtr`
   extension and the #4 Ayalon 1346 / #17 Hachshara 532 items; check 17 covers 9–11 (the PDF "סוג הביטוח" field against the
   tag, no green beside a layer line, no "בשניהם משלים" across tiers, no "₪ להתייעצות בשנה") and the #21 Harel 462 items;
-  check 14 has the bariatric and security-body subjects. `ALL_FAILS=1` prints every failure.
+  check 14 has the bariatric, security-body, self-harm, recurrent-cancer, after-end and lupus subjects; check 18 covers
+  12–14 (no cited TOC page in the PDFs, no green on a restriction, a shared none or the cancellation option) and the #47
+  AIG Extra Care items (48 diseases, citations p.10 / p.18, 180-day events rule, the per-company views). `ALL_FAILS=1` prints every failure.
 - `$PY scripts/check_pair_consistency.py frontend/public/review.html` → `{} pairs: 0`.
 - `$PY -m pytest -q`.
 

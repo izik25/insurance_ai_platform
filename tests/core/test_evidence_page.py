@@ -81,3 +81,27 @@ def test_fact_page_only_for_period_questions_and_with_an_answer() -> None:
 def test_fact_page_keeps_a_page_that_prints_the_figure() -> None:
     pages = [FACT_PAGES[0] + " תקופת האכשרה לכיסוי השתלות וטיפולים מיוחדים מחוץ לישראל תהיה 90 יום", *FACT_PAGES[1:]]
     assert checked_page(1, FACT_QUOTE, pages, "אכשרה 90 ימים", "base.qualifying_period_details") == 1
+
+
+# ---------- TOC pages are never cited (client, 2026-12-27, #47 AIG Extra Care p.2) ----------
+from core.questions.evidence_page import is_toc_page, off_toc_page  # noqa: E402
+
+TOC_PAGES = [
+    "פוליסה לביטוח מחלות קשות",
+    "תוכן עניינים פרק א הגדרות 3 פרק ב מקרי הביטוח 4 פרק ג תגמולי הביטוח 10 פרק ד חריגים 14 חידוש 18",
+    "פרק ג תגמולי הביטוח החברה תשלם את מלוא סכום הביטוח בקרות מקרה ביטוח בכפוף לתקופה של 180 ימים",
+]
+
+
+def test_toc_page_detected() -> None:
+    assert is_toc_page(TOC_PAGES[1])
+    assert is_toc_page("Table of Contents")
+    assert not is_toc_page(TOC_PAGES[2])
+
+
+def test_toc_citation_moves_to_clause_page() -> None:
+    quote = "החברה תשלם את מלוא סכום הביטוח בקרות מקרה ביטוח"
+    assert off_toc_page(2, quote, TOC_PAGES) == 3
+    assert checked_page(2, quote, TOC_PAGES) == 3
+    # a quote found nowhere else gives no page rather than the TOC
+    assert checked_page(2, "נוסח שלא מופיע בשום עמוד אחר כלל", TOC_PAGES) is None

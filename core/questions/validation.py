@@ -489,7 +489,7 @@ def document_deducts(document_text: str) -> bool:
 # 3. Cancellation / termination events are not exclusions (Phoenix 9629: non-payment, cancellation, loan payoff were listed
 #    as exclusions and lined up against the other side's suicide exclusion).
 TERMINATION_ITEM = re.compile(
-    r"^\s*(?:\d{1,2}[.)]\s*)?(?:ה)?(?:אי[- ]תשלום|ביטול\s+(?:ה)?(?:פוליסה|ביטוח|חוזה|כיסוי)|(?:פירעון|פרעון)\s+(?:מלא\s+(?:של\s+)?)?(?:ה)?הלוואה"
+    r"^\s*(?:\d{1,2}[.)]\s*)?(?:(?:אפשרות|זכות)\s+(?:ל)?)?(?:ה)?(?:אי[- ]תשלום|ביטול\s+(?:ה)?(?:פוליסה|ביטוח|חוזה|כיסוי)|(?:פירעון|פרעון)\s+(?:מלא\s+(?:של\s+)?)?(?:ה)?הלוואה"
     r"|סיום\s+(?:תוקף\s+)?(?:ה)?(?:פוליסה|ביטוח|כיסוי)|תום\s+תקופת\s+(?:ה)?ביטוח|הגעת\s+(?:ה)?מבוטח\s+לגיל|תשלום\s+מלוא\s+סכום)")
 _EXCLUSION_QUESTION = "base.exclusions"
 # 3b. "הפוליסה מתחדשת" when the only renewal the document has is reinstating a cancelled policy (Phoenix 9629 §7).

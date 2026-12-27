@@ -104,3 +104,33 @@ def test_security_body_service_is_military_activity() -> None:
     # the administrative notice "בעת שירות צבאי ... כפוף להנחיות הצבא" is no military exclusion
     clal = _FullText(["ניצול הזכויות כפוף, בעת שירות צבאי (סדיר, מילואים או קבע), להוראות ולהנחיות של הצבא"])
     assert clal.holds("חריג שירות בגוף ביטחוני או משטרתי", True, "bad") is None
+
+
+# ---------- global guardrails (client, 2026-12-27, #47 AIG Extra Care) ----------
+def test_self_harm_synonyms_are_held() -> None:
+    # Harel §8.5 / Phoenix §4.3.5 "איבוד לדעת" opposite AIG's "התאבדות": never "✓ אין חריג כזה".
+    ft = _FullText(["החברה לא תשלם בגין מקרה ביטוח שנגרם עקב איבוד לדעת או ניסיון לכך"])
+    assert ft.holds("התאבדות או ניסיון התאבדות", False, "bad") == 1
+    assert _FullText(["איבוד דעת"]).holds("פגיעה עצמית מכוונת והתאבדות", False, "bad") == 1
+
+
+def test_after_end_of_period_is_held() -> None:
+    # Harel §8.10 "לפני מועד תחילת תקופת הביטוח, או לאחר תום תקופת הביטוח".
+    ft = _FullText(["מקרה ביטוח שאירע לפני מועד תחילת תקופת הביטוח, או לאחר תום תקופת הביטוח"])
+    assert ft.holds("מקרה לאחר תום תקופת הביטוח", False, "bad") == 1
+
+
+def test_recurrent_cancer_concept_is_held() -> None:
+    # Hachshara 178 §1.4: "סרטן שני" after 60 months = AIG "סרטן חוזר".
+    ft = _FullText(["", "1.4 גידול ממאיר נוסף שאובחן לאחר 60 חודשים מהאבחנה הראשונה"])
+    assert ft.good_concept("סרטן חוזר אחרי 5 שנים") == 2
+    # inside an exclusion section it is no cover
+    exc = _FullText(["מקרה הביטוח אינו כולל: סרטן חוזר"])
+    assert exc.good_concept("סרטן חוזר אחרי 5 שנים") is None
+
+
+def test_named_bundle_part_is_held() -> None:
+    # Menorah 903 "מקרה ביטוח מיוחד: ... צנתור כלילי טיפולי" opposite AIG §22 "צנתור כלילי טיפולי".
+    ft = _FullText(["22. צנתור כלילי טיפולי - ביצוע צנתור לפתיחת חסימה בעורק כלילי"])
+    assert ft.bundle_part("מקרה ביטוח מיוחד: מפרצת מוחית, צנתור כלילי טיפולי", False) == 1
+    assert ft.bundle_part("צנתור כלילי טיפולי", False) is None

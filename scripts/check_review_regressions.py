@@ -29,6 +29,10 @@ Loads the page in Chromium (the review API stubbed), renders every listed append
      (#27 Menorah 709: surgeon fee, consumables, implants, tests in Ayalon 1329 / Clal 4055 / Direct 202/01 / Migdal / Phoenix 6784);
      the top "חריגים" row of #27 shows all its exclusions; Direct 62/03's loan-balance limit is the lender's share only, not a cap;
      no surgery appendix calls a consultation "פיצוי" (every PDF reimburses it up to a cap); Direct 216/02's diabetes cap cites page 3.
+ 18. Global guardrails (2026-12-27, client #47 AIG Extra Care): no citation on a Table of Contents page; a restriction line ("רק
+     אחרי ...") is never green; an "אין" a compared parallel shares (no age reduction) is never green; the cancellation option is never
+     green; synonyms (איבוד לדעת = התאבדות, סרטן חוזר = סרטן שני, לאחר תום תקופת הביטוח, lupus) are check 14 subjects; and every #47 item
+     (48 diseases, citations p.10 / p.18, 180-day spacing, lupus / suicide / after-end / recurrent cancer / catheterization lines).
  14. Normalized full-text matching (2026-12-25), every appendix against all companies and against each one alone: no list line
      shows "✓ אין ..." / "✗ אין" in a column whose own PDF names the line's subject (independent patterns over the PDF text -
      breast CIS, Gleason, angiography, suicide / self-harm, terror, riots, nuclear fission / fusion, radiation ...; #23 Harel 541 vs
@@ -57,7 +61,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from core.questions.evidence_page import fact_page, moved_page  # noqa: E402
+from core.questions.evidence_page import fact_page, moved_page, toc_pages  # noqa: E402
 DEFAULT_PAGE = ROOT / "frontend" / "public" / "review.html"
 DEFAULT_PDFS = ROOT.parent.parent / "polydata-review" / "pdf"
 
@@ -352,7 +356,13 @@ SUBJECTS = {
     "ionizing": (r"קרינה מיי?ננת", r"קרינה ה?מיי?ננת"),
     "nuclear_waste": (r"פסולת גרעינית", r"פסולת ה?גרעינית"),
     "nonconv": (r"(לא|בלתי) קונבנציונ", r"(לא|בלתי) קונבנציונ"),
-    "suicide": (r"התאבד", r"התאבד"),
+    # client #47 (2026-12-27): "איבוד לדעת" / "איבוד דעת" = suicide (AIG Extra Care §5 p.14 vs Hachshara 178, Harel 466 §8.5, Phoenix 5282
+    # §4.3.5); "סרטן חוזר" = "סרטן שני" = "גידול ממאיר נוסף" (Hachshara 178 §1.4); "לאחר תום תקופת הביטוח" (Harel 466 §8.10); lupus
+    "suicide": (r"התאבד|א(י)?בוד (ל)?(ה)?דעת", r"התאבד|(?<![א-ת])[ובלהמ]?א(י)?בוד (ל)?(ה)?דעת"),
+    "recur_cancer": (r"סרטן (ה)?(חוזר|שני)|גידול (ה)?ממאיר (ה)?(נוסף|חוזר|שני)|הישנות (ה)?סרטן",
+                     r"סרטן (ה)?(חוזר|שני)(?![א-ת])|גידול (ה)?ממאיר (ה)?(נוסף|חוזר|שני)|הישנות (של )?(ה)?(סרטן|מחלת)"),
+    "after_end": (r"(ל)?אחר(י)? תום תקופת (ה)?ביטוח", r"(?<![א-ת])[ו]?(ל)?אחר(י)? תום תקופת (ה)?ביטוח"),
+    "lupus": (r"זאבת|לופוס", r"זאבת|לופוס|(?i:lupus)"),
     "selfharm": (r"פגיעה עצמית|חבלה עצמית|פציעה עצמית|חבלה במתכוון|פגיעה מכוונת",
                  r"פגיעה עצמית|חבלה עצמית|פציעה עצמית|חבלה במתכוון|פגיעה מכוונת|עצמית במתכוון|עצמית מכוונת"),
     "gleason": (r"(?i)gleason|גליסון", r"(?i)gleason|גליסון"),
@@ -680,6 +690,98 @@ JS_TIER26 = r"""
 }
 """
 
+
+# Check 18: global guardrails of 2026-12-27 (client, #47 AIG Extra Care d3.pdf). Written apart from the page's rules.
+def toc_citations(data: dict, pdf_dir: Path | None) -> list[str]:
+    """No citation (main or extra page) on a Table of Contents page (core.questions.evidence_page.is_toc_page)."""
+    if not pdf_dir:
+        return []
+    bad = []
+    for d in data["docs"]:
+        path = pdf_dir / d["pdf"].split("/")[-1]
+        if not path.exists():
+            continue
+        toc = toc_pages([p.get_text() for p in fitz.open(path)])
+        for q, a in d["qa"].items():
+            for pg in [a[3], *(a[4] if len(a) > 4 else [])]:
+                if pg in toc and a[0] in ("FOUND", "AMBIGUOUS"):
+                    bad.append(f"{d['co']} {d['num']} {q}: cites page {pg}, a Table of Contents page")
+    return bad
+
+
+AIG47_DISEASES = [
+    "מחלת כבד סופנית", "אי ספיקת כבד פולמיננטית", "לב-ריאות", "פגיעה מוחית כתוצאה מתאונה", "תרדמת", "אטרופיה רב מערכתית",
+    "סוכרת נעורים", "מצב וגטטיבי מתמשך", "דיסטרופיה שרירית", "מחלת דוויק", "מחלת יעקוב קרויצפלד", "נמק של חוט השדרה", "זאבת (לופוס)",
+    "פסצאיטיס נימקית נקרוטית", "עמילואידוזיס ראשונית", "אוטם חריף בשריר הלב", "ניתוח לב פתוח", "ניתוח אבי העורקים", "ניתוח מעקפי לב",
+    "קרדיומיופטיה", "דום לב עם השתלה של דפיברילטור", "צנתור כלילי טיפולי", "שבץ מוחי", "דלקת חיידקית של קרום המוח", "דלקת מוח",
+    "טרשת נפוצה", "ניוון שרירים מסוג ALS", "פרקינסון", "תשישות נפש", "סרטן", "אי ספיקת כליות סופנית", "מחלת ריאות חסימתית כרונית",
+    "השתלת מוח עצמות", "איבוד גפיים", "אובדן דיבור", "אנמיה אפלסטית חמורה", "גידול שפיר של המוח", "חירשות", "יתר לחץ דם ריאתי ראשוני",
+    "כוויות קשות", "עיוורון", "צפדת", "פוליו", "טיפול נמרץ הדורש הנשמה מלאכותית", "כריתת ריאה שלמה", "גידול שפיר בחוט השדרה",
+    "שיתוק (פרפלגיה, קוודריפלגיה)", "הפטיטיס"]
+
+
+JS_GUARD27 = r"""
+([diseases]) => {
+  const bad = [];
+  const clean = td => { const c = td.cloneNode(true); c.querySelectorAll(".pg, details, .qa-only").forEach(x => x.remove()); return c.textContent.replace(/\s+/g, " ").trim(); };
+  const view = (d, cos, test) => { showCompare(d, cos); const ov = document.getElementById("compare").querySelectorAll("article.panel")[1]; if (!ov) return;
+    const heads = ["sel", ...cos], left = heads.map(() => 0); let label = "";
+    [...ov.querySelectorAll("table.sum tr")].slice(1).forEach(tr => {
+      if (tr.classList.contains("grp")) return; const th = tr.querySelector("th[scope=row]"); if (th) label = th.textContent;
+      const row = []; let col = 0;
+      [...tr.querySelectorAll("td")].forEach(x => { while (col < heads.length && left[col] > 0) col++; const rs = Number(x.getAttribute("rowspan") || 1); if (rs > 1) left[col] = rs; row.push({ k: col, td: x, t: clean(x) }); col++; });
+      left.forEach((v, k) => { if (v > 0) left[k] = v - 1; });
+      test(label, row, tr);
+    }); };
+  const green = x => x.td.classList.contains("adv") || !!x.td.querySelector(".plus");
+  const NONE = t => { const u = t.replace(/^מתוך הנספח \(לא הושווה ישירות\):\s*/, "").replace(/^[^:]{2,60}:\s*/, "").trim();
+    return u.length <= 45 && /^(אין|לא|ללא)(\s|$)/.test(u) && !/^לא\s+(נמצא|מוזכר|ידוע|מפורט|צוין|הושווה)/.test(u); };
+  const GOOD_ROWS = /^(מה מכוסה|אירועים מכוסים|הרחבות|סרטן מוקדם|מקרים שבהם חריג לא חל)/;
+  for (const d of ORDER) {
+    const cos = sortCos(d, Object.keys(COS).filter(c => c !== d.coId && findOutcome(d, c))); if (!cos.length) continue;
+    for (const cs of [cos, ...cos.map(c => [c])]) view(d, cs, (label, row, tr) => {
+      const who = `#${d.no} (${cs.length > 1 ? "all" : COS[cs[0]]}) "${label}"`;
+      /* 3. a restriction ("ערמונית רק אחרי כריתה מלאה") is never an advantage */
+      if (tr.classList.contains("sub") && GOOD_ROWS.test(label)) row.forEach(x => { if (/(^|\s)רק\s/.test(x.t) && green(x)) bad.push(`${who} col ${x.k}: green on the restriction "${x.t.slice(0, 50)}"`); });
+      /* 3. "אין" that a compared parallel shares is never green (no age reduction on both sides) */
+      if (!tr.classList.contains("sub") && /הפחת|השתתפות|חריג|סייג/.test(label)) { const c0 = row.find(x => x.k === 0);
+        if (c0 && c0.td.classList.contains("adv") && NONE(c0.t) && row.some(x => x.k > 0 && NONE(x.t))) bad.push(`${who}: green on "${c0.t.slice(0, 40)}" though a parallel has none too`); }
+      /* the option to cancel is procedural: never green either way */
+      if (tr.classList.contains("sub") && row.some(x => /(אפשרות|זכות) (ל)?ביטול/.test(x.t))) row.forEach(x => { if (green(x)) bad.push(`${who} col ${x.k}: green beside the cancellation option`); });
+    });
+  }
+  /* #47 AIG Extra Care (d3.pdf) */
+  const a = ORDER.find(x => x.no === 47);
+  if (!a || a.num !== "AIG-EXTRACARE-2023.08") { bad.push("#47 is not AIG Extra Care"); return bad; }
+  const A = q => (a.qa[q] && a.qa[q][1]) || "", P = q => a.qa[q] && a.qa[q][3];
+  const list = A("critical_illness.full_event_list");
+  diseases.forEach(n => { if (!list.includes(n)) bad.push(`#47 disease list: "${n}" missing (ch. ב' p.4-9, 48 items)`); });
+  if (/כבד-לב/.test(list + A("base.covered_events"))) bad.push('#47: "כבד-לב" (§3 p.4 lists לב-ריאות)');
+  if (/(^|[,:]\s*)טיפולי כלילי/.test(list)) bad.push('#47: "טיפולי כלילי" (§22 p.6-7 "צנתור כלילי טיפולי")');
+  if (!/איבוד לדעת/.test(A("base.exclusions"))) bad.push('#47 exclusions: "איבוד לדעת" as printed (ch. ד\' §5 p.14)');
+  if (a.qa["base.events_limit"][0] !== "FOUND" || !/180/.test(A("base.events_limit"))) bad.push("#47 events_limit: 180-day spacing and group limits (ch. ג' §1.2-1.3 p.10-11)");
+  [["base.covered_scope", 10], ["base.cap_exists", 10], ["base.insurance_amount_details", 10], ["base.insurance_amount_exists", 10], ["base.limitations", 10],
+   ["base.policy_term_renewal", 18], ["base.events_limit", 10]].forEach(([q, pg]) => { if (P(q) !== pg) bad.push(`#47 ${q}: cited p.${P(q)}, expected p.${pg}`); });
+  const one = (co, test) => { if (!findOutcome(a, co)) { bad.push(`#47: no parallel at ${COS[co]}`); return; } view(a, [co], (label, row, tr) => { const c0 = row.find(x => x.k === 0), c1 = row.find(x => x.k === 1); if (c0 && c1) test(label, c0, c1, tr); }); };
+  const sub = (co, rx, test) => one(co, (label, c0, c1, tr) => { if (tr.classList.contains("sub") && (rx.test(c0.t) || rx.test(c1.t))) test(label, c0, c1); });
+  ["ayalon", "directinsurance", "migdal", "phoenix"].forEach(co => sub(co, /זאבת|לופוס/, (l, c0, c1) => {
+    if (/^✗ אין/.test(c0.t)) bad.push(`#47 vs ${COS[co]} "${l}": AIG "✗ אין" on lupus (§13 p.5)`);
+    if (co === "directinsurance" && green(c1)) bad.push(`#47 vs Direct "${l}": Direct green on lupus`); }));
+  ["hachshara", "harel", "migdal", "phoenix"].forEach(co => sub(co, /התאבד|איבוד (ל)?דעת/, (l, c0, c1) => {
+    [c0, c1].forEach(x => { if (/^✓ אין|^לא מפורט בנספח/.test(x.t)) bad.push(`#47 vs ${COS[co]} "${l}": "${x.t.slice(0, 25)}" on suicide`); }); }));
+  sub("harel", /תום תקופת/, (l, c0, c1) => { if (/^✓ אין/.test(c1.t)) bad.push(`#47 vs Harel "${l}": "✓ אין" on after the end of the period (§8.10 p.5)`); });
+  sub("hachshara", /סרטן (חוזר|שני)/, (l, c0, c1) => { if (/^✗ אין/.test(c1.t)) bad.push(`#47 vs Hachshara "${l}": "✗ אין" on recurrent cancer (§1.4, after 60 months)`); });
+  sub("menorah", /צנתור|מקרה ביטוח מיוחד/, (l, c0, c1) => { if (/^✗ אין/.test(c0.t)) bad.push(`#47 vs Menorah "${l}": AIG "✗ אין" on catheterization (§22 p.6-7)`); if (green(c1)) bad.push(`#47 vs Menorah "${l}": Menorah green on catheterization`); });
+  sub("clal", /ערמונית רק/, (l, c0, c1) => { if (green(c0)) bad.push(`#47 vs Clal "${l}": AIG green on the prostate restriction`); if (/^✗ אין/.test(c1.t)) bad.push(`#47 vs Clal "${l}": Clal "✗ אין" (§2.3.2 p.11 Gleason 6)`); });
+  sub("hachshara", /ביטול/, (l, c0, c1) => { if (green(c0) || green(c1)) bad.push(`#47 vs Hachshara "${l}": green on the cancellation option`); });
+  ["directinsurance", "menorah"].forEach(co => one(co, (l, c0) => { if (/הפחתת סכום/.test(l) && c0.td.classList.contains("adv")) bad.push(`#47 vs ${COS[co]} "${l}": AIG green on no age reduction (both have none)`); }));
+  const all = sortCos(a, Object.keys(COS).filter(c => c !== a.coId && findOutcome(a, c)));
+  view(a, all, (l, row) => { const c0 = row.find(x => x.k === 0); if (/הפחתת סכום/.test(l) && c0 && c0.td.classList.contains("adv")) bad.push(`#47 (all) "${l}": AIG green on no age reduction`);
+    if (/^מספר אירועים וזמן ביניהם/.test(l) && c0 && /לא נמצא/.test(c0.t)) bad.push('#47 "מספר אירועים וזמן ביניהם": "לא נמצא בנספח"'); });
+  return bad;
+}
+"""
+
 def open_page(p, html: str):
     browser = p.chromium.launch()
     page = browser.new_page()
@@ -789,6 +891,8 @@ def main() -> int:
         fails["16 verdict guardrails 2026-12-25 (synonyms, procedural never green, general terms, waiting gap, #4 / #17)"] = page.evaluate(JS_VERDICT26)
         fails["17 tier & synonym guardrails 2026-12-26 (SHABAN layer, bariatric / security-body synonyms, consultation cap, #21)"] = (
             tier_fields(data, args.pdf_dir if args.pdf_dir.exists() else None) + page.evaluate(JS_TIER26))
+        fails["18 global guardrails 2026-12-27 (TOC citations, synonyms, restriction / shared none never green, #47)"] = (
+            toc_citations(data, args.pdf_dir if args.pdf_dir.exists() else None) + page.evaluate(JS_GUARD27, [AIG47_DISEASES]))
         fails["page errors"] = r["errors"] + errors
         aig = next(d for d in docs if d["num"] == "AIG-SURGERY-IL-SHABAN-DEDUCTIBLE-2023.09")
         if aig["fpFull"].get("qualifying_period_days") != 90:

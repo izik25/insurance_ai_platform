@@ -300,8 +300,20 @@ _EARLY_CTX = re.compile(r"^[ובהלמש]{0,2}(?:שד|ערמונית|סרטן|ה
 _STOMACH_STAPLING = re.compile(r"(קיצור\s+(?:ה)?קיבה)")
 
 
+# Client, 2026-12-27 (#47 AIG Extra Care): "איבוד לדעת" / "איבוד דעת" is suicide (Hachshara 178 p.11, Harel 466 §8.5, Phoenix 5282
+# §4.3.5 write "התאבדות"); a recurrent cancer = a second cancer = another malignant tumour (Hachshara 178 §1.4 covers "סרטן שני" after
+# 60 months, AIG §3 "סרטן חוזר" after 5 years). The concept word is added to the phrase, in points and PDFs alike: "התאבדות" for the
+# first, the token "recurcancer" for the second (the page's SYN_PHRASES add the same).
+_SELF_KILL = re.compile(r"((?<![\u05D0-\u05EA])[ובלהמש]{0,2}א(?:י)?בוד\s+(?:ל)?(?:ה)?דעת)")
+_RECUR_CANCER = re.compile(
+    r"((?<![\u05D0-\u05EA])[ובלהמש]{0,2}(?:סרטן\s+(?:ה)?(?:חוזר|שני|נוסף)|גידול\s+(?:ה)?ממאיר\s+(?:ה)?(?:נוסף|חוזר|שני)"
+    r"|מחלת\s+(?:ה)?סרטן\s+(?:ה)?(?:נוספת|חוזרת|השנייה|שנייה|השניה|שניה)|הישנות\s+(?:של\s+)?(?:ה)?(?:סרטן|מחלת\s+(?:ה)?סרטן|גידול)))")
+
+
 def _synonyms(text: str, point: bool = False) -> str:
     text = _STOMACH_STAPLING.sub(r"\1 בריאטרי", text)
+    text = _SELF_KILL.sub(r"\1 התאבדות", text)
+    text = _RECUR_CANCER.sub(r"\1 recurcancer", text)
     if point:
         return _POINT_DEMENTIA.sub("דמנציה", text)
     return _PDF_DEMENTIA_REV.sub(r"היצנמד \1", _PDF_DEMENTIA.sub(r"\1 דמנציה", text))
@@ -326,7 +338,11 @@ _NO_HE_PREFIX = {"@riot"}
 # window - Migdal 2150 p.3 lists them in one long sentence, Ayalon 1346 has "פעולת איבה" on p.7). Over the words joined by
 # single spaces, after _drop_nuclear_war; never a war word ("חומר גרעיני מלחמתי" is nuclear material).
 _BAD_CAUSES = {k: re.compile(v) for k, v in {
-    "suicide": r"(?<!\S)[ובלהמשכ]{0,2}התאבד\S*",
+    "suicide": r"(?<!\S)[ובלהמשכ]{0,2}התאבד\S*|(?<!\S)[ובלהמשכ]{0,2}א(י)?בוד (ל)?(ה)?דעת(?!\S)",  # "איבוד לדעת" (2026-12-27, #47)
+    # "לאחר תום תקופת הביטוח" is held by "לפני מועד תחילת תקופת הביטוח, או לאחר תום תקופת הביטוח" (client, 2026-12-27, #47: Harel
+    # 466 §8.10 p.5 was "✓ אין חריג כזה" opposite AIG's "מקרה ביטוח לאחר תום תקופת הביטוח"). Only "לאחר / אחרי תום": "בתום" is the
+    # end of cover, not this exclusion.
+    "after_end": r"(?<!\S)[ו]?(ל)?(אחר|אחרי) תום תקופת (ה)?ביטוח(?!\S)",
     "selfharm": r"(?<!\S)[ובלהמשכ]{0,2}(פגיעה|חבלה|פציעה) [ה]?עצמית|(?<!\S)עצמית (במתכוון|מכוונת)",
     "terror": r"(?<!\S)[ובלהמשכ]{0,2}(טרור|איבה|חבלנות|חבלני\S*)(?!\S)",
     "riot": r"(?<!\S)[ובלמשכ]{0,2}(פרעות|מהומות|מהומה|התפרעות|התפרעויות)(?!\S)",
@@ -359,6 +375,8 @@ _CARVE_CAUSES = {k: re.compile(v) for k, v in {
 # 2670 p.4 "גידול ממאיר בערמונית ... עד לGleason Score"): a point holding the trigger keys is mentioned in a PDF holding every
 # key group within _NEAR words. A mention only (d.fm, "נזכר בנוסח המלא") - the same words sit in the cancer definition's
 # exclusions (Phoenix 5630 p.1, AIG p.4) as in an early-cancer cover (Direct 220/01 §3.2.2.2).
+_GOOD_CONCEPTS = {"recurcancer"}
+_BUNDLE = re.compile(r"^\s*(?:ה)?(?:מקרה|מקרי)\s+(?:ה)?ביטוח\s+(?:ה)?(?:מיוחד|מיוחדים)\S*\s*[:\-–]\s*(.+)$")
 _NEAR = 40
 _COMMON = {"של", "את", "על", "או", "לא", "כל", "עם", "אם", "הביטוח", "המבוטח", "ביטוח", "פוליסה", "הפוליסה", "סעיף", "לפי"}
 _NEAR_TERMS = (({"@gleason"}, (("@gleason",), ("ערמו",))), ({"@cis", "שד"}, (("@cis",), ("שד",))))
@@ -562,6 +580,29 @@ class _FullText:
                 return pg, figs <= self.page_words.get(pg, set())
         return None
 
+    def good_concept(self, p: str) -> int | None:
+        """A cover point naming a cover concept (_GOOD_CONCEPTS: a recurrent / second cancer) is held where this PDF names that
+        concept outside an exclusion section (client, 2026-12-27, #47: Hachshara 178 §1.4 "סרטן שני" after 60 months showed "✗ אין"
+        opposite AIG's "סרטן חוזר אחרי 5 שנים")."""
+        words = set(_WORD.findall(_synonyms(p, point=True).lower()))
+        for c in _GOOD_CONCEPTS & words:
+            pos = [i for i in self.at.get(c[:4], []) if self.toks[i] == c and not self.excl[i]]
+            if pos:
+                return self.page[pos[0]]
+        return None
+
+    def bundle_part(self, p: str, surgeries: bool) -> int | None:
+        """A named bundle of covers ("מקרה ביטוח מיוחד: מפרצת מוחית, הוצאת גלגל עין, צנתור כלילי טיפולי") is mentioned where this PDF
+        holds one of its items (client, 2026-12-27, #47: Menorah 903 calls therapeutic catheterization a "מקרה ביטוח מיוחד"; AIG
+        Extra Care §22 covers it as a full claim - never "✗ אין" there)."""
+        m = _BUNDLE.match(p)
+        if not m:
+            return None
+        for part in _PARTS.split(m.group(1)):
+            if len(_item_words(part)) >= 2 and (pg := self._holds(part, surgeries, "good", strict=True)) is not None:
+                return pg
+        return None
+
     def _excl_context(self, start: int) -> bool:
         before = self.toks[max(0, start - _EXCL_CTX):start]
         for k, t in enumerate(before):
@@ -676,6 +717,8 @@ def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
                         # "שכר מנתח" (client, 2026-12-26, #21: Migdal 2360 §3.1.2 showed "✗ אין").
                         look = _DEDUCT_TAIL.sub("", p) if kind == "good" else p
                         pg = full.holds(look or p, surg, kind, strict=kind == "good" and q != "base.covered_scope", cover=cover)
+                        if pg is None and kind == "good":
+                            pg = full.good_concept(p) or full.bundle_part(p, surg)
                         carve = full.carve_out(p) if q == "base.exceptions_to_exceptions" and pg is None else None
                         if carve is not None:
                             (found if carve[1] else weak)[p] = carve[0]

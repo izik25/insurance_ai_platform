@@ -125,15 +125,48 @@ def fact_page(page: int, answer: str | None, quote: str | None, page_texts: list
     return found.pop() if len(found) == 1 else None
 
 
+# Client, 2026-12-27 (#47 AIG Extra Care, d3.pdf): a Table of Contents page is never a clause citation. PDF page 2 there is
+# "תוכן הפוליסה" (chapter names with page ranges); "מה מכוסה", caps and the insured amount cited it, though the cover is in
+# chapter ג' on pages 10-14 and renewal in §13 on page 18. A page whose text holds a TOC heading is a TOC page, in either
+# reading direction (some text layers spell Hebrew backwards).
+_TOC_HEAD = re.compile(r"תוכן\s+(?:ה)?(?:עניינים|ענינים|פוליסה|נספח|תכנית|תוכנית|פרקים)|table\s+of\s+contents", re.I)
+
+
+def is_toc_page(text: str | None) -> bool:
+    t = re.sub(r"\s+", " ", text or "")
+    return bool(_TOC_HEAD.search(t) or _TOC_HEAD.search(t[::-1]))
+
+
+def toc_pages(page_texts: list[str]) -> set[int]:
+    """1-based pages that hold a Table of Contents."""
+    return {k + 1 for k, t in enumerate(page_texts) if is_toc_page(t)}
+
+
+def off_toc_page(page: int, quote: str | None, page_texts: list[str]) -> int | None:
+    """For a citation on a TOC page: the non-TOC page that holds most of the quote's words (at least half, clearly ahead of
+    the next page), else None - the TOC page is dropped rather than shown."""
+    toc = toc_pages(page_texts)
+    words = _words(quote)
+    if not words:
+        return None
+    sc = [(-1.0 if k + 1 in toc else sum(w in s for w in words) / len(words)) for k, s in enumerate(set(_words(t)) for t in page_texts)]
+    order = sorted(range(len(sc)), key=lambda k: -sc[k])
+    best = sc[order[0]]
+    second = sc[order[1]] if len(order) > 1 else 0.0
+    return order[0] + 1 if best >= 0.5 and best - second >= 0.1 else None
+
+
 def checked_page(page: int | None, quote: str | None, page_texts: list[str], answer: str | None = None,
                  question_id: str | None = None) -> int | None:
     """The page to save: inside the PDF it stands unless the quote is clearly on another page - or the clause with the
-    answer's figures is (fact_page); past the end it is located from the quote, else None."""
+    answer's figures is (fact_page); past the end it is located from the quote, else None. Never a TOC page (2026-12-27)."""
     n = len(page_texts)
     if page is None:
         return None
     if n == 0:  # page count unknown: only an impossible page is dropped
         return page if page >= 1 else None
+    if 1 <= page <= n and is_toc_page(page_texts[page - 1]):
+        return off_toc_page(page, quote, page_texts)
     if 1 <= page <= n:
         page = moved_page(page, quote, page_texts) or page
         if question_id is None or answer is None:

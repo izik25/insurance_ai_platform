@@ -843,3 +843,10 @@ def test_consultation_cap_per_consultation() -> None:
     assert fix_consultation_cap("התייעצויות עד 2,000 ₪ בשנה", _HAREL_462) == "התייעצויות עד 2,000 ₪ בשנה"
     assert fix_consultation_cap("התייעצויות עד 1,500 ₪ בשנה", "התייעצויות עד 1,500 ₪ בשנה") == "התייעצויות עד 1,500 ₪ בשנה"
     assert "3 התייעצויות בשנה" in apply_global_guardrails("base.cap_exists", "תקרה של 1,500 ₪ להתייעצות בשנה.", _HAREL_462)
+
+
+def test_cancellation_option_is_termination_not_exclusion() -> None:
+    # client 2026-12-27 (#47): "אפשרות ביטול פוליסה" is procedural - a termination item, never an exclusion or an advantage.
+    from core.questions.validation import TERMINATION_ITEM
+    assert TERMINATION_ITEM.match("אפשרות ביטול הפוליסה על ידי המבוטח")
+    assert TERMINATION_ITEM.match("זכות לביטול הפוליסה")
