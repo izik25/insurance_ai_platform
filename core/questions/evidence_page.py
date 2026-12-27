@@ -198,3 +198,58 @@ def off_disclosure_page(anchors: list[int | None], page_texts: list[str]) -> int
     disclosure page, else None (kept)."""
     skip = toc_pages(page_texts) | disclosure_pages(page_texts)
     return next((p for p in anchors if isinstance(p, int) and 1 <= p <= len(page_texts) and p not in skip), None)
+
+
+# Client, 2026-12-28 (#33 Migdal 2150, d37.pdf): the qualifying-period and deductible answers cited the disclosure summary (p.5-6,
+# "תיאור הכיסויים בפוליסה ... אחרי כמה זמן מתחילת הביטוח ניתן לתבוע") though the clauses are on p.4 (§5 "בכפוף לתשלום השתתפות עצמית",
+# §6 "תקופת אכשרה" §6.1-6.3). Those questions have no clause answer to borrow a page from: the clause page is a page outside the
+# disclosure summary and the TOC that names the topic - a numbered heading of it first ("6 . תקופת אכשרה"), then the answer's figure
+# (OCR may scramble it: p.4 prints "100 ₪" for 400), then how often it names it.
+_TERM_TOPICS = {
+    "deductible": re.compile(r"השתתפות\s+(?:ה)?עצמית|השתתפות\s+עצמי"),
+    "qualifying": re.compile(r"(?:תקופת\s+)?(?:ה)?אכשרה"),
+    "waiting": re.compile(r"(?:תקופת\s+)?(?:ה)?המתנה"),
+    "survival": re.compile(r"(?:תקופת\s+)?(?:ה)?הישרדות"),
+}
+TERM_QUESTIONS = {
+    "base.deductible_exists": "deductible", "base.qualifying_period_details": "qualifying", "base.qualifying_period_exists": "qualifying",
+    "base.waiting_period_details": "waiting", "base.waiting_period_exists": "waiting", "base.survival_period_details": "survival",
+    "base.survival_period_exists": "survival",
+}
+
+
+def clause_page(question_id: str, answer: str | None, page_texts: list[str]) -> int | None:
+    """The page of the policy clause of a term question (TERM_QUESTIONS) outside the disclosure summary and the TOC; None = none."""
+    topic = _TERM_TOPICS.get(TERM_QUESTIONS.get(question_id, ""))
+    if not topic:
+        return None
+    skip = disclosure_pages(page_texts) | toc_pages(page_texts)
+    want = _figures(answer)
+    best, key = None, None
+    for n, t in enumerate(page_texts, 1):
+        flat = re.sub(r"\s+", " ", t or "")
+        hits = list(topic.finditer(flat))
+        if n in skip or not hits:
+            continue
+        heading = any(re.search(r"(?<![\d.])\d{1,2}(?:\s*\.\s*\d{1,2})?\s*\.?\s*$", flat[max(0, m.start() - 8):m.start()]) for m in hits)
+        nums = {x.replace(",", "") for x in _DIGITS.findall(flat)}
+        k = (heading, bool(want & nums), min(len(hits), 3))
+        if key is None or k > key:
+            best, key = n, k
+    return best
+
+
+def clause_quote(question_id: str, page_text: str) -> str | None:
+    """The sentence of the clause on its page: from the topic's first numbered heading (else first mention), about 220 characters."""
+    topic = _TERM_TOPICS.get(TERM_QUESTIONS.get(question_id, ""))
+    flat = re.sub(r"\s+", " ", page_text or "")
+    hits = list(topic.finditer(flat)) if topic else []
+    if not hits:
+        return None
+    for m in hits:
+        h = re.search(r"(?<![\d.])\d{1,2}(?:\s*\.\s*\d{1,2})?\s*\.?\s*$", flat[max(0, m.start() - 8):m.start()])
+        if h:  # from the heading's number ("1.16 תקופת אכשרה", "6 . תקופת אכשרה")
+            return flat[max(0, m.start() - 8) + h.start():m.end() + 220].strip()
+    m = hits[0]
+    start = max(flat.rfind(". ", 0, m.start()) + 2, m.start() - 80, 0)
+    return flat[start:m.end() + 220].strip()

@@ -63,3 +63,42 @@ def test_missing_exclusion_family_and_event_list():
     assert E._held("דום לב עם השתלת דפיברילטור", ["דום לב עם דפיברילטור"])
     assert not E._held("ניוון שרירים Limb Girdle", ["ניוון שרירים ALS"])
     assert not E._held("עמילואידוזיס ראשונית", ["תשישות נפש"])
+
+
+def test_negation_after_the_words_and_window():
+    from core.matching.strict_words import WordIndex
+    idx = WordIndex(["מחלת הסרטן תכלול לויקמיה לימפומה ומחלת הודג'קין מקרה הביטוח עבור מחלת הסרטן אינו כולל"])
+    assert idx.find(["לויקמיה"], cover=True, no_neg=True) == 1
+    idx = WordIndex(["CIN2 מוחרגים 5.3.3.1.3 ביצוע ניתוח במבוטח הנדרש רפואית לצורך טיפול בגידול ממאיר בערמונית אשר אובחן היסטולוגית ככזה מסוג GLEASON SCORE"])
+    assert idx.find(["ניתוח", "גידול", "ממאיר", "ערמונית", "gleason", "score"], cover=True, no_neg=True) == 1
+    idx = WordIndex(["אין כיסוי לטיפול בגידול ממאיר"])
+    assert idx.find(["גידול", "ממאיר"], cover=True, no_neg=True) is None
+
+
+def test_medical_subjects_in_other_spellings():
+    from core.matching.strict_words import line_subjects, subjects_page
+    pages = ["מקרה של סרטן מוקדם גידולים המאובחנים כשינויים ממאיריםCARCINOMA IN SITU של סרטן \n שד או דיספלזיה קשה של צוואר הרחם בדרגה CIN3",
+             "מקרה הביטוח אינו כולל: 1.6 לויקמיה לימפוציטית כרוניתC.L.L) עם ספירה של פחות מ- 10,000 1.7 סרטן תירואיד שבו לא הוסרה כל הבלוטה"]
+    assert line_subjects("כיסוי סרטן מוקדם: carcinoma in situ שד, CIN3 צוואר הרחם") == {"breast_cis", "cervix_cis"}
+    assert subjects_page("סרטן שד מקומי", pages, None, "cover") == 1
+    assert subjects_page("גילוי Carcinoma in Situ בצוואר הרחם", pages, None, "cover") == 1
+    assert subjects_page("CLL עם ספירה נמוכה ללא טיפול מוחרג", pages, None, "excl") == 2
+    assert subjects_page("סרטן תירואיד ללא הסרת כל הבלוטה מוחרג", pages, None, "excl") == 2
+    assert subjects_page("לוקמיה", ["אין כיסוי ללוקמיה"], None, "cover") is None
+
+
+def test_ancillary_deductible_with_a_date():
+    import export_review_data as E
+    d = {"cat": "health.critical_illness.cancer",
+         "qa": {"base.deductible_exists": ["FOUND", "השתתפות עצמית של 400 ₪ לביצוע בדיקות סקר (לפי המדד הידוע ב-15.12.2018).", "", 4]}}
+    assert E.ancillary_only_deductible(d)
+
+
+def test_term_question_clause_page():
+    from core.questions.evidence_page import clause_page, clause_quote
+    pages = ["1. מקרה הביטוח ולאחר תום תקופת האכשרה",
+             "5 . בדיקות סקר בכפוף לתשלום השתתפות עצמית בסך של 100 ₪ 6 . תקופת אכשרה החברה לא תהיה אחראית 6.1 בגין מקרה ביטוח ראשון",
+             "תיאור הכיסויים בפוליסה אחרי כמה זמן ניתן לתבוע (אכשרה 90 יום) השתתפות עצמית 400 ₪"]
+    assert clause_page("base.qualifying_period_details", "תקופת האכשרה היא 90 יום", pages) == 2
+    assert clause_page("base.deductible_exists", "השתתפות עצמית של 400 ₪", pages) == 2
+    assert clause_quote("base.qualifying_period_details", pages[1]).startswith("6 . תקופת אכשרה")

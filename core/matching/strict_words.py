@@ -29,11 +29,18 @@ LABEL_WORDS = set("חריג חריגים החריג החריגים מוחרג מ
 GENERIC = set(
     "כיסוי כיסויים החזר החזרים פיצוי פיצויים תשלום תשלומים הוצאות הוצאה שיפוי תגמול תגמולי תגמולים ביטוח מקרה מקרים רפואי "
     "רפואית רפואיים רפואיות שירות שירותי שירותים בישראל בארץ נוסף נוספת נוספים נוספות מלא מלאה חד פעמי פעמית תקרה מוחרג "
-    "מוחרגת מוחרגים מכוסה מכוסים מכוסות במסגרת בהתאם לתנאים תנאי תנאים הפוליסה".split())
+    "מוחרגת מוחרגים מכוסה מכוסים מכוסות במסגרת בהתאם לתנאים תנאי תנאים הפוליסה "
+    # "גילוי Carcinoma in Situ בשד" is the CIS item, whatever verb the PDF uses (client, 2026-12-28, #33 Migdal 2150 vs Menorah 762)
+    "גילוי אבחון אבחנה אבחנת".split())
 NEG = {"לא", "אין", "אינו", "אינה", "אינם", "אינן", "למעט", "ללא", "פרט", "חריג", "חריגים", "מוחרג", "מוחרגים"}
 # Words are compared after norm() (final letters as their plain forms): "בגין" is "בגינ" - spelled raw, the sets missed every word
 # that ends in a final letter (QA 2026-12-27: "בגין" was a distinctive word of "פיצוי בגין מחלות קשות").
 STOP, LABEL_WORDS, GENERIC, NEG = ({w.lower().translate(_FINAL) for w in x} for x in (STOP, LABEL_WORDS, GENERIC, NEG))
+
+
+# Two-letter body words after a prefix: "בשד" is "שד", "הלב" is "לב" (#33: Menorah's "Carcinoma in Situ בשד" against Migdal 2150's "סרטן
+# שד" p.1). Only these: any two-letter remainder would make "בית" a "ית".
+_SHORT_BODY = {"שד", "לב", "יד", "גב", "פה", "אף", "כף"}
 
 
 def norm(w: str) -> str:
@@ -57,6 +64,8 @@ def word_stems(tok: str) -> set[str]:
         out.add(stem(t[m.end():]))
         if len(m.group(0)) > 1:
             out.add(stem(t[1:]))
+    elif m and t[m.end():] in _SHORT_BODY:
+        out.add(t[m.end():])
     return out
 
 
@@ -137,17 +146,31 @@ class WordIndex:
 
     def find(self, words: list[str], page: int | None = None, cover: bool = False, win: int = 14,
              no_neg: bool = False) -> int | None:
-        """The page of the first window of `win` words that holds every one of `words` (cover: none of them inside an
-        exclusion section; no_neg: no negation word in the window or just before it)."""
+        """The page of the first window of `win` words (at least three per word: a six-word line in an OCR text with split words,
+        Ayalon 1346 p.4 "ניתוח ... בגידול ממאיר בערמונית ... GLEASON SCORE", spans 16) that holds every one of `words` (cover: none
+        of them inside an exclusion section; no_neg: no negation word among them or just before them - never one after the last
+        word, Migdal 2150 p.2 "לויקמיה, לימפומה ומחלת הודג'קין. מקרה הביטוח ... אינו כולל", and never one before a list number,
+        Ayalon's "CIN2 מוחרגים 5.3.3.1.3 ביצוע ניתוח")."""
         if not words:
             return None
+        win = max(win, 3 * len(words))
         hits = sorted({(i, k) for k, w in enumerate(words) for i in self.positions(w)
                        if (page is None or self.page[i] == page) and not (cover and self.excl[i])})
         for a, (i0, _) in enumerate(hits):
-            got = {k for i, k in hits[a:] if i < i0 + win}
-            if len(got) == len(words):
-                if no_neg and any(norm(t) in NEG for t in self.toks[max(0, i0 - 3):i0 + win]):
-                    continue
+            first: dict[int, int] = {}
+            for i, k in hits[a:]:
+                if i >= i0 + win:
+                    break
+                first.setdefault(k, i)
+            if len(first) == len(words):
+                if no_neg:
+                    before = []
+                    for t in reversed(self.toks[max(0, i0 - 3):i0]):
+                        if t.isdigit():
+                            break
+                        before.append(t)
+                    if any(norm(t) in NEG for t in [*before, *self.toks[i0:max(first.values()) + 1]]):
+                        continue
                 return self.page[i0]
         return None
 
@@ -174,3 +197,85 @@ def segments_hold(segments: list[str], words: list[str]) -> bool:
             if all(any(compat(a, b) for a in word_stems(w) for b in stems) for w in words):
                 return True
     return False
+
+
+# ---------- medical subjects (client, 2026-12-28, #33 Migdal 2150 / #3 Ayalon 1346) ----------
+# A line names a disease / early-cancer item an appendix prints in another spelling or wording: "לויקמיה" / "לוקמיה" / "לאוקמיה",
+# "CLL" / "C.L.L" / "לוקמיה לימפוציטית כרונית", "סרטן שד מקומי" / "CARCINOMA IN SITU של סרטן שד", CIN3 / "דיספלזיה קשה של צוואר הרחם".
+# The appendix names the line's subject when its PDF prints it (a cover line: outside an exclusion section, no negation right before;
+# an exclusion line: inside one) or one sentence of its own answers does. Never "לא מפורט בנספח" then (QA check 15).
+_CIS = r"(?:carcinoma\s*in\s*situ|in\s*situ|(?<![a-z])cis(?![a-z])|מקומי\S*|טרום[\s-]*ממאיר\S*)"
+SUBJECTS = {k: re.compile(v, re.I) for k, v in {
+    "cll": r"(?<![a-z])c\.?\s?l\.?\s?l(?![a-z])|ל(?:ו|וי|יי|או|אוו|י)?קמי\S*\s+לימפוציטית\s+כרונית",
+    "leukemia": r"(?<![\u05D0-\u05EA])[והבל]?ל(?:ו|וי|יי|או|אוו|י)קמי(?:ה|ות)(?!\s+לימפוציטית)|leuk(?:a)?emia",
+    "lymphoma": r"(?<![\u05D0-\u05EA])[והבל]?לימפומ(?:ה|ות)|(?<![a-z-])(?<!cell )lymphoma",
+    "tcell_skin": r"t[\s-]?cell\s+lymphoma",
+    "hodgkin": r"הודג.?קין|hodgkin",
+    "thyroid": r"תירואיד\S*|בלוטת\s+(?:ה)?תריס|thyroid",
+    "mgus": r"(?<![a-z])mgus(?![a-z])|גמופתי\S*",
+    "kaposi": r"קפושי|kaposi",
+    "breast_cis": _CIS + r"[^.;:\n]{0,25}(?:סרטן\s+)?(?:ה|ב|של\s+)?שד(?![\u05D0-\u05EA])|(?<![\u05D0-\u05EA])(?:ה|ב)?שד[^.;:\n]{0,12}" + _CIS
+                  + r"|סרטן\s+(?:ה)?שד\s*" + _CIS,
+    "cervix_cis": r"(?:" + _CIS + r"|cin\s*-?\s*3|דיספלזיה\s+קשה)[^.;:\n]{0,40}צו(?:ו)?אר\s+(?:ה)?רחם|צו(?:ו)?אר\s+(?:ה)?רחם[^.;:\n]{0,40}(?:"
+                  + _CIS + r"|cin\s*-?\s*3|דיספלזיה\s+קשה)",
+    "early_cancer": r"סרטן\s+(?:ה)?מוקדם|early\s+cancer",
+    "prostate_gleason": r"ערמונית[^.;\n]{0,90}gleason|gleason[^.;\n]{0,60}ערמונית",
+}.items()}
+_NEG_BEFORE = re.compile(r"(?:לא|אין|אינו|אינה|ללא|למעט|פרט\s+ל)\s+(?:\S+\s+){0,2}$")
+
+
+def subject_keys(text: str) -> set[str]:
+    """The medical subjects a line names (breast / cervix CIS only when it names them, never a bare "סרטן")."""
+    t = re.sub(r"\s+", " ", text or "")
+    return {k for k, rx in SUBJECTS.items() if rx.search(t)}
+
+
+def subject_page(key: str, pages: list[str], excl_spans=None, cover: bool = False, excl: bool = False) -> int | None:
+    """The first page whose text names the subject (cover: outside an exclusion section, no negation right before; excl: inside
+    one). A page whose Hebrew comes out reversed is read forwards."""
+    rx = SUBJECTS[key]
+    common = {"של", "את", "על", "או", "לא", "כל", "עם", "הביטוח", "המבוטח"}
+    for n, text in enumerate(pages, 1):
+        toks = TOKEN.findall(text or "")
+        rev = sum(t[::-1] in common for t in toks) > sum(t in common for t in toks)
+        t = " ".join(w[::-1] for w in reversed((text or "").split())) if rev else (text or "")
+        spans = excl_spans(t) if excl_spans and not rev else []
+        # line breaks inside a phrase ("סרטן \n שדCARCINOMA IN SITU", Ayalon 529 p.4) - same length, so the spans still line up
+        t = re.sub(r"[\r\n\t\f]", " ", t)
+        for m in rx.finditer(t):
+            inside = any(a <= m.start() < b for a, b in spans)
+            if cover and (inside or _NEG_BEFORE.search(t[max(0, m.start() - 30):m.start()])):
+                continue
+            if excl and not inside:
+                continue
+            return n
+    return None
+
+
+def subject_held(key: str, segments: list[str]) -> bool:
+    """One sentence / point of the appendix's own answers names the subject."""
+    rx = SUBJECTS[key]
+    return any(rx.search(re.sub(r"\s+", " ", part)) for seg in segments for part in _SEG.split(seg or "") if part.strip())
+
+
+# Subjects an appendix only ever excludes: an exclusion line naming one is held by the PDF naming it anywhere (as the exclusion causes of
+# scripts/export_review_data.py _BAD_CAUSES) - Migdal 2150 p.2 lists them under "מקרה הביטוח ... אינו כולל", which no heading marks.
+SUBJECT_EXCL_ONLY = {"cll", "thyroid", "mgus", "kaposi", "tcell_skin"}
+
+
+def line_subjects(text: str) -> set[str]:
+    """The subjects a line must be held by: "סרטן מוקדם" is only the heading when the line names its items."""
+    keys = subject_keys(text)
+    return keys - {"early_cancer"} if len(keys) > 1 else keys
+
+
+def subjects_page(text: str, pages: list[str], excl_spans, mode: str) -> int | None:
+    """The page of the line's subjects when the PDF names every one of them (see subject_page), else None. mode: "cover" (a cover
+    line), "excl" (an exclusion line) or "any" (a carve-out from an exclusion, "מקרים שבהם חריג לא חל")."""
+    keys = line_subjects(text)
+    if not keys:
+        return None
+    pgs = [subject_page(k, pages, excl_spans, cover=mode == "cover", excl=mode == "excl" and k not in SUBJECT_EXCL_ONLY) for k in sorted(keys)]
+    if not all(pgs):
+        return None
+    return min(pgs, key=lambda n: (-pgs.count(n), n))  # the page that holds most of them (Ayalon 529: CIS / CIN3 p.4, not p.3)

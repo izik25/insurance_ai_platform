@@ -117,6 +117,22 @@ prompt rules and the code backstops in step when changing either.
       page the appendix's insured-event / benefit-calculation answers cite (`evidence_page.disclosure_pages`, `off_disclosure_page`,
       export `_CLAUSE_CITED`; check 9; #34 p.16 → p.2 / p.9). The quote moves with the citation: the clause answer's quote on that page
       (regression check 9 "cited page holds the quote").
+17. **"לא מפורט בנספח" only when the appendix does not name the line (client, 2026-12-28, #33 Migdal 2150 / #3 Ayalon 529).** Before a
+    card shows the neutral "לא מפורט בנספח" for a covered event, early-cancer item or exclusion, the line is looked up in the appendix's
+    PDF and its own answers: all of its words together (a window of at least three tokens per word; a negation only before or among
+    the words, never after the last one and never before a list number: Migdal p.2 "לויקמיה, לימפומה ומחלת הודג'קין. ... אינו כולל"),
+    "בשד" = "שד", "גילוי / אבחון" are generic; and medical subjects in any spelling or wording (`strict_words.SUBJECTS`: leukemia /
+    lymphoma / Hodgkin, CLL = "C.L.L" = "לוקמיה לימפוציטית כרונית", thyroid, MGUS, Kaposi, skin T-cell lymphoma, breast CIS = "סרטן שד
+    מקומי" = "CARCINOMA IN SITU של סרטן שד", cervix CIS = CIN3 = "דיספלזיה קשה של צוואר הרחם", prostate Gleason, early cancer). A cover
+    subject counts outside an exclusion section with no negation right before; an exclusion-only disease anywhere (Migdal lists them
+    under "אינו כולל" with no heading). Then "נזכר בנוסח המלא · עמוד N" (`d.fm`), or from its own answers `d.fo`.
+    - Code: `core/matching/strict_words.py` `WordIndex.find`, `_SHORT_BODY`, `SUBJECTS`, `subjects_page`; export `line_status`.
+      QA check 15; check 3 accepts the same subjects (`_subjects_held`).
+    - A deductible on screening tests only is ancillary (#33 Migdal 2150 §5 p.4, 400 ₪): a date ("15.12.2018") is no segment of the
+      answer (`ancillary_only_deductible`, check 5).
+    - The deductible and qualifying / waiting / survival period answers cite their own clause, not the disclosure summary: a numbered
+      heading of the topic on a page outside the summary and the TOC, the quote from that clause (`evidence_page.clause_page`,
+      `clause_quote`, `TERM_QUESTIONS`; check 9; #33 p.5 / p.6 → §5 / §6 p.4).
 
 Rules 6–8 and the extension of rule 1 are in the "כללי פסיקה (לקוח, 25.12.2026, #4 / #17)" block of both prompts; rules
 9–11 in the "כללי פסיקה (לקוח, 26.12.2026, #21)" block; rules 12–14 in the "כללי פסיקה (לקוח, 27.12.2026, #47)" block.
@@ -125,8 +141,8 @@ Manual DB fixes keep extra cited pages in `raw_response.pages`; the page shows t
 ## Before deploying the review page (and before every new batch)
 
 All must pass:
-- `$PY scripts/qa_all_48.py` → `ALL 48 PASS` (0 failures and 0 JS errors on all 48 appendices, 14 checks; about 5 minutes). It is
-  the systemic gate of rules 15–16. Also `node --check` on the page's script (extract the `<script>` blocks). Run it after every data or page change, before any deploy and before starting a new batch. `--all`
+- `$PY scripts/qa_all_48.py` → `ALL 48 PASS` (0 failures and 0 JS errors on all 48 appendices, 15 checks; about 5 minutes). It is
+  the systemic gate of rules 15–17. Also `node --check` on the page's script (extract the `<script>` blocks). Run it after every data or page change, before any deploy and before starting a new batch. `--all`
   prints every failure, `--only 3,7` runs some checks, and `--from-dump` re-checks a saved render. After a page data change,
   re-run `$PY scripts/export_review_data.py frontend/public/review.html --ft-only ../../polydata-review/pdf` (about 10 minutes, no
   DB, no OpenAI cost).

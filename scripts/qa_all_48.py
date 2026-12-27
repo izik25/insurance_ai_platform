@@ -141,6 +141,7 @@ class Pdf:
         toc = toc_pages(self.pages)
         idx = WordIndex(["" if n in toc else t for n, t in enumerate(self.pages, 1)], exclusion_spans)
         self.toks, self.page, self.excl = idx.toks, idx.page, idx.excl
+        self.idx, self.body = idx, ["" if n in toc else t for n, t in enumerate(self.pages, 1)]
         self.at, self.by3 = idx.at, idx.by3
 
     def positions(self, word: str) -> list[int]:
@@ -161,6 +162,7 @@ class Pdf:
             return None
         ws = list(dict.fromkeys(ws))
         need = len(ws) if need_all or len(ws) <= 3 else -(-len(ws) * 3 // 4)
+        win = max(win, 3 * need)  # as strict_words.WordIndex.find: three tokens per word at least (2026-12-28)
         hits = sorted({(i, k) for k, w in enumerate(ws) for i in self.positions(w)
                        if (page is None or self.page[i] == page) and not (cover and self.excl[i])})
         for a, (i0, _) in enumerate(hits):
@@ -175,6 +177,7 @@ class Pdf:
     def window_pages(self, words: list[str], cover: bool = False, win: int = 14) -> set[int]:
         """Every page a window holding all `words` touches - a clause may run across a page break (AIG surgeries p.5-6)."""
         ws = list(dict.fromkeys(words))
+        win = max(win, 3 * len(ws))
         hits = sorted({(i, k) for k, w in enumerate(ws) for i in self.positions(w) if not (cover and self.excl[i])})
         out = set()
         for a, (i0, _) in enumerate(hits):
@@ -386,7 +389,8 @@ def check2(r, docs, pdf_dir) -> list[tuple[int, str]]:
 _COVER_LABEL = re.compile(r"מה מכוסה|אירועים|הרחב|כיסוי|סרטן מוקדם|מקרים שבהם")
 
 
-def _supported(pdf: Pdf, subj: str, page: int | None, cover: bool, bad: bool, surg: bool, own: list[str] | None = None) -> bool:
+def _supported(pdf: Pdf, subj: str, page: int | None, cover: bool, bad: bool, surg: bool, own: list[str] | None = None,
+               carve: bool = False) -> bool:
     """The column names the line: its distinctive words (core.matching.strict_words.distinctive) as whole words inside one window
     of its PDF (page), or inside one sentence / point of its own answers (own); or by a documented concept - an exclusion cause
     (_BAD_CAUSES: "שירות בגוף ביטחוני" = "פעילות בעלת אופי צבאי"), a surgery's "כל ההוצאות הרפואיות", the synonym words
@@ -420,7 +424,22 @@ def _supported(pdf: Pdf, subj: str, page: int | None, cover: bool, bad: bool, su
             return True
     if re.search(r"gleason|in\s*situ|cis(?![a-z])", look, re.I) and re.search(r"gleason|in\s*situ|(?<![a-z])cis(?![a-z])|גליסון", flat, re.I):
         return True
-    return False
+    return _subjects_held(pdf, subj, page, bad and not carve, own, carve)
+
+
+def _subjects_held(pdf: Pdf, line: str, page: int | None, bad: bool, own: list[str] | None = None, carve: bool = False) -> bool:
+    """Medical subjects (core.matching.strict_words.SUBJECTS, client 2026-12-28): every subject the line names is on the page (a cover
+    outside an exclusion section, an exclusion inside one or, for an exclusion-only disease, anywhere), or in its own answers."""
+    from core.matching.strict_words import line_subjects, subject_held, subjects_page  # noqa: PLC0415
+    from export_review_data import exclusion_spans  # noqa: PLC0415
+    keys = line_subjects(line)
+    if not keys:
+        return False
+    # every subject in the PDF; a cited page is the one that holds most of them (Direct 220/01: CLL p.2, MGUS p.3 -> p.2)
+    pg = subjects_page(line, pdf.body, exclusion_spans, "any" if carve else "excl" if bad else "cover")
+    if pg and (page is None or pg == page):
+        return True
+    return own is not None and all(subject_held(k, own) for k in keys)
 
 
 def check3(r, docs, pdf_dir) -> list[tuple[int, str]]:
@@ -459,10 +478,11 @@ def check3(r, docs, pdf_dir) -> list[tuple[int, str]]:
                 subjs = ([c1["t"]] if k != "1" and c1 and not MARK.match(c1["t"]) else
                          [c2["t"] for k2, c2 in row["cells"].items() if k2 not in ("span", k) and not MARK.match(c2["t"])])
                 if pgs:
-                    if not any(_supported(pdf, x, pgs[0], cover and c["t"].startswith("כלול"), bad, surg) for x in subjs):
+                    carve = bool(re.search(r"מקרים שבהם", row["label"]))
+                    if not any(_supported(pdf, x, pgs[0], cover and c["t"].startswith("כלול"), bad, surg, None, carve) for x in subjs):
                         out.append((v["no"], f"{where}: \"{c['t'][:24]}\" p.{pgs[0]} for \"{subj[:50]}\" - page {pgs[0]} does not hold it"
                                              + (" in a cover clause" if cover and c["t"].startswith("כלול") else "")))
-                elif not any(_supported(pdf, x, None, False, bad, surg, own) for x in subjs):
+                elif not any(_supported(pdf, x, None, False, bad, surg, own, bool(re.search(r"מקרים שבהם", row["label"]))) for x in subjs):
                     out.append((v["no"], f"{where}: \"{c['t'][:24]}\" for \"{subj[:50]}\" - neither its PDF nor one sentence of its answers holds it"))
     return out
 
@@ -522,7 +542,8 @@ def ancillary_doc(d: dict) -> bool:
         return False
     if _ANC_ONLY.search(t):
         return True
-    segs = [x for x in re.split(r"[;.\n]\s*|,\s*(?=\D)", t) if re.search(r"\d", x)]
+    # a date is no segment: "400 ₪ לביצוע בדיקות סקר (לפי המדד הידוע ב-15.12.2018)" (#33 Migdal 2150 §5 p.4)
+    segs = [x for x in re.split(r"[;\n]\s*|(?<!\d)\.(?!\d)\s*|,\s*(?=\D)", t) if re.search(r"\d", x)]
     return bool(segs) and all(_ANCILLARY.search(x) for x in segs)
 
 
@@ -735,6 +756,15 @@ def check9(r, docs, pdf_dir) -> list[tuple[int, str]]:
                 continue
             anchors = [(d["qa"].get(x) or [None] * 4)[3] for x in anchors_q if (d["qa"].get(x) or ["NOT_FOUND"])[0] in ("FOUND", "AMBIGUOUS")]
             alt = off_disclosure_page(anchors, pdf.pages)
+            if alt:
+                out.append((i, f"{d['co']} {d['num']} {q}: cites p.{a[3]}, a disclosure summary (גילוי נאות) - the policy clause is p.{alt}"))
+        # ...nor the term questions (deductible, qualifying / waiting / survival period): their own clause page (client, 2026-12-28, #33)
+        from core.questions.evidence_page import TERM_QUESTIONS, clause_page  # noqa: PLC0415
+        for q in TERM_QUESTIONS:
+            a = d["qa"].get(q)
+            if not a or a[0] not in ("FOUND", "AMBIGUOUS") or a[3] not in disc or d.get("partial"):
+                continue
+            alt = clause_page(q, a[1], pdf.pages)
             if alt:
                 out.append((i, f"{d['co']} {d['num']} {q}: cites p.{a[3]}, a disclosure summary (גילוי נאות) - the policy clause is p.{alt}"))
     by_pdf = {d["pdf"]: i for i, d in enumerate(docs)}
@@ -1009,6 +1039,62 @@ def check14(r, docs, pdf_dir) -> list[tuple[int, str]]:
     return out
 
 
+_LIST_ROW = re.compile(r"מה מכוסה|אירועים|הרחב|סרטן מוקדם|מקרים שבהם|חריג|סייג")
+
+
+def check15(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """"לא מפורט בנספח" only where the appendix really does not name the line (client, 2026-12-28, #33 Migdal 2150 / #3 Ayalon 529): never
+    when its PDF holds the line's words together (a cover in a cover clause), names every medical subject of it in another spelling
+    or wording (leukemia / lymphoma / Hodgkin in the cancer definition, "CARCINOMA IN SITU של סרטן שד", CIN3, "C.L.L", thyroid), or
+    one sentence of its own summary / profile does."""
+    from core.matching.strict_words import distinctive, segments_hold  # noqa: PLC0415
+    from core.questions.validation import claims_deduction  # noqa: PLC0415
+    from export_review_data import (_DEDUCT_TAIL, _EXCEPT_TAIL, _FINAL, _LAYER_ITEM, _ONE_WORD_MIN, _concept, _own_segments,  # noqa: PLC0415
+                                    _synonyms)
+    out, seen = [], set()
+    for v in r["views"]:
+        for row in v["rows"]:
+            if "g" in row or row["kind"] != "sub" or not _LIST_ROW.search(row["label"]):
+                continue
+            for k, c in row["cells"].items():
+                if k == "span" or not re.match(r"^\??\s*לא מפורט בנספח", c["t"]):
+                    continue
+                i = v["colDoc"].get(k)
+                line = subject(row, int(k))
+                if i is None or not line or (i, line) in seen:
+                    continue
+                seen.add((i, line))
+                carve = bool(re.search(r"מקרים שבהם", row["label"]))  # base.exceptions_to_exceptions: a cover list, searched anywhere
+                bad = bool(re.search(r"חריג|סייג", row["label"])) and not carve
+                d = docs[i]
+                if not bad and not d.get("deducts", True) and claims_deduction(line):
+                    continue  # a deduction the PDF never states stays neutral (#3 Migdal 2150)
+                if _LAYER_ITEM.search(line):
+                    continue  # a line that names the SHABAN layer is no item: neutral by rule 9 (export line_status)
+                pdf = pdf_of(docs, i, pdf_dir)
+                if not pdf:
+                    continue
+                own = _own_segments(d, "bad" if bad else "good")
+                look = (_EXCEPT_TAIL.sub("", line) if bad else _DEDUCT_TAIL.sub("", line)) or line
+                strict = not bad and not carve and not re.search(r"מה מכוסה", row["label"])  # export strict_list
+                why = None
+                for t in dict.fromkeys((look, _synonyms(look, point=True))):
+                    dw = distinctive(t)
+                    if strict and len(dw) == 1 and len(dw[0]) < _ONE_WORD_MIN and not _concept(dw[0].translate(_FINAL)):
+                        continue
+                    if dw and pdf.idx.find(dw, cover=not bad and not carve, win=24 if bad else 14, no_neg=not bad and not carve) is not None:
+                        why = "its PDF holds the line's words together"
+                    elif dw and segments_hold(own, dw):
+                        why = "one sentence of its own answers holds the line"
+                    if why:
+                        break
+                if not why and _subjects_held(pdf, line, None, bad, own, carve):
+                    why = "it names every medical subject of the line"
+                if why:
+                    out.append((v["no"], f"{view_name(v, docs)} \"{row['label']}\" {colname(v, k, docs)}: \"לא מפורט בנספח\" for \"{line[:60]}\" - {why}"))
+    return out
+
+
 CHECKS = [
     (1, "general terms: no inferred 'אין חריג' / green '✓ אין' on a general exclusion", check1),
     (2, "BCC never carries the SCC 'אלא אם כן התפשטו' carve-out", check2),
@@ -1018,12 +1104,13 @@ CHECKS = [
     (6, "surgeries: tier tag vs PDF, parallels of the same tier / family", check6),
     (7, "green guardrails (empty, same figures, cap, restriction, procedural, shared '✓ אין')", check7),
     (8, "point-vs-point keeps the core period figures; no partial-payout rate as a cap", check8),
-    (9, "citations inside the PDF, never a TOC page, cover / benefit never on a disclosure summary", check9),
+    (9, "citations inside the PDF, never a TOC page, cover / benefit / term clauses never on a disclosure summary", check9),
     (10, "critical-illness disease lists complete (and the covered-events summary), no garbled names", check10),
     (11, "no '✓ אין חריג כזה' when the column's PDF excludes that family (nuclear / unconventional weapons ...)", check11),
     (12, "no inferred 'ללא הגבלת זמן' for a pre-existing exclusion that defers to the General Terms", check12),
     (13, "exclusion items on one line share a topic (no 'מסוימות'-only alignment)", check13),
     (14, "extracted exclusions name every major exclusion family the PDF prints", check14),
+    (15, "no 'לא מפורט בנספח' when the appendix's PDF or own answers name the line (subjects in any spelling)", check15),
 ]
 
 

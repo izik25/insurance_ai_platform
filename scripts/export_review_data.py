@@ -507,6 +507,7 @@ class _FullText:
     Hebrew comes out reversed, Migdal 2360: "חתנמ רכש")."""
 
     def __init__(self, pages: list[str]) -> None:
+        self.raw = list(pages)  # the pages as read (medical subjects, strict_words.subject_page)
         pages = [_synonyms(t) for t in pages]
         toks: list[str] = []
         self.page: list[int] = []
@@ -705,7 +706,7 @@ def _own_segments(d: dict, kind: str) -> list[str]:
 
 def line_status(p: str, kind: str, q: str, idx, full: "_FullText", own: list[str], surg: bool) -> tuple[str, int]:
     """(status, page) of one parallel's line in this appendix: ft / fm / fo / fp / fn (see above)."""
-    from core.matching.strict_words import distinctive, segments_hold  # noqa: PLC0415
+    from core.matching.strict_words import distinctive, line_subjects, segments_hold, subject_held, subjects_page  # noqa: PLC0415
     good = kind == "good"
     look = _DEDUCT_TAIL.sub("", p) if good else p
     looks = [look or p]
@@ -751,6 +752,16 @@ def line_status(p: str, kind: str, q: str, idx, full: "_FullText", own: list[str
             carve = full.carve_out(p)
             if carve is not None:
                 return ("ft" if carve[1] else "fm"), carve[0]
+    # medical subjects in another spelling / wording (client, 2026-12-28, #33 Migdal 2150 / #3 Ayalon 1346): "לויקמיה" in the cancer
+    # definition, "CARCINOMA IN SITU של סרטן שד" for "סרטן שד מקומי", "C.L.L" in the exclusions. Every subject the line names must be
+    # there - a cover in a cover clause, an exclusion in an exclusions section - else one sentence of its own answers names them all.
+    keys = line_subjects(p)
+    if keys:
+        pg = subjects_page(p, full.raw, exclusion_spans, "excl" if not good else "any" if q == "base.exceptions_to_exceptions" else "cover")
+        if pg:
+            return "fm", pg
+        if all(subject_held(k, own) for k in keys):
+            return "fo", 1
     # its own answers
     for t in looks:
         if segments_hold(own, distinctive(t)):
@@ -937,7 +948,8 @@ def ancillary_only_deductible(d: dict) -> bool:
         return False
     if _ANCILLARY_ONLY.search(a[1]):
         return True
-    segs = [x for x in re.split(r"[;.\n]\s*|,\s*(?=\D)", a[1]) if re.search(r"\d", x)]
+    # a date is no segment: "400 ₪ לביצוע בדיקות סקר (לפי המדד הידוע ב-15.12.2018)" (#33 Migdal 2150 §5 p.4)
+    segs = [x for x in re.split(r"[;\n]\s*|(?<!\d)\.(?!\d)\s*|,\s*(?=\D)", a[1]) if re.search(r"\d", x)]
     return bool(segs) and all(_ANCILLARY_DED.search(x) for x in segs)
 
 
@@ -1051,7 +1063,7 @@ def complete_lists(d: dict, text: str | None) -> None:
             if not all(_held(x, [ca[1]]) for x in added):
                 ca[1] = re.sub(r"\.?\s*$", "", ca[1]) + ", וכן " + ", ".join(x for x in added if not _held(x, [ca[1]])) + "."
     # 3. citations of the cover / benefit questions on a disclosure-summary page
-    from core.questions.evidence_page import disclosure_pages, moved_page, off_disclosure_page  # noqa: PLC0415
+    from core.questions.evidence_page import TERM_QUESTIONS, clause_page, clause_quote, disclosure_pages, moved_page, off_disclosure_page  # noqa: PLC0415
     pages = d.get("_pages")
     if pages:
         disc = disclosure_pages(pages)
@@ -1074,6 +1086,18 @@ def complete_lists(d: dict, text: str | None) -> None:
                 b = next((b for b in src if b[3] == a[3] and b[2] and not moved_page(b[3], b[2], pages)), None)
                 if b:
                     a[2] = b[2]
+        # the term questions (deductible, qualifying / waiting / survival period) cite their own clause, quote from it (client, 2026-12-28,
+        # #33 Migdal 2150: deductible p.5 -> §5 p.4, qualifying period p.6 -> §6 p.4)
+        for q in TERM_QUESTIONS:
+            a = d["qa"].get(q)
+            if not a or a[0] not in ("FOUND", "AMBIGUOUS") or a[3] not in disc or d.get("partial"):
+                continue
+            pg = clause_page(q, a[1], pages)
+            quote = clause_quote(q, pages[pg - 1]) if pg else None
+            if pg and quote:
+                a[2], a[3] = quote, pg
+                if len(a) > 4 and isinstance(a[4], list):
+                    a[4] = [x for x in a[4] if x not in disc and x != pg]
 
 
 # The cover / benefit answer cites the policy clause the appendix's own clause answers cite (#34: "מה מכוסה" p.16 -> §2 "מקרה הביטוח"
