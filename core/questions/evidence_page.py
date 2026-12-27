@@ -173,3 +173,28 @@ def checked_page(page: int | None, quote: str | None, page_texts: list[str], ans
             return page
         return fact_page(page, answer, quote, page_texts, question_id) or page
     return locate_page(quote, page_texts)
+
+
+# Disclosure summaries (client, 2026-12-27, #34 Migdal מזור מורחב p.16 "תמצית תנאי הביטוח - גילוי נאות"): "מה מכוסה" and "סוג
+# תגמול" cite the policy clause, not the summary table that repeats it, when the appendix holds the policy text.
+_DISCLOSURE_HEAD = re.compile(r"גילו\s?י\s+נאות|תמצית\s+תנאי\s+(?:ה)?ביטוח|תמצית\s+פרטי\s+(?:ה)?פוליסה|תמצית\s+תיאור\s+(?:ה)?כיסויים"
+                              r"|תיאור\s+(?:ה)?כיסויים\s+בפוליסה|לוח\s+\d\s*-\s*תמצית|מה\s+הסכום\s+המקסימלי\s+שניתן\s+לתבוע"
+                              r"|מחיר\s+(?:ה)?ביטוח\s+(?:ה)?חודשי|טבלת\s+(?:פירוט\s+)?דמי\s+(?:ה)?ביטוח")
+
+
+def is_disclosure_page(text: str | None) -> bool:
+    t = re.sub(r"\s+", " ", text or "")
+    return bool(_DISCLOSURE_HEAD.search(t) or _DISCLOSURE_HEAD.search(t[::-1]))
+
+
+def disclosure_pages(page_texts: list[str]) -> set[int]:
+    """1-based pages that hold a disclosure summary ("גילוי נאות" / "תמצית תנאי הביטוח")."""
+    return {k + 1 for k, t in enumerate(page_texts) if is_disclosure_page(t)}
+
+
+def off_disclosure_page(anchors: list[int | None], page_texts: list[str]) -> int | None:
+    """For a cover / benefit citation on a disclosure-summary page: the first of `anchors` (the pages the same appendix's own
+    policy-clause answers cite - the insured event, the benefit calculation) that is inside the PDF and neither a TOC nor a
+    disclosure page, else None (kept)."""
+    skip = toc_pages(page_texts) | disclosure_pages(page_texts)
+    return next((p for p in anchors if isinstance(p, int) and 1 <= p <= len(page_texts) and p not in skip), None)

@@ -45,6 +45,8 @@ from core.questions.validation import (  # noqa: E402
     document_deducts,
     drop_segments,
     fix_bcc_spread,
+    fix_unlimited_preexisting,
+    preexisting_duration_unstated,
     subject_to_general_terms,
 )
 from core.questions.validation import _SEGMENT  # noqa: E402
@@ -354,6 +356,12 @@ _BAD_CAUSES = {k: re.compile(v) for k, v in {
     "fusion": r"(?<!\S)[ובלהמשכ]{0,2}היתוך(?!\S)",
     "radioactive": r"(?<!\S)[ובלהמשכ]{0,2}רדיואקטיבי\S*",
     "nonconv": r"(?<!\S)(לא|בלתי) קונבנציונ\S*",
+    # A nuclear weapon is war-time nuclear material (client, 2026-12-27, #29 Menorah 903 vs Direct 216/02): Direct §11.4.3 p.15
+    # "חומר גרעיני מלחמתי / תהליכים גרעיניים" holds Menorah's "נשק לא קונבנציונלי (גרעיני, כימי או ביולוגי)" - never "✓ אין חריג
+    # כזה". Over the words after _drop_nuclear_war ("מלחמתי" after "גרעיני" is gone): "נשק ... גרעיני" / "חומר / תהליכים גרעיניים".
+    # A bare "(חריג ל)נשק לא קונבנציונלי" line is the same family (#29 Direct 216/02 in #4 / #14 / #19 / #22 / #29 / #34 / #36 / #47).
+    "nukeweapon": r"(?<!\S)[ובלהמשכ]{0,2}נשק (?:[ה]?גרעיני\S*|(?:לא|בלתי) קונבנציונ\S*)"
+                  r"|(?<!\S)[ובלהמשכ]{0,2}(?:חומר|חומרי|תהליכים|תהליך) [ה]?גרעיני\S*",
     "nuclear_waste": r"(?<!\S)[ובלהמשכ]{0,2}פסולת [ה]?גרעינית",
     "xray": r"(?<!\S)[ובלהמשכ]{0,2}(קרינת|קרני) [ה]?רנטגן(?!\S)",  # never "צילום רנטגן" (a test, Ayalon 1346 p.5)
     "ionizing": r"(?<!\S)[ובלהמשכ]{0,2}קרינה [ה]?מיי?ננת",
@@ -864,11 +872,16 @@ _TERMINATION_SEG = re.compile(
     r"|(?:פירעון|פרעון)(?:\s+(?:ה)?הלוואה(?:\s+(?:ה)?מבוטחת)?)?)")
 
 
+_PREEXIST_TOPIC = re.compile(r"מצב\s+(?:ה)?(?:רפואי\s+)?(?:ה)?(?:קודם|קיים)|preexist|congenital")
+
+
 def _guard_side(text, sh, topic: str, d: dict):
     """One side of a pair (a judge's text and its short form) under the guardrails; (text, sh) unchanged when nothing applies."""
     if not text or text == "=":
         return text, sh
     new = fix_bcc_spread(text, d.get("_text") or "") if d.get("_text") is not None else text
+    if d.get("_text") is not None:  # 5c: no inferred "ללא הגבלת זמן" for a pre-existing condition (#34 Migdal 2146)
+        new = fix_unlimited_preexisting(new, d["_text"], about_preexisting=bool(_PREEXIST_TOPIC.search(topic or "")))
     if d.get("gt") and _GT_TOPIC.search(topic or "") and _GT_NONE.search(text) and GENERAL_TERMS_NOTE not in text:
         return GENERAL_TERMS_NOTE, None
     if (d.get("gtr") and _GTR_TOPIC.search(topic or "") and _GTR_NONE.search(text) and not _GTR_POSITIVE.search(text)
@@ -889,6 +902,13 @@ def _guard_side(text, sh, topic: str, d: dict):
     excl = bool(_EXCL_TOPIC.search(topic or ""))
     if excl and any(_TERMINATION_SEG.fullmatch(seg.strip(" ,;.")) for seg in _SEGMENT.findall(new)):
         new = drop_segments(new, lambda seg: bool(_TERMINATION_SEG.fullmatch(seg.strip(" ,;.")))) or text
+    if sh and d.get("_text") is not None:
+        pts0 = sh.get("pts") or []
+        pts1 = [fix_unlimited_preexisting(x, d["_text"], about_preexisting=bool(_PREEXIST_TOPIC.search(topic or ""))) for x in pts0]
+        if pts1 != pts0:
+            sh = {**sh, "pts": pts1}
+            if new == text:
+                return text, sh
     if new == text:
         return text, sh
     if sh:
@@ -897,6 +917,169 @@ def _guard_side(text, sh, topic: str, d: dict):
         if not sh["pts"] and not sh.get("nums"):
             sh = None
     return new, sh
+
+
+# ---------- completeness guardrails (client, 2026-12-27, #29 / #28 / #33 / #34) ----------
+# A deductible only on an ancillary / optional service (second or pathology opinion, psychological support, screening, medical
+# research and case management, consultation) is no deductible of the benefit itself: d.dedAnc, and the page shows no green on
+# either side of its deductible row (Menorah 903 "בכיסויים הנוספים בלבד", Menorah 762 "רק בחוות דעת שניה פתולוגית", Migdal 2150
+# "400 ₪ לביצוע בדיקות סקר").
+_ANCILLARY_DED = re.compile(r"חוות\s+(?:ה)?דעת|פתולוג|בדיק(?:ות|ה)\s+(?:ה)?סקר|סקר|ליווי|ניהול\s+(?:ה)?מקרה|התייעצ|פסיכולוג|חקר\s+(?:ה)?רפואי"
+                           r"|טיפול(?:ים)?\s+פסיכו|רפואה\s+משלימה|ייעוץ|אבחון\s+מהיר|כיסויים\s+(?:ה)?נוספים|שירות(?:י)?\s+(?:ה)?(?:חקר|ליווי)")
+_ANCILLARY_ONLY = re.compile(r"(?:ב|ל)?כיסויים\s+(?:ה)?נוספים\s+בלבד|רק\s+(?:ב|ל)(?:חוות|בדיק|שירות|טיפול|ליווי|התייעצ|ייעוץ|כיסויים\s+(?:ה)?נוספים)")
+_NO_DED = re.compile(r"^\s*(?:לא\s+קיימת|אין|ללא)\s+השתתפות")
+
+
+def ancillary_only_deductible(d: dict) -> bool:
+    """The appendix's deductible (base.deductible_exists) sits only on ancillary services - never on the core benefit."""
+    a = d["qa"].get("base.deductible_exists")
+    if not a or a[0] not in ("FOUND", "AMBIGUOUS") or not a[1] or _NO_DED.search(a[1]) or d["cat"].startswith("health.surgeries"):
+        return False
+    if _ANCILLARY_ONLY.search(a[1]):
+        return True
+    segs = [x for x in re.split(r"[;.\n]\s*|,\s*(?=\D)", a[1]) if re.search(r"\d", x)]
+    return bool(segs) and all(_ANCILLARY_DED.search(x) for x in segs)
+
+
+# Exclusion families an appendix prints in its own exclusions that its extracted list must name (#34 Migdal 2146 §5.9 p.14 suicide was
+# in the quote, not in the answer). Major causes only - a flight inside an extreme-sports list is that list's item.
+EXCL_FAMILIES = {
+    "suicide": r"התאבד|(?:פגיעה|חבלה|פציעה)\s+עצמית|איבוד\s+(?:ל)?דעת",
+    "drugs": r"(?<![א-ת])[ובלה]?סמים|אלכוהול|שכרות|משקאות\s+משכרים",
+    "nuclear": r"גרעיני|רדיואקטיב|קרינה\s+מיי?ננת|ביקוע|היתוך|לא\s+קונבנציונ",
+    "war": r"מלחמה(?!תי)|מלחמתית|(?<![א-ת])[ובלה]?איבה(?![א-ת])|טרור",
+    "crime": r"פלילי|עבירה|מעשה\s+פשע",
+    "military": r"שירות\s+צבאי|אופי\s+צבאי|פעילות\s+צבאית",
+}
+EXCL_QUESTIONS = ("base.exclusions", "base.accident_war_military_exclusions", "base.limitations",
+                  "base.congenital_preexisting_exclusions", "critical_illness.excluded_states")
+_ITEM_NO = re.compile(r"(?<![\d.])(\d{1,2}(?:\s*\.\s*\d{1,2}){1,3})\s*\.?\s")
+
+
+def exclusion_section_text(pages: list[str]) -> str:
+    """The PDF's exclusion sections (exclusion_spans of each page), whitespace-flattened."""
+    return " ".join(re.sub(r"\s+", " ", t[a:b]) for t in pages for a, b in exclusion_spans(t))
+
+
+def missing_exclusions(d: dict, text: str, pages: list[str] | None = None) -> list[tuple[str, str, str]]:
+    """(family, point, clause number) of each EXCL_FAMILIES cause the PDF's exclusions (or the answer's quote) print and none of the
+    appendix's exclusion answers name. The point is the PDF's own clause, cut before "בין ש..." and at 80 characters."""
+    a = d["qa"].get("base.exclusions")
+    if not a or a[0] not in ("FOUND", "AMBIGUOUS") or not a[1]:
+        return []
+    quote = re.sub(r"\s+", " ", a[2] or "")
+    excl = exclusion_section_text(pages if pages is not None else [text])
+    own = " ".join([(d["qa"].get(q) or [0, ""])[1] or "" for q in EXCL_QUESTIONS]
+                   + [p for q in EXCL_QUESTIONS for p in (((d.get("qs") or {}).get(q) or {}).get("pts") or [])])
+    flat = re.sub(r"\s+", " ", text or "")
+    out = []
+    for k, rx in EXCL_FAMILIES.items():
+        if re.search(rx, own) or not (re.search(rx, quote) or re.search(rx, excl)):
+            continue
+        m = re.search(rx, excl) or re.search(rx, flat)
+        src = excl if re.search(rx, excl) else flat
+        if not m:
+            continue
+        nos = [x for x in _ITEM_NO.finditer(src[:m.start()])]
+        start = nos[-1].end() if nos and m.start() - nos[-1].end() < 120 else max(0, src.rfind(" ", 0, max(0, m.start() - 20)))
+        nxt = _ITEM_NO.search(src, m.end())
+        clause = src[start:nxt.start() if nxt and nxt.start() - m.end() < 200 else m.end() + 120]
+        clause = re.split(r"\s+בין\s+(?:ש|אם)|[.;]", clause.strip(" .,;:"), maxsplit=1)[0].strip(" .,;:")
+        clause = re.sub(r"\s*ו/או\s*", " או ", clause)
+        if len(clause) > 80:
+            clause = clause[:80].rsplit(" ", 1)[0]
+        no = re.sub(r"\s+", "", nos[-1].group(1)) if nos and m.start() - nos[-1].end() < 120 else ""
+        if clause and re.search(rx, clause):
+            out.append((k, clause, no))
+    return out
+
+
+def _held(item: str, pts: list[str]) -> bool:
+    """A list item is named by one of `pts`: every word of a two-word item, two in three of a longer one, in one point."""
+    from core.matching.strict_words import compat, content_words, word_stems  # noqa: PLC0415
+    ws = list(dict.fromkeys(content_words(re.sub(r"\([^)]*\)", " ", item)) or content_words(item)))
+    if not ws:
+        return True
+    need = len(ws) if len(ws) <= 2 else -(-len(ws) * 2 // 3)
+    iw = [s for w in content_words(item) for s in word_stems(w)]
+    for p in pts:
+        pw = [s for w in content_words(p) for s in word_stems(w)]
+        pws = content_words(p)
+        # a broader name already listed ("שיתוק" for "שיתוק פרפלגיה / קוודריפלגיה", Phoenix 5282)
+        if pws and len(pws) < len(ws) and all(any(compat(q, s) for q in word_stems(w) for s in iw) for w in pws) \
+                and re.match(r"\s*" + re.escape(p.strip().split()[0]), item):
+            return True
+        if sum(any(compat(q, s) for q in word_stems(w) for s in pw) for w in ws) >= need:
+            return True
+    return False
+
+
+def complete_lists(d: dict, text: str | None) -> None:
+    """d.dedAnc; an exclusion family the PDF prints added to base.exclusions; a disease of the full list added to the covered-events
+    summary; a cover / benefit citation on a disclosure-summary page moved to the policy clause. Idempotent."""
+    d.pop("dedAnc", None)
+    if ancillary_only_deductible(d):
+        d["dedAnc"] = True
+    if text is None:
+        return
+    qs = d.setdefault("qs", {})
+    # 1. exclusions the PDF prints that the answer drops
+    add = missing_exclusions(d, text, d.get("_pages"))
+    if add:
+        a = d["qa"]["base.exclusions"]
+        extra = ", ".join(f"{c}" + (f" (סעיף {no})" if no else "") for _, c, no in add)
+        a[1] = re.sub(r"\.?\s*$", "", a[1]) + f", וכן {extra}."
+        sh = qs.get("base.exclusions")
+        if sh is not None:
+            sh["pts"] = list(dict.fromkeys([*(sh.get("pts") or []), *(c for _, c, _ in add)]))
+    # 2. covered events: every disease of the appendix's own full list (#34: עמילואידוזיס ראשונית, ניוון שרירים Limb Girdle / Becker
+    #    Duchenne were in full_event_list only)
+    full = (qs.get("critical_illness.full_event_list") or {}).get("pts") or []
+    cov = qs.get("base.covered_events")
+    ca = d["qa"].get("base.covered_events")
+    if d["cat"].startswith("health.critical_illness") and cov and len(cov.get("pts") or []) >= 8 and len(full) >= 8 and ca and ca[1]:
+        pts = list(cov["pts"])
+        added = []
+        for k, x in enumerate(full):
+            if _held(x, pts):
+                continue
+            prev = next((j for y in reversed(full[:k]) for j, p in enumerate(pts) if _held(y, [p])), len(pts) - 1)
+            pts.insert(prev + 1, x)
+            added.append(x)
+        if added:
+            cov["pts"] = pts
+            if not all(_held(x, [ca[1]]) for x in added):
+                ca[1] = re.sub(r"\.?\s*$", "", ca[1]) + ", וכן " + ", ".join(x for x in added if not _held(x, [ca[1]])) + "."
+    # 3. citations of the cover / benefit questions on a disclosure-summary page
+    from core.questions.evidence_page import disclosure_pages, moved_page, off_disclosure_page  # noqa: PLC0415
+    pages = d.get("_pages")
+    if pages:
+        disc = disclosure_pages(pages)
+        for q in _CLAUSE_CITED:
+            a = d["qa"].get(q)
+            if not a or a[0] not in ("FOUND", "AMBIGUOUS") or d.get("partial"):
+                continue
+            src = [d["qa"][x] for x in _CLAUSE_CITED[q] if (d["qa"].get(x) or ["NOT_FOUND"])[0] in ("FOUND", "AMBIGUOUS")]
+            if a[3] in disc:
+                pg = off_disclosure_page([b[3] for b in src], pages)
+                if not pg:
+                    continue
+                a[3] = pg
+                if len(a) > 4 and isinstance(a[4], list):
+                    a[4] = [x for x in a[4] if x not in disc and x != pg]
+            # The quote is the clause of the cited page, never the disclosure summary's wording (regression check 9 "cited page holds the
+            # quote"): the quote of the clause answer that cites this page, when that one holds on it. Idempotent.
+            was = moved_page(a[3], a[2], pages) if a[2] else None
+            if was in disc:
+                b = next((b for b in src if b[3] == a[3] and b[2] and not moved_page(b[3], b[2], pages)), None)
+                if b:
+                    a[2] = b[2]
+
+
+# The cover / benefit answer cites the policy clause the appendix's own clause answers cite (#34: "מה מכוסה" p.16 -> §2 "מקרה הביטוח"
+# p.2; "סוג תגמול" p.16 -> §3 "הכיסוי הביטוחי ותשלום תגמולי הביטוח").
+_CLAUSE_CITED = {"base.covered_scope": ("base.insured_event", "base.covered_events", "critical_illness.full_event_list"),
+                 "base.benefit_type": ("base.benefit_calculation", "base.insurance_amount_details", "base.insured_event")}
 
 
 def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
@@ -912,6 +1095,8 @@ def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
             continue
         texts[d["id"]] = t = _pdf_text(path)
         d["_text"] = t
+        from core.pdf_processing.page_text_cache import page_texts  # noqa: PLC0415
+        d["_pages"] = page_texts(path)
         if defers_to_general_terms(t):
             d["gt"] = True
         elif subject_to_general_terms(t):
@@ -931,10 +1116,13 @@ def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
                     a[1] = new or None
                     if not new:
                         a[0] = "NOT_FOUND"
+            if len(a) > 2 and a[2]:  # a quote the model re-worded ("BCC ו SCC אלא אם כן התפשטו", Harel 541) - not the PDF's
+                a[2] = fix_bcc_spread(a[2], t)
             sh = qs.get(q)
             if not sh:
                 continue
-            pts = [fix_bcc_spread(x, t) for x in sh.get("pts") or []]
+            pts = [fix_unlimited_preexisting(fix_bcc_spread(x, t), t, about_preexisting=q == "base.congenital_preexisting_exclusions")
+                   for x in sh.get("pts") or []]
             if q == "base.exclusions":
                 pts = [x for x in pts if not TERMINATION_ITEM.match(x)]
             if not d.get("deducts", True):
@@ -970,7 +1158,7 @@ def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
         for x in o.get("diffs") or []:
             for src, dst, d in (("document_a", "as", A), ("document_b", "bs", B)):
                 new, sh = _guard_side(x.get(src), x.get(dst), x.get("topic"), d)
-                if new != x.get(src):
+                if new != x.get(src) or sh != x.get(dst):
                     x[src] = new
                     changed = True
                     if sh:
@@ -986,9 +1174,27 @@ def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
             if (na, nb) != (a0, pt.get("b")):
                 pt["a"], pt["b"] = na, nb
                 changed = True
+        # The pair summary and its points (o.r / o.rs: "חריג מצב רפואי קודם ללא הגבלת זמן מגדל") under 5c, each clause by the
+        # company it names (both when it names neither).
+        def side_fix(t: str, A=A, B=B) -> str:
+            who = [x for x in (A, B) if x["co"] in t] or [A, B]
+            if all(x.get("_text") is not None and preexisting_duration_unstated(x["_text"]) for x in who):
+                return fix_unlimited_preexisting(t, who[0]["_text"])
+            return t
+        if o.get("r"):
+            r1 = "".join(side_fix(seg) for seg in re.split(r"(?<=[.;\n])", o["r"]))
+            if r1 != o["r"]:
+                o["r"], changed = r1, True
+        if (o.get("rs") or {}).get("pts"):
+            pts1 = [side_fix(x) for x in o["rs"]["pts"]]
+            if pts1 != o["rs"]["pts"]:
+                o["rs"] = {**o["rs"], "pts": pts1}
+                changed = True
         n["pairs"] += changed
     for d in docs:
+        complete_lists(d, d.get("_text"))
         d.pop("_text", None)
+        d.pop("_pages", None)
     return n
 
 

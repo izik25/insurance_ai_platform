@@ -591,16 +591,44 @@ def document_ties_spread_to_bcc(document_text: str) -> bool:
     """The document prints a spread condition right after BCC (before SCC or the next numbered item)."""
     flat = re.sub(r"\s+", " ", document_text or "")
     for m in _BCC.finditer(flat):
-        seg = re.split(r"Squamous|SCC|קשקש|\d+\.\d+", flat[m.end():m.end() + 120], maxsplit=1, flags=re.I)[0]
+        # up to SCC, the next numbered / lettered item (".1", ")א", "ב.", "3.2") or a ";" - a visual-order line (Clal 2909 / 2670,
+        # AIG, Ayalon 1346: "Basal Cell Carcinoma- וHyperkeratosis .1 אלא אם כן התפשטוSquamous Cell") puts SCC's carve-out after BCC
+        seg = re.split(r"Squamous|SCC|קשקש|\d+\.\d+|;|(?<!\S)(?:\.\d{1,2}|\d{1,2}\.|\.[א-ו]|[א-ו]\.|\)[א-ו]|\(?[א-ו]\))(?!\S)",
+                       flat[m.end():m.end() + 120], maxsplit=1, flags=re.I)[0]
         if re.search(r"התפשט", seg):
             return True
     return False
 
 
+# The two skin cancers named together under one carve-out (client, 2026-12-27, #22 Harel 466, #23 Harel 541, #38 Phoenix 5630):
+# "Basal Cell Carcinoma ו-Squamous Cell Carcinoma אלא אם התפשטו", "Basal Cell Carcinoma/Squamous Cell Carcinoma ללא התפשטות",
+# "Hyperkeratosis, Basal Cell Carcinoma, Squamous Cell Carcinoma מוחרגים אלא אם התפשטו" - every PDF prints BCC (with Hyperkeratosis)
+# as its own item and the carve-out under SCC only. Split into two items: "Basal Cell Carcinoma (בכל מקרה); Squamous Cell ... אלא אם".
+_BCC_NAME = r"(?:Basal\s*Cell(?:\s*Carcinoma)?|BCC|קרצינומה\s+של\s+תאי\s+בסיס|(?:סרטן|קרצינומה)\s+(?:ה)?בזאלי\S*)"
+_SCC_NAME = r"(?:Squamous\s*Cell(?:\s*Carcinoma)?|SCC|קרצינומה\s+(?:ה)?קשקשית|(?:סרטן|קרצינומה)\s+(?:ה)?קשקשי\S*)"
+_BCC_SCC_JOINED = re.compile(r"(" + _BCC_NAME + r")(\s*(?:\(BCC\))?\s*(?:,|/|ו-?|-|\+|או)?\s*(?:ו-?)?\s*)(" + _SCC_NAME + r"(?:\s*\(SCC\))?)", re.I)
+BCC_SPLIT_NOTE = "(בכל מקרה)"
+
+
+def split_joined_bcc_scc(text: str, document_text: str = "") -> str:
+    """'BCC ו-SCC אלא אם התפשטו' -> 'BCC (בכל מקרה); SCC אלא אם התפשטו' unless the document ties the carve-out to BCC (see above)."""
+    if not text or "התפשט" not in text or not _BCC.search(text) or document_ties_spread_to_bcc(document_text):
+        return text
+
+    def sub(m: re.Match) -> str:
+        tail = text[m.end():m.end() + 80]
+        if "התפשט" not in re.split(r"[;⁞\n]|(?<=[.])\s", tail, maxsplit=1)[0]:
+            return m.group(0)
+        return f"{m.group(1)} {BCC_SPLIT_NOTE}; {m.group(3)}"
+    return _BCC_SCC_JOINED.sub(sub, text)
+
+
 def fix_bcc_spread(text: str, document_text: str) -> str:
-    """'Basal Cell Carcinoma מוחרג אלא אם התפשט' -> 'Basal Cell Carcinoma מוחרג' when the carve-out is SCC's (see 5b)."""
+    """'Basal Cell Carcinoma מוחרג אלא אם התפשט' -> 'Basal Cell Carcinoma מוחרג' when the carve-out is SCC's (see 5b); two names
+    joined under one carve-out are split (split_joined_bcc_scc)."""
     if not text or not _BCC.search(text) or "התפשט" not in text or document_ties_spread_to_bcc(document_text):
         return text
+    text = split_joined_bcc_scc(text, document_text)
     out, pos = [], 0
     for m in list(_SEG_BREAK.finditer(text)) + [None]:
         end = m.start() if m else len(text)
@@ -608,6 +636,62 @@ def fix_bcc_spread(text: str, document_text: str) -> str:
         if _BCC.search(seg) and not _SCC.search(seg) and "התפשט" in seg:
             new = _SPREAD.sub("", seg).rstrip()
             seg = new + "." if seg.rstrip().endswith(".") and not new.endswith(".") else new
+        out.append(seg + (text[m.start():m.end()] if m else ""))
+        pos = m.end() if m else len(text)
+    return "".join(out)
+
+
+# 5c. No inferred "ללא הגבלת זמן" (client, 2026-12-27, #34 Migdal מזור מורחב): an appendix that sends its pre-existing condition
+#     exclusion to the General Terms ("סעיף 20 ('חריג מצב רפואי קודם') המופיע בתנאים הכלליים ... חלים גם על תוכנית זו") states no
+#     duration - "קיים חריג ללא הגבלת זמן" is inferred from silence. Also Menorah 707 / 708 ("כמפורט בסעיף 20 לתנאים הכלליים ...
+#     חל ללא הגבלת זמן"), Hachshara 532 / Harel 512 (regulations). The duration reads "משך החריג אינו מפורט בנספח". An appendix
+#     with its own clause and no general-terms reference (Phoenix 191 "מצב בריאות שהיה קיים בעת הוצאת הפוליסה") keeps its wording.
+# also the bare "החריג אינו מוגבל לתקופה (בנספח) (אלא לפי התקנות / אלא חל כל עוד ...)" (Ayalon א"ל1, Clal 4154, Direct 200/01, Menorah 708)
+_UNLIMITED = re.compile(r"\s*,?\s*(?:(?:ה)?חריג\s+(?=אינו|איננו))?(?:(?:אינו\s+מוגבל\s+(?:ל|ב)?(?:תקופה|זמן)\s+)?(?:אלא\s+)?(?:ה?חל\s+)?\(?\s*(?:ללא|בלי)\s+הגבל(?:ת|ה)\s+"
+                        r"(?:ב)?זמן(?:\s+(?:מפורשת|בנוסח|בנספח))*\s*\)?"
+                        r"|(?:אינו|איננו)\s+מוגבל\s+(?:ל|ב)?(?:תקופה|זמן)(?:\s+(?:מפורשת|בנוסח|בנספח))*"
+                        r"(?:\s+אלא\s+(?:ה?חל\s+כל\s+עוד|לפי)[^.;⁞\n]*)?)")
+_UNLIMITED_IN_DOC = re.compile(r"(?:ללא|בלי)\s+הגבל(?:ת|ה)\s+(?:ב)?זמן|ללא\s+הגבלת\s+תקופה")
+_PREEXIST_SUBJ = re.compile(r"מצב(?:\s+ה?רפואי|\s+(?:ה)?בריאות)?\s+(?:ה)?(?:קודם|קיים)|שהיה\s+קיים\s+בעת|מצבו\s+הרפואי\s+הקודם")
+_PREEXIST_REF = re.compile(r"תנאי(?:ם)?\s+(?:ה)?כלליים|תנאים\s+(?:ה)?כללים|תקנות|סעיף\s+20|חוזר\s+(?:ה)?מפקח")
+UNLIMITED_NOTE = "משך החריג אינו מפורט בנספח"
+
+
+def preexisting_duration_unstated(document_text: str) -> bool:
+    """The PDF states no duration of its own for the pre-existing condition exclusion: it never says "ללא הגבלת זמן", and it names
+    the exclusion only next to a General Terms / regulations reference (or not at all)."""
+    flat = re.sub(r"\s+", " ", document_text or "")
+    if _UNLIMITED_IN_DOC.search(flat) or _UNLIMITED_IN_DOC.search(flat[::-1]):
+        return False
+    for x in (flat, flat[::-1]):
+        for m in _PREEXIST_SUBJ.finditer(x):
+            # a continuity clause ("ללא חיתום מחדש או בחינה מחודשת של מצב רפואי קודם", Menorah 707 / 708 / 709) is no exclusion
+            if re.search(r"(?:בחינה|בדיקה)\s+(?:מחודשת\s+)?(?:של\s+)?$|חיתום[^.]{0,40}$", x[max(0, m.start() - 60):m.start()]):
+                continue
+            w = x[max(0, m.start() - 250):m.end() + 250]
+            if not (_PREEXIST_REF.search(w) or _PREEXIST_REF.search(w[::-1])):
+                return False
+    return True
+
+
+def fix_unlimited_preexisting(text: str, document_text: str, about_preexisting: bool = False) -> str:
+    """"חריג מצב רפואי קודם ללא הגבלת זמן" -> "חריג מצב רפואי קודם, משך החריג אינו מפורט בנספח" where the PDF states no duration
+    (5c). about_preexisting: the whole text is on that subject (its question / topic); else only a clause that names it."""
+    if not text or not _UNLIMITED.search(text) or not preexisting_duration_unstated(document_text):
+        return text
+    out, pos = [], 0
+    for m in list(re.finditer(r"[.;⁞\n]", text)) + [None]:
+        end = m.start() if m else len(text)
+        seg = text[pos:end]
+        if _UNLIMITED.search(seg) and (about_preexisting or _PREEXIST_SUBJ.search(seg)):
+            def rep(u: re.Match, seg=seg) -> str:
+                before = seg[:u.start()].strip(" ,(:")
+                return UNLIMITED_NOTE if not before or before in ("החריג", "חריג") else ", " + UNLIMITED_NOTE
+            new = _UNLIMITED.sub(rep, seg)
+            new = re.sub(r"^\s*(?:ה)?חריג\s*(?=" + UNLIMITED_NOTE + ")", "", new)
+            new = re.sub(r",?\s*החריג,\s*(?=" + UNLIMITED_NOTE + ")", ", ", new)  # "..., החריג ללא הגבלת זמן"
+            new = re.sub(re.escape(UNLIMITED_NOTE) + r"(?=[^\s.,;:)])", UNLIMITED_NOTE + " ", new)
+            seg = (" " if seg[:1] == " " and not new.startswith(" ") else "") + new
         out.append(seg + (text[m.start():m.end()] if m else ""))
         pos = m.end() if m else len(text)
     return "".join(out)
@@ -660,6 +744,7 @@ def apply_global_guardrails(question_id: str, answer_text: str, document_text: s
                 text += "."
     text = fix_consultation_cap(text, document_text)
     text = fix_bcc_spread(text, document_text)
+    text = fix_unlimited_preexisting(text, document_text, about_preexisting=question_id == _CONGENITAL_QUESTION)
     if question_id == _RENEWAL_QUESTION and _RENEWS.search(text) and renewal_only_after_cancellation(document_text):
         text = re.sub(r"[ \t]{2,}", " ", _RENEWS.sub("", text)).strip(" ,;:\n")
         if "ביטול" not in text:

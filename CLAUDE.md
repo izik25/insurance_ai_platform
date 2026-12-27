@@ -91,6 +91,32 @@ prompt rules and the code backstops in step when changing either.
       "✓ אין" when two parallels lack the same exclusion (`sharedLack`).
     - Point-vs-point keeps the base period of "פרמטרים מרכזיים" (90 days, not only 365 / 180; page `withBase`). "תקרות" shows
       no partial-payout rate ("סרטן מוקדם: 15%", "קרוהן: 20% מסכום הביטוח"; page `capText`, `PCT_RATE`).
+16. **Completeness and alignment gate (client, 2026-12-27, #22 / #23 / #28 / #29 / #33 / #34 / #38).** `qa_all_48.py` checks 11–14
+    and the tightened 2 / 5 / 9 / 10:
+    - A deductible on an ancillary / optional service only (second / pathology opinion, psychological support, screening, medical
+      research and case management, consultation): NEITHER cell of the deductible row is green (export `ancillary_only_deductible` →
+      `d.dedAnc`; page `noGreenAncillaryDeductible(t, ds)`, `ANCILLARY_ONLY`).
+    - BCC and SCC named together under one carve-out ("BCC ו-SCC אלא אם התפשטו", "BCC/SCC ללא התפשטות") are split: "Basal Cell
+      Carcinoma (בכל מקרה); Squamous Cell Carcinoma אלא אם ..." (`validation.split_joined_bcc_scc`, also in quotes and pair texts). A
+      visual-order PDF line (".1 אלא אם כן התפשטוSquamous") is no tie of the carve-out to BCC (`document_ties_spread_to_bcc`).
+    - Nuclear / unconventional weapons = war-time nuclear material ("חומר גרעיני מלחמתי", "תהליכים גרעיניים"): export cause
+      `nukeweapon` (also a bare "נשק לא קונבנציונלי" line); never "✓ אין חריג כזה" when the column's PDF prints that exclusion family
+      (check 11, #29 Direct 216/02 §11.4.3).
+    - Never infer "ללא הגבלת זמן" for a pre-existing condition exclusion the appendix sends to the General Terms / regulations: "משך
+      החריג אינו מפורט בנספח", also for a bare "החריג אינו מוגבל לתקופה" (`validation.preexisting_duration_unstated`, `fix_unlimited_preexisting`, in answers, short points, pair
+      sides, summaries; check 12, #34 Migdal 2146, Menorah 707 / 708, Hachshara 532, Harel 512).
+    - Two items share an exclusion line only by a topic word, never by a qualifier ("מסוימות", "מוחרגות", "חריג", "אחרים"; page
+      `ALIGN_FILLER` in `itemSim`, also "בנספח" / "לא מפורט"; check 13: "טיסות מסוימות" was opposite "מחלות עור מסוימות"). A line that
+      holds the selected appendix's item is matched against that item only, never through another parallel's item (`alignedList`: Ayalon
+      529 "BCC" got Direct's "Hyperkeratosis" through Clal's "BCC ו-Hyperkeratosis"; Harel 462's nuclear line got war-only items).
+    - Every major exclusion family the PDF prints (suicide, drugs, nuclear, war, crime, military) is in the extracted exclusions; the
+      export adds the PDF's own clause (`missing_exclusions`, #34 §5.9 "ניסיון התאבדות או פגיעה עצמית מכוונת"; check 14).
+    - The covered-events summary holds every disease of the appendix's own full list (`complete_lists`, #34: עמילואידוזיס ראשונית,
+      ניוון שרירים Limb Girdle / Becker Duchenne; check 10).
+    - "מה מכוסה" / "סוג תגמול" cite the policy clause, not a disclosure summary (גילוי נאות / תמצית תנאי הביטוח / תיאור הכיסויים): the
+      page the appendix's insured-event / benefit-calculation answers cite (`evidence_page.disclosure_pages`, `off_disclosure_page`,
+      export `_CLAUSE_CITED`; check 9; #34 p.16 → p.2 / p.9). The quote moves with the citation: the clause answer's quote on that page
+      (regression check 9 "cited page holds the quote").
 
 Rules 6–8 and the extension of rule 1 are in the "כללי פסיקה (לקוח, 25.12.2026, #4 / #17)" block of both prompts; rules
 9–11 in the "כללי פסיקה (לקוח, 26.12.2026, #21)" block; rules 12–14 in the "כללי פסיקה (לקוח, 27.12.2026, #47)" block.
@@ -99,8 +125,8 @@ Manual DB fixes keep extra cited pages in `raw_response.pages`; the page shows t
 ## Before deploying the review page (and before every new batch)
 
 All must pass:
-- `$PY scripts/qa_all_48.py` → `ALL 48 PASS` (0 failures and 0 JS errors on all 48 appendices; about 5 minutes). It is the
-  systemic gate of rule 15. Run it after every data or page change, before any deploy and before starting a new batch. `--all`
+- `$PY scripts/qa_all_48.py` → `ALL 48 PASS` (0 failures and 0 JS errors on all 48 appendices, 14 checks; about 5 minutes). It is
+  the systemic gate of rules 15–16. Also `node --check` on the page's script (extract the `<script>` blocks). Run it after every data or page change, before any deploy and before starting a new batch. `--all`
   prints every failure, `--only 3,7` runs some checks, and `--from-dump` re-checks a saved render. After a page data change,
   re-run `$PY scripts/export_review_data.py frontend/public/review.html --ft-only ../../polydata-review/pdf` (about 10 minutes, no
   DB, no OpenAI cost).

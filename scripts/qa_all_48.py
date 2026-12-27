@@ -186,6 +186,7 @@ class Pdf:
 
 _PDFS: dict[int, Pdf | None] = {}
 LINES: list[str] | None = None  # DATA.lines: the texts of the d.ft / d.fm keys
+PAIRS: list[dict] = []  # DATA.outcomes
 
 
 def pdf_of(docs, i: int, pdf_dir: Path) -> Pdf | None:
@@ -310,7 +311,7 @@ def check1(r, docs, pdf_dir) -> list[tuple[int, str]]:
     return out
 
 
-_BCC = re.compile(r"BCC|Basal|בזאלי|בסיסי", re.I)
+_BCC = re.compile(r"BCC|Basal(?:\s*Cell)?(?:\s*Carcinoma)?|בזאלי|תאי בסיס", re.I)
 _SPREAD = re.compile(r"אלא אם|למעט אם|אם התפשט|שהתפשט|התפשטו|התפשט")
 
 
@@ -319,20 +320,26 @@ def check2(r, docs, pdf_dir) -> list[tuple[int, str]]:
     out = []
 
     def bcc_spread(t: str) -> str | None:
+        """An item that puts a spread carve-out on BCC: BCC alone with it, or BCC and SCC named together under it ("Basal Cell
+        Carcinoma ו-Squamous Cell Carcinoma אלא אם התפשטו", "BCC/SCC ללא התפשטות", "Hyperkeratosis, BCC, SCC מוחרגים אלא אם התפשטו")."""
         for item in re.split(r"[;⁞\n]|,\s*(?=[A-Za-zא-ת]{2,}[^,]{0,30}(?:Carcinoma|SCC|BCC|מלנומה|קרצינומה))|\.\s", t or ""):
-            if _BCC.search(item) and _SPREAD.search(item) and not re.search(r"SCC|Squamous|קשקש", item, re.I):
-                if re.search(r"מוחרג(?:ת|ים|ות)?\s+(?:תמיד|בכל מקרה)|תמיד מוחרג|בכל מקרה", item):
-                    continue
+            b = _BCC.search(item)
+            if not b or not _SPREAD.search(item[b.end():]):
+                continue
+            if re.search(r"מוחרג(?:ת|ים|ות)?\s+(?:תמיד|בכל מקרה)|תמיד מוחרג|בכל מקרה", item[b.start():b.end() + 30]):
+                continue
+            sc = re.search(r"SCC|Squamous|קשקש", item[b.end():], re.I)
+            if not sc:
+                return item.strip()
+            # SCC after BCC: joined (only a joiner between the names) -> the carve-out covers both
+            between = item[b.end():b.end() + sc.start()]
+            if re.fullmatch(r"\s*(?:Cell)?\s*(?:Carcinoma)?\s*(?:\(BCC\))?\s*(?:,|/|ו-?|-|\+|או)?\s*(?:ו-?)?\s*", between, re.I):
                 return item.strip()
         return None
 
     def pdf_ties_bcc(pdf: Pdf) -> bool:
-        for m in re.finditer(r"Basal\s*Cell\s*Carcinoma|BCC|בזאלי", pdf.flat, re.I):
-            seg = pdf.flat[m.start():m.end() + 90]
-            seg = re.split(r"Squamous|SCC|\d\.\d", seg[len(m.group(0)):], flags=re.I)[0]
-            if _SPREAD.search(seg):
-                return True
-        return False
+        from core.questions.validation import document_ties_spread_to_bcc  # noqa: PLC0415
+        return document_ties_spread_to_bcc("\n".join(pdf.pages))
 
     for i, d in enumerate(docs):
         if not d["cat"].startswith("health.critical_illness"):
@@ -341,13 +348,27 @@ def check2(r, docs, pdf_dir) -> list[tuple[int, str]]:
         if pdf and pdf_ties_bcc(pdf):
             continue
         texts = [(q, a[1]) for q, a in d["qa"].items() if a[1]]
+        texts += [(q + " (quote)", a[2]) for q, a in d["qa"].items() if len(a) > 2 and a[2]]
         texts += [(q + " (short)", p) for q, sh in (d.get("qs") or {}).items() for p in (sh.get("pts") or [])]
         for q, t in texts:
             hit = bcc_spread(t)
             if hit:
                 out.append((i, f"{d['co']} {d['num']} {q}: \"{hit[:90]}\" - the PDF's \"אלא אם כן התפשטו\" is SCC only"))
-    for o in r.get("pairs_text", []):
-        pass
+    # the pairs' texts: differences, their short forms, summary points
+    for o in PAIRS:
+        for side, i in (("a", o["f"]), ("b", o["t"])):
+            if not docs[i]["cat"].startswith("health.critical_illness"):
+                continue
+            pdf = pdf_of(docs, i, pdf_dir)
+            if pdf and pdf_ties_bcc(pdf):
+                continue
+            ts = [x.get("document_" + side) for x in o.get("diffs") or []]
+            ts += [p for x in o.get("diffs") or [] for p in ((x.get(side + "s") or {}).get("pts") or [])]
+            ts += [pt.get(side) for pt in o.get("sp") or []]
+            for t in ts:
+                hit = bcc_spread(t or "")
+                if hit:
+                    out.append((i, f"{docs[i]['co']} {docs[i]['num']} pair {o['f']}-{o['t']}: \"{hit[:90]}\" - BCC with the SCC carve-out"))
     for v in r["views"]:
         for row in v["rows"]:
             if "g" in row:
@@ -490,23 +511,46 @@ _ANCILLARY = re.compile(r"חוות דעת|פתולוג|בדיק(?:ות|ה) סק�
 _DED_NONE = re.compile(r"^(?:✓ )?(?:אין|ללא|לא קיימת|לא קיים|0 ₪)")
 
 
+_ANC_ONLY = re.compile(r"(?:ב|ל)?כיסויים\s+(?:ה)?נוספים\s+בלבד|(?<![א-ת])רק\s+(?:ב|ל)(?:חוות|בדיק|שירות|טיפול|ליווי|התייעצ|ייעוץ|כיסויים)")
+
+
+def ancillary_doc(d: dict) -> bool:
+    """The appendix's own deductible answer puts the deductible only on ancillary services (independent of the export's d.dedAnc)."""
+    a = d["qa"].get("base.deductible_exists") or [None, ""]
+    t = a[1] or ""
+    if not t or re.match(r"\s*(?:לא\s+קיימת|אין|ללא)\s+השתתפות", t) or d["cat"].startswith("health.surgeries"):
+        return False
+    if _ANC_ONLY.search(t):
+        return True
+    segs = [x for x in re.split(r"[;.\n]\s*|,\s*(?=\D)", t) if re.search(r"\d", x)]
+    return bool(segs) and all(_ANCILLARY.search(x) for x in segs)
+
+
 def check5(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """Client, 2026-12-27: whenever a deductible row compares "אין" with a deductible on an ancillary / optional service only, NEITHER
+    cell is green (no green frame, no green / red point, no lead figure)."""
     out = []
+    anc_docs = {i for i, d in enumerate(docs) if ancillary_doc(d)}
+    for i in anc_docs:
+        if not docs[i].get("dedAnc"):
+            out.append((i, f"{docs[i]['co']} {docs[i]['num']}: deductible only on ancillary services but no d.dedAnc"))
     for v in r["views"]:
+        shown = {int(k): i for k, i in v["colDoc"].items() if i is not None}
         for row in v["rows"]:
             if "g" in row or not re.search(r"השתתפות", row["label"]) or re.search(r"החזר|שב.ן", row["label"]):
                 continue
             cells = {k: c for k, c in row["cells"].items() if k != "span"}
+            anc = [k for k, c in cells.items() if shown.get(int(k)) in anc_docs or _ANC_ONLY.search(c["t"])
+                   or (not _DED_NONE.search(c["t"]) and not MARK.match(c["t"])
+                       and (items := [x for x in re.split(r"\s*⁞\s*|;\s*", c["t"]) if re.search(r"\d|השתתפות", x)])
+                       and all(_ANCILLARY.search(x) or re.search(r"^תקרה", x) for x in items))]
+            anc += [k for k, i in shown.items() if i in anc_docs and str(k) not in anc]
+            if not anc:
+                continue
             for k, c in cells.items():
-                if not (c["adv"] or c["plus"] or c["lead"]) or not _DED_NONE.search(c["t"]):
-                    continue
-                for k2, c2 in cells.items():
-                    if k2 == k or MARK.match(c2["t"]) or _DED_NONE.search(c2["t"]):
-                        continue
-                    items = [x for x in re.split(r"\s*⁞\s*|;\s*", c2["t"]) if re.search(r"\d|השתתפות", x)]
-                    if items and all(_ANCILLARY.search(x) or re.search(r"^תקרה", x) for x in items):
-                        out.append((v["no"], f"{view_name(v, docs)} \"{row['label']}\" {colname(v, k, docs)}: green \"{c['t'][:20]}\" against {colname(v, k2, docs)}'s ancillary-only deductible \"{c2['t'][:60]}\""))
-                        break
+                if c["adv"] or c["plus"] or c["lead"] or c["minus"]:
+                    out.append((v["no"], f"{view_name(v, docs)} \"{row['label']}\" {colname(v, k, docs)}: green / marked \"{c['t'][:30]}\" on a deductible row "
+                                         f"with an ancillary-only deductible ({', '.join(colname(v, x, docs) for x in anc[:2])})"))
     return out
 
 
@@ -681,6 +725,18 @@ def check9(r, docs, pdf_dir) -> list[tuple[int, str]]:
                     p = lines[int(p)] if lines else p
                     if pg and (pg > pdf.n or pg in toc[i]):
                         out.append((i, f"{d['co']} {d['num']} {key} {q} \"{p[:30]}\": page {pg} {'TOC' if pg in toc[i] else 'out of range'}"))
+        # "מה מכוסה" / "סוג תגמול" cite the policy clause, not a disclosure summary, when the appendix's own clause answers cite one
+        from core.questions.evidence_page import disclosure_pages, off_disclosure_page  # noqa: PLC0415
+        from export_review_data import _CLAUSE_CITED  # noqa: PLC0415
+        disc = disclosure_pages(pdf.pages)
+        for q, anchors_q in _CLAUSE_CITED.items():
+            a = d["qa"].get(q)
+            if not a or a[0] not in ("FOUND", "AMBIGUOUS") or a[3] not in disc or d.get("partial"):
+                continue
+            anchors = [(d["qa"].get(x) or [None] * 4)[3] for x in anchors_q if (d["qa"].get(x) or ["NOT_FOUND"])[0] in ("FOUND", "AMBIGUOUS")]
+            alt = off_disclosure_page(anchors, pdf.pages)
+            if alt:
+                out.append((i, f"{d['co']} {d['num']} {q}: cites p.{a[3]}, a disclosure summary (גילוי נאות) - the policy clause is p.{alt}"))
     by_pdf = {d["pdf"]: i for i, d in enumerate(docs)}
     for v in r["views"]:
         for href in set(v["links"]):
@@ -709,7 +765,8 @@ DISEASES = {
     "טרשת נפוצה": r"טרשת נפוצה",
     "פרקינסון": r"פרקינסון",
     "תשישות נפש": r"תשישות (?:ה)?נפש|אלצהיימר|דמנציה",
-    "ALS": r"ALS|טרשת אמיוטרופית|ניוון שרירים",
+    "ALS": r"ALS|טרשת אמיוטרופית|ניוון שרירים(?:\s+מסוג)?\s+ALS|ניוון שרירים(?!\s+(?:על\s*פי|עלפי|מסוג)?\s*(?:LIMB|BECKER|DUCHENNE))",
+    "ניוון שרירים Limb Girdle / Becker Duchenne": r"(?i:LIMB\s*GIRDLE|BECKER|DUCHENNE|דושן|בקר\s+דושן)",
     "שיתוק": r"שיתוק|פרפלגיה|קוודריפלגיה|המיפלגיה",
     "עיוורון": r"עיוורון|עוורון",
     "חירשות": r"חירשות|חרשות|אובדן שמיעה",
@@ -777,6 +834,14 @@ def check10(r, docs, pdf_dir) -> list[tuple[int, str]]:
         missing = [f"{k} (p.{pg})" for k, pg in listed.items() if not re.search(DISEASES[k], own)]
         if missing and not d.get("partial"):
             out.append((i, f"{d['co']} {d['num']}: its PDF lists {len(listed)} lexicon diseases; the extracted list drops {', '.join(missing)}"))
+        # the covered-events summary ("אירועים מכוסים") matches the full list: every lexicon disease of the full list is in it too
+        full_q = ((d.get("qs") or {}).get("critical_illness.full_event_list") or {}).get("pts") or []
+        cov_q = ((d.get("qs") or {}).get("base.covered_events") or {}).get("pts") or []
+        if len(full_q) >= 8 and len(cov_q) >= 8:
+            cov_t = " ".join(cov_q)
+            lost = [k for k, rx in DISEASES.items() if re.search(rx, " ".join(full_q)) and not re.search(rx, cov_t)]
+            if lost:
+                out.append((i, f"{d['co']} {d['num']}: \"אירועים מכוסים\" summary drops {', '.join(lost)} of its full disease list"))
         items = [p for q in ("critical_illness.full_event_list", "base.covered_events") for p in (((d.get("qs") or {}).get(q) or {}).get("pts") or [])]
         for p in items:
             ws = [w for w in content_words(re.sub(r"\([^)]*\)", "", p)) if len(w) >= 4 and not re.match(r"[a-z]", w)]
@@ -785,17 +850,180 @@ def check10(r, docs, pdf_dir) -> list[tuple[int, str]]:
     return out
 
 
+# ---------------------------------------------------------------- checks 11-14 (client, 2026-12-27, #29 / #34)
+def _excl_families():
+    from export_review_data import EXCL_FAMILIES  # noqa: PLC0415
+    return {k: re.compile(v) for k, v in EXCL_FAMILIES.items()}
+
+
+def _pdf_excl_text(pdf: Pdf) -> str:
+    from export_review_data import exclusion_section_text  # noqa: PLC0415
+    t = exclusion_section_text(pdf.pages)
+    return t + " " + t[::-1]
+
+
+def check11(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """No "✓ אין חריג כזה" opposite an exclusion whose family (suicide, drugs, nuclear / unconventional weapons, war, crime, military) the
+    column's own PDF prints in its exclusions - #29 Direct 216/02 §11.4.3 p.15 "חומר גרעיני מלחמתי" against Menorah 903's "נשק לא
+    קונבנציונלי"."""
+    fam, out, seen = _excl_families(), [], set()
+    for v in r["views"]:
+        for row in v["rows"]:
+            if "g" in row or row["kind"] != "sub" or not re.search(r"חריג|סייג", row["label"]):
+                continue
+            for k, c in row["cells"].items():
+                if k == "span" or not c["t"].startswith("✓ אין"):
+                    continue
+                i = v["colDoc"].get(k)
+                subj = subject(row, int(k))
+                if i is None or not subj or (v["no"], i, subj) in seen:
+                    continue
+                seen.add((v["no"], i, subj))
+                pdf = pdf_of(docs, i, pdf_dir)
+                if not pdf:
+                    continue
+                ex = _pdf_excl_text(pdf)
+                hit = [f for f, rx in fam.items() if rx.search(subj) and rx.search(ex)]
+                if hit:
+                    m = fam[hit[0]].search(ex)
+                    out.append((v["no"], f"{view_name(v, docs)} \"{row['label']}\" {colname(v, k, docs)}: \"✓ אין חריג כזה\" on \"{subj[:50]}\" - its PDF excludes "
+                                         f"{hit[0]} (\"{ex[max(0, m.start() - 20):m.end() + 25].strip()}\")"))
+    return out
+
+
+_UNLIM = re.compile(r"(?:ללא|בלי)\s+הגבל(?:ת|ה)\s+(?:ב)?זמן|אינו\s+מוגבל\s+(?:ל|ב)?(?:תקופה|זמן)")
+_PRE = re.compile(r"מצב(?:\s+ה?רפואי|\s+(?:ה)?בריאות)?\s+(?:ה)?(?:קודם|קיים)|preexist|congenital|מלידה")
+
+
+def check12(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """Never "ללא הגבלת זמן" for a pre-existing condition exclusion of an appendix whose PDF states no duration of its own (it defers to the
+    General Terms / regulations) - #34 Migdal 2146 "קיים חריג ללא הגבלת זמן" (§5: "סעיף 20 ... המופיע בתנאים הכלליים")."""
+    from core.questions.validation import preexisting_duration_unstated  # noqa: PLC0415
+    out, unstated = [], {}
+
+    def bad(i: int) -> bool:
+        if i not in unstated:
+            pdf = pdf_of(docs, i, pdf_dir)
+            unstated[i] = bool(pdf and preexisting_duration_unstated("\n".join(pdf.pages)))
+        return unstated[i]
+
+    def claim(t: str, about: bool) -> bool:
+        return any(_UNLIM.search(seg) and (about or _PRE.search(seg)) for seg in re.split(r"[.;⁞\n]", t or ""))
+
+    for i, d in enumerate(docs):
+        q = "base.congenital_preexisting_exclusions"
+        ts = [(d["qa"].get(q) or [None, ""])[1] or ""] + list(((d.get("qs") or {}).get(q) or {}).get("pts") or [])
+        if any(claim(t, True) for t in ts) and bad(i):
+            out.append((i, f"{d['co']} {d['num']}: pre-existing condition \"ללא הגבלת זמן\" - its PDF states no duration (General Terms)"))
+    for o in PAIRS:
+        for side, i in (("a", o["f"]), ("b", o["t"])):
+            ts = [(x.get("document_" + side), _PRE.search(x.get("topic") or "")) for x in o.get("diffs") or []]
+            ts += [(p, _PRE.search(x.get("topic") or "")) for x in o.get("diffs") or [] for p in ((x.get(side + "s") or {}).get("pts") or [])]
+            ts += [(pt.get(side), _PRE.search(pt.get("t") or "")) for pt in o.get("sp") or []]
+            if any(claim(t, bool(about)) for t, about in ts) and bad(i):
+                out.append((i, f"{docs[i]['co']} {docs[i]['num']} pair {o['f']}-{o['t']}: pre-existing \"ללא הגבלת זמן\" - its PDF states no duration"))
+        for t in [o.get("r") or "", *((o.get("rs") or {}).get("pts") or [])]:
+            for seg in re.split(r"[.;⁞\n]", t):
+                if claim(seg, False):
+                    who = [i for i in (o["f"], o["t"]) if docs[i]["co"] in seg] or [o["f"], o["t"]]
+                    if all(bad(i) for i in who):
+                        out.append((who[0], f"pair {o['f']}-{o['t']} summary: \"{seg.strip()[:70]}\" - no duration in the PDF"))
+    for v in r["views"]:
+        for row in v["rows"]:
+            if "g" in row or not re.search(r"מצב רפואי קודם|מלידה", row["label"]):
+                continue
+            for k, c in row["cells"].items():
+                i = v["colDoc"].get(k) if k != "span" else None
+                if i is not None and claim(c["t"], True) and bad(i):
+                    out.append((v["no"], f"{view_name(v, docs)} \"{row['label']}\" {colname(v, k, docs)}: \"{c['t'][:60]}\" - its PDF states no duration"))
+    return out
+
+
+_ALIGN_FILLER = re.compile(r"^[והבלמש]?(?:מסוי(?:י)?מ(?:ים|ות|ת)?|מוחרג(?:ים|ות|ת)?|חריג(?:ים)?|סייג(?:ים)?|מכוס(?:ה|ים|ות)|אחר(?:ים|ות|ת)?|נוספ(?:ים|ות)"
+                           r"|שונ(?:ים|ות)|כגון|וכו|מקרים|מצבים|עקב|בשל|כתוצאה|הנובע(?:ים|ות)?|כלשהו|כלשהי|מקרה|ביטוח|המבוטח|פוליסה|נספח|נספחים|פירוט|מפורט)$")
+# The page's one-key spellings (review.html SYN, CONCEPT): two items on one line share a topic by one of these too.
+_TOPIC_KEYS = [r"מוות|מות|פטיר|נפטר", r"התאבד|עצמית|דעת", r"תאונ", r"סמים|סם|שכרות|אלכוהול|משכר", r"מלחמ|צבא|איבה|טרור|חבלנ|ביטח|בטחו|משטר",
+               r"פליל|פשע|עביר", r"סוכרת|סכרת", r"גרעינ|קרינה|רדיואקטיב|ביקוע|היתוך|קונבנציונ", r"פרעות|מהומ|התפרע|מרד|מהפכה|התקוממ",
+               r"in.?situ|\bcis\b|\bcin\d?\b|טרום|מוקדם|מקומי|צוואר ה?רחם", r"שב.ן|קופ(?:ת|ות) חולים", r"הסדר|ספק|נותן שירות", r"תקר|מחירון", r"מרמה|הונאה", r"טיס|טייס|תעופ|צניח|רחיפ|דאיי", r"ספורט|אתגרי|תחביב", r"הריון|לידה|פוריות|עקרות",
+               r"קוסמטי|אסתטי|יופי", r"HIV|איידס|AIDS|הרפס"]
+
+
+def _topic_words(t: str) -> list[str]:
+    return [w for w in content_words(t) if not _ALIGN_FILLER.match(w)]
+
+
+def _share_topic(a: str, b: str) -> bool:
+    A, B = _topic_words(a), _topic_words(b)
+    if not A or not B:
+        return True
+    if any(compat(x, y) for w in A for x in word_stems(w) for v in B for y in word_stems(v)):
+        return True
+    return any(re.search(k, a, re.I) and re.search(k, b, re.I) for k in _TOPIC_KEYS)
+
+
+def check13(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """Two exclusion items on one line share a topic word (not a qualifier: "מסוימות", "מוחרגות", "אחרים"), or one of the page's one-key
+    spellings (suicide, drugs, war ...): #34 Migdal 2146 "טיסות מסוימות" sat opposite Ayalon's "מחלות עור מסוימות מוחרגות"."""
+    out, seen = [], set()
+    for v in r["views"]:
+        for row in v["rows"]:
+            if "g" in row or row["kind"] != "sub" or not re.search(r"חריג|סייג", row["label"]):
+                continue
+            pts = {k: c["t"] for k, c in row["cells"].items() if k != "span" and not MARK.match(c["t"])
+                   and not re.match(r"^(?:מתוך|לא נמצא|לא הושווה|אין חריג|אין התייחסות)", c["t"])}
+            # the page lines up each parallel with the selected appendix's item (column 1)
+            if "1" not in pts:
+                continue
+            x = pts["1"]
+            for k, y in pts.items():
+                if k == "1" or (x, y) in seen or _share_topic(x, y):
+                    continue
+                seen.add((x, y))
+                out.append((v["no"], f"{view_name(v, docs)} \"{row['label']}\": \"{x[:40]}\" ({colname(v, '1', docs)}) aligned with \"{y[:40]}\" "
+                                     f"({colname(v, k, docs)}) - no shared topic"))
+    return out
+
+
+def check14(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """An appendix's extracted exclusions name every major exclusion family its PDF prints in its own exclusions (#34 Migdal 2146 §5.9
+    p.14 "ניסיון התאבדות" was missing)."""
+    from export_review_data import EXCL_QUESTIONS  # noqa: PLC0415
+    fam, out = _excl_families(), []
+    for i, d in enumerate(docs):
+        a = d["qa"].get("base.exclusions")
+        if not a or a[0] not in ("FOUND", "AMBIGUOUS") or not a[1]:
+            continue
+        pdf = pdf_of(docs, i, pdf_dir)
+        if not pdf:
+            continue
+        ex = _pdf_excl_text(pdf) + " " + re.sub(r"\s+", " ", a[2] or "")
+        own = " ".join([(d["qa"].get(q) or [0, ""])[1] or "" for q in EXCL_QUESTIONS]
+                       + [p for q in EXCL_QUESTIONS for p in (((d.get("qs") or {}).get(q) or {}).get("pts") or [])])
+        pts = " ".join(((d.get("qs") or {}).get("base.exclusions") or {}).get("pts") or [])
+        for f, rx in fam.items():
+            if rx.search(ex) and not rx.search(own):
+                out.append((i, f"{d['co']} {d['num']}: its PDF excludes {f} (\"{rx.search(ex).group(0)}\") but no exclusion answer names it"))
+            elif rx.search(ex) and pts and rx.search(a[1]) and not rx.search(pts) and not any(
+                    rx.search(" ".join(((d.get("qs") or {}).get(q) or {}).get("pts") or [])) for q in EXCL_QUESTIONS):
+                out.append((i, f"{d['co']} {d['num']}: {f} is in the exclusions answer but in none of the short points"))
+    return out
+
+
 CHECKS = [
     (1, "general terms: no inferred 'אין חריג' / green '✓ אין' on a general exclusion", check1),
     (2, "BCC never carries the SCC 'אלא אם כן התפשטו' carve-out", check2),
     (3, "'נזכר / כלול בנוסח המלא' backed by the cited page (whole words, cover context)", check3),
     (4, "no '✗ אין' on core cover or on a cover the column's PDF prints", check4),
-    (5, "no green 'אין השתתפות' against an ancillary-only deductible", check5),
+    (5, "no green on either side of a deductible row with an ancillary-only deductible", check5),
     (6, "surgeries: tier tag vs PDF, parallels of the same tier / family", check6),
     (7, "green guardrails (empty, same figures, cap, restriction, procedural, shared '✓ אין')", check7),
     (8, "point-vs-point keeps the core period figures; no partial-payout rate as a cap", check8),
-    (9, "citations inside the PDF, never a Table of Contents page", check9),
-    (10, "critical-illness disease lists complete, no garbled names", check10),
+    (9, "citations inside the PDF, never a TOC page, cover / benefit never on a disclosure summary", check9),
+    (10, "critical-illness disease lists complete (and the covered-events summary), no garbled names", check10),
+    (11, "no '✓ אין חריג כזה' when the column's PDF excludes that family (nuclear / unconventional weapons ...)", check11),
+    (12, "no inferred 'ללא הגבלת זמן' for a pre-existing exclusion that defers to the General Terms", check12),
+    (13, "exclusion items on one line share a topic (no 'מסוימות'-only alignment)", check13),
+    (14, "extracted exclusions name every major exclusion family the PDF prints", check14),
 ]
 
 
@@ -817,8 +1045,9 @@ def main() -> int:
     html = args.page.read_text(encoding="utf-8")
     data = json.loads(re.search(r"^const DATA = (.*);$", html, re.M).group(1))
     docs = data["docs"]
-    global LINES
+    global LINES, PAIRS
     LINES = data.get("lines")
+    PAIRS = data.get("outcomes") or []
     if args.from_dump:
         r = json.loads(args.from_dump.read_text(encoding="utf-8"))
     else:
