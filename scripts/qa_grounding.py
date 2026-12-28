@@ -619,9 +619,22 @@ def citation_misses(d: dict, src: "Source") -> list[tuple[str, list[int], list[t
         if not located:
             continue
         off = [(x, pg) for x, pg in located if not pg & set(cited)]
+        # a term's figure ("90 ימים") is on a cited page, not only in the definition elsewhere (client, 2026-12-28 round 2: #24 Harel
+        # 512 qualifying period cited §1.4 p.2, the 90 days are §5 p.3)
+        if q in _TERM_QS:
+            from core.questions.evidence_page import _figures  # noqa: PLC0415
+            figs = _figures(a[1])
+            pages = list(src.pages)
+            if figs and not any(figs & _figures(pages[p - 1]) for p in cited if 1 <= p <= len(pages)):
+                where = {p for p in range(1, len(pages) + 1) if figs & _figures(pages[p - 1]) and p not in toc}
+                if where:
+                    off.append((" / ".join(sorted(figs)) + " (figure)", where))
         if off:
             out.append((q, cited, off))
     return out
+
+
+_TERM_QS = ("base.qualifying_period_details", "base.waiting_period_details", "base.survival_period_details")
 
 
 # ---------------------------------------------------------------- 20: "✓ אין חריג כזה" opposite an exclusion the column's PDF prints
@@ -673,4 +686,26 @@ def line_excluded(src: "Source", d: dict, line: str) -> str | None:
             return "its PDF's exclusions print it"
         if segments_hold(own_segments_all(d, re.compile(r"exclu|limitation|war")), dw):
             return "its extracted exclusions hold it"
+    # one concept in other words (client, 2026-12-28: #1 Ayalon Mimonit "שירותו של המבוטח בצבא" = "פעילות צבאית"; #39 Phoenix 191
+    # "טיפולים קוסמטיים" = "ניתוחי יופי או אסתטיקה"), and a generic exclusion's members (#18 Hachshara 49 "סרטני עור למיניהם" holds BCC)
+    # a sentence of its own answers that denies the exclusion ("אין חריג מפורש ... לפגיעה בשירות צבאי", Direct 216/02) names nothing
+    segs = own_segments_all(d, re.compile(r"exclu|limitation|war|excluded"))
+    denied = [x for seg in segs for x in re.split(r"(?<=[.;])\s+|\n", seg) if _DENIAL.search(x)]
+    own = [x for seg in segs for x in re.split(r"(?<=[.;])\s+|\n", seg)
+           if not _DENIAL.search(x) and not any(x.strip(" ,.;") in y for y in denied)]  # nor a comma piece of such a sentence
+    texts = [" ".join(c["text"] for c in exclusion_clauses(src))] + own
+    for name, rx in _CONCEPT_EXCL.items():
+        if rx.search(base) and any(rx.search(t) for t in texts):
+            return f"its exclusions name it ({name})"
+    from export_review_data import excl_family  # noqa: PLC0415
+    fam = excl_family(base, texts)
+    if fam:
+        return f"its exclusions hold it generically ({fam})"
     return None
+
+
+_DENIAL = re.compile(r"(?<!\S)(?:אין|לא\s+קיים|לא\s+נמצא|לא\s+מוחרג\S*|ללא)\s+(?:\S+\s+){0,3}?(?:חריג|סייג|החרגה)")
+_CONCEPT_EXCL = {
+    "military": re.compile(r"צבא|צה\"?ל|כוחות\s+(?:ה)?(?:ביטחון|בטחון)|משטרתי|(?:גוף|שירות)\s+(?:ב)?(?:ביטחוני|בטחוני)"),
+    "cosmetic": re.compile(r"קוסמטי|אסתטי|אסטטי|(?:ניתוחי|ניתוח|למטרות|מטעמי)\s+יופי"),
+}

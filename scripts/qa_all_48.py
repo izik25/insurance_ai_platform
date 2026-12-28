@@ -435,6 +435,21 @@ def _supported(pdf: Pdf, subj: str, page: int | None, cover: bool, bad: bool, su
         if hw and (pdf.idx.find(hw, cover=True, win=14, no_neg=True) == page if page is not None else
                    pdf.idx.find(hw, cover=True, win=14, no_neg=True) is not None):
             return True
+    # a generic exclusion holds its members; one sub-clause of the cited page holds the line (export line_status, CLAUDE.md rule 19)
+    from core.matching.strict_words import abroad, clause_page  # noqa: PLC0415
+    from export_review_data import _TRANSPLANT_ITEM, excl_family, exclusion_spans  # noqa: PLC0415
+    body = pdf.body if page is None else [t if n == page else "" for n, t in enumerate(pdf.body, 1)]
+    if bad and not carve and (excl_family(subj, [t for t in body if t]) or own is not None and excl_family(subj, own)):
+        return True
+    subs = [abroad(look)] + ([_TRANSPLANT_ITEM.sub(w, abroad(look)) for w in ("השתלה", "השתלת")] if bad and _TRANSPLANT_ITEM.search(look) else [])
+    from export_review_data import bare_transplant  # noqa: PLC0415
+    if bad and bare_transplant(look) and (clause_page(body, ["השתלת", "איברים"], exclusion_spans, "any")
+                                          or any(clause_page(body, [w], exclusion_spans, "excl", min_words=1) for w in ("השתלה", "השתלת"))):
+        return True
+    for t in subs:
+        dw = distinctive(t)
+        if clause_page(body, dw, exclusion_spans, "any" if carve else "excl" if bad else "cover", min_words=1 if dw in (["השתלה"], ["השתלת"]) else 2):
+            return True
     return _subjects_held(pdf, subj, page, bad and not carve, own, carve)
 
 
@@ -499,7 +514,8 @@ def check3(r, docs, pdf_dir) -> list[tuple[int, str]]:
 
 
 CORE = {
-    "health.critical_illness.general": re.compile(r"^(?:גילוי |אבחון )?(?:מחלה קשה|מחלות קשות)$|גילוי מחלה קשה|אבחון מחלה קשה"),
+    # also the lump sum for it (round 2, 2026-12-28: Phoenix 1541 "✗ אין" on "פיצוי חד פעמי בגין מחלה קשה או אירוע חמור")
+    "health.critical_illness.general": re.compile(r"^(?:גילוי |אבחון )?(?:מחלה קשה|מחלות קשות)$|(?<!\S)(?:[בלו]?ה?)?מחל(?:ה|ות)\s+(?:ה)?קש(?:ה|ות)(?!\S)"),
     "health.critical_illness.cancer": re.compile(r"^(?:גילוי |אבחון )?(?:מחלת )?סרטן$|גילוי (?:מחלת )?סרטן|אבחון (?:מחלת )?סרטן"),
     "life.mortgage_life": re.compile(r"^(?:ה)?(?:פירעון|פרעון|סילוק|החזר)\s+(?:יתרת\s+)?(?:ה)?(?:הלוואה|הלוואת|משכנתא)(?!.*(?:עמלת|פיגור|ריבית|הפרש|עודף))"
                                      r"|^(?:ביטוח חיים|ביטוח פטירה)(?: למקרה (?:מוות|פטירה))?$|^(?:מוות|פטירה|מות המבוטח)(?: מכל סיבה)?$|^(?:תשלום |פיצוי )?(?:ב|ל)?מקרה (?:מוות|פטירה)(?: מכל סיבה)?$"),
@@ -1101,6 +1117,22 @@ def check15(r, docs, pdf_dir) -> list[tuple[int, str]]:
                         why = "one sentence of its own answers holds the line"
                     if why:
                         break
+                # one sub-clause of the PDF, "בחו"ל" = "מחוץ לישראל", an excluded "השתלת איברים" = "השתלה" (client, 2026-12-28 round 2:
+                # d35 §3.1.2 "שכר מנתח", Harel 512 §4.2.2, Ayalon 1330 §5.4)
+                if not why:
+                    from core.matching.strict_words import abroad, clause_page  # noqa: PLC0415
+                    from export_review_data import _TRANSPLANT_ITEM, exclusion_spans  # noqa: PLC0415
+                    subs = [abroad(look)] + ([_TRANSPLANT_ITEM.sub(w, abroad(look)) for w in ("השתלה", "השתלת")] if bad and _TRANSPLANT_ITEM.search(look) else [])
+                    from export_review_data import bare_transplant  # noqa: PLC0415
+                    if bad and bare_transplant(look) and (clause_page(pdf.body, ["השתלת", "איברים"], exclusion_spans, "any") or any(
+                            clause_page(pdf.body, [w], exclusion_spans, "excl", min_words=1) for w in ("השתלה", "השתלת"))):
+                        why = "its PDF names the transplant exclusion"
+                    for t in ([] if why else subs):
+                        dw = distinctive(t)
+                        if clause_page(pdf.body, dw, exclusion_spans, "excl" if bad else "any" if carve else "cover",
+                                       min_words=1 if dw in (["השתלה"], ["השתלת"]) else 2):
+                            why = "one sub-clause of its PDF holds the line"
+                            break
                 if not why and _subjects_held(pdf, line, None, bad, own, carve):
                     why = "it names every medical subject of the line"
                 if why:

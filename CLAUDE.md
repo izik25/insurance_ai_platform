@@ -157,6 +157,26 @@ prompt rules and the code backstops in step when changing either.
     - Fixes: `docs/grounding_fixes_2026-12-28.json` (built by `scripts/build_grounding_fixes.py`: hand text fixes from each PDF clause,
       computed citations, new short points in `review_condensed.json`), applied by `reapply_manual_fixes.py ... --only=qa` (its "pages"
       field sets `raw_response.pages`).
+19. **No false "✓ אין חריג כזה" / "לא מפורט בנספח" (client, 2026-12-28 round 2, #18 / #1 / #39, #31 / #16 / #24).**
+    - A generic exclusion holds its members: "סרטני עור למיניהם" holds BCC, SCC, Hyperkeratosis, thin melanoma, skin T-cell
+      lymphoma; "טרום סרטניות" holds dysplasia / CIN1-2; "סרטן מקומי של צוואר הרחם" holds CIN3; "גידולים ... הכשל החיסוני הנרכש"
+      holds Kaposi (#18 Hachshara 49 §3ב). One way only: a BCC exclusion never holds SCC. Export `_EXCL_FAMILIES`, `excl_family`.
+    - Cosmetic = aesthetic = "ניתוחי יופי" (export cause `cosmetic`, #39 Phoenix 191 §9); military = "שירות(ו) של המבוטח בצה"ל",
+      "כוחות הביטחון", "צבאית או משטרתית" (#1 Ayalon Mimonit §11ו, #39 §9.4.3); the PDF typo "בעלת אופן צבאי" too (Menorah 709 §8.8,
+      Migdal 2350 §5.2). Check 20 ignores an answer sentence that denies the exclusion ("אין חריג מפורש ... לפגיעה בשירות צבאי",
+      Direct 216/02, which has no military exclusion: its "✓ אין" is right).
+    - Before "לא מפורט בנספח", one sub-clause of the PDF (cut at ";", a sentence end or a clause number) that holds all the line's
+      words counts, however far apart (cover lines outside exclusions with no negation, exclusion lines inside them, carve-outs
+      anywhere); "בחו"ל" = "מחוץ לישראל"; an excluded "השתלת איברים" = "השתלה" = "השתלה כהגדרת הפיקוח" (the whole term anywhere in the PDF: d35 §5.5 sits on p.4, its chapter
+      heading on p.3; only for a bare transplant exclusion line, `bare_transplant`, never a restriction such as "השתלה רק לפי חוק השתלת
+      איברים" against a transplant cover). Qualifiers ("בהסדר", "כלול", "אירוע") drop while two other
+      words say which line it is (`strict_words.SOFT`: "אירוע רפואי חמור" keeps "אירוע").
+      `strict_words.clause_page`, `abroad`, export `line_status`, QA check 15 the same way (#31 d35 §3.1.2–3.1.3 surgeon /
+      anesthetist, #16 d20 §7.1 qualifying-period event, #42 d46 §5.4 transplants, #24 d28 §4.2.2–4.2.3).
+    - The core cover keeps "כלול (מקרה הביטוח)" over a bare "נזכר" (page `stOf`); a CI lump sum "בגין מחלה קשה" is core (`CORE_CI`,
+      check 4 `CORE`; Phoenix 1541 was "✗ אין").
+    - Check 23 also needs every figure of a qualifying / waiting / survival answer on a cited page (#24 Harel 512: 90 days in §5 p.3,
+      not the §1.4 definition on p.2).
 
 Rules 6–8 and the extension of rule 1 are in the "כללי פסיקה (לקוח, 25.12.2026, #4 / #17)" block of both prompts; rules
 9–11 in the "כללי פסיקה (לקוח, 26.12.2026, #21)" block; rules 12–14 in the "כללי פסיקה (לקוח, 27.12.2026, #47)" block.
@@ -166,7 +186,7 @@ Manual DB fixes keep extra cited pages in `raw_response.pages`; the page shows t
 
 All must pass:
 - `$PY scripts/qa_all_48.py` → `ALL 48 PASS` (0 failures and 0 JS errors on all 48 appendices, 23 checks; about 5 minutes). It is
-  the systemic gate of rules 15–18. Also `node --check` on the page's script (extract the `<script>` blocks). Run it after every data or page change, before any deploy and before starting a new batch. `--all`
+  the systemic gate of rules 15–19. Also `node --check` on the page's script (extract the `<script>` blocks). Run it after every data or page change, before any deploy and before starting a new batch. `--all`
   prints every failure, `--only 3,7` runs some checks, and `--from-dump` re-checks a saved render. After a page data change,
   re-run `$PY scripts/export_review_data.py frontend/public/review.html --ft-only ../../polydata-review/pdf` (about 10 minutes, no
   DB, no OpenAI cost).

@@ -57,6 +57,32 @@
    "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): cited pages hold the answer's segments (check 23) | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): quote on p.19, the period also on p.20"
   },
   {
+   "document_id": "harel:harel/health/תנאי-פוליסת-השתלות-וטיפולים-מיוחדים-בחול-2.pdf",
+   "question_id": "base.qualifying_period_details",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "תקופת האכשרה היא 90 ימים מתאריך הצטרפות המבוטח לתכנית הביטוח, ואינה חלה על מקרה ביטוח שנגרם בשל תאונה.\nתקופת האכשרה חלה על כל מבוטח פעם אחת בלבד בתקופות ביטוח רצופות אצל אותו מבטח.",
+   "evidence_text": "5. תקופת אכשרה תקופת האכשרה תהיה 90 ימים, למעט אם מקרה הביטוח נגרם בשל תאונה.",
+   "evidence_page": 3,
+   "pages": [
+    2
+   ],
+   "why": "round-5 recheck 2026-12-11: identical 'תנאים אחידים' wording in all 8 transplant docs; each clause verified in this doc's PDF text | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #24 Harel 512 §5 p.3 holds the 90 days; §1.4 definition on p.2"
+  },
+  {
+   "document_id": "menorah:menorah/health/128.pdf",
+   "question_id": "base.waiting_period_details",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "תקופת ההמתנה מתחילה מיום הצטרפות המבוטח לרשימת ההמתנה הארצית להשתלות ומפורטת כך: השתלת לב או ריאות או לב ריאות - 6 חודשים לפחות; השתלת כבד - 9 חודשים לפחות; השתלת כליה - 10 חודשים לפחות; השתלת מח עצם - 6 חודשים לפחות.",
+   "evidence_text": "1.2 מועד תחילת תקופת ההמתנה יחשב כיו\"צרופו של המבוטח לרשימת ההמתנה הארצית להשתלות, בכפו לאשור מהמרכז הארצי להשתלות. 1.1.3 הטיפול הרפואי הנדרש הוא השתלת כליה, השתלת לב, השתלת ריאות, השתלת כבד, השתלת לב ריאות, השתלת מח עצם אלוגנאית. תקופות המתנה: השתלת לב או ריאות או לב ריאות – 6 חודשים לפחות; השתלת כבד – 9 חודשים לפחות; השתלת כליה – 10 חודשים לפחות; השתלת מח עצם – 6 חודשים לפחות.",
+   "evidence_page": 3,
+   "pages": [
+    6
+   ],
+   "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): cited pages hold the answer's segments (check 23)"
+  },
+  {
    "document_id": "menorah:menorah/health/קרן-אור-טופ-903-מונגש.pdf",
    "question_id": "base.exceptions_to_exceptions",
    "question_scope": "base",
@@ -140,6 +166,19 @@
    "evidence_page": 14,
    "pages": [],
    "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): Migdal 2146 §5.8 p.14: 'טיסות מסוימות' -> the clause | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): Migdal 2146 §5.8 p.14: 'טיסות מסוימות' -> the clause"
+  },
+  {
+   "document_id": "phoenix:phoenix/health/document2013-03-14-132221.pdf",
+   "question_id": "base.qualifying_period_details",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "90 ימים מתאריך תחילת הביטוח (או מתאריך חידוש הפוליסה אחרי ביטול). בניתוח קיסרי, הפלה, גרידה או הפסקת הריון מסיבה רפואית – 12 חודשים מתחילת הביטוח.",
+   "evidence_text": "בגין מקרה ביטוח אשר הצורך בו התגלה ו/או אובחן ו/או אירע במהלך 90 הימים הראשונים מתאריך תחילת הביטוח ... בגין ניתוח קיסרי, הפלה ו/או גרידה ו/או הפסקת הריון מסיבה רפואית אשר אירעו במהלך 12 החודשים הראשונים מתאריך תחילת הביטוח",
+   "evidence_page": 6,
+   "pages": [
+    1
+   ],
+   "why": "manual fix 2026-11-26, verified on the scanned page: OCR misread the numbers | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): cited pages hold the answer's segments (check 23)"
   },
   {
    "document_id": "aig:aig/health/0o5f2am2_פוליסת-ניתוחים-בישראל-מהשקל-הראשון-בתוקף-החל-מ-092023.pdf",
@@ -245,6 +284,47 @@
     4
    ],
    "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): Menorah 708 §9.3.2 p.3: 'במצבים מסוימים' -> the BMI thresholds | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): Menorah 708 §9.3.2 p.3: 'במצבים מסוימים' -> the BMI thresholds"
+  },
+  {
+   "document_id": "migdal:migdal/health/25079_nituhim_mashlim_shaban-5000.pdf",
+   "question_id": "base.benefit_calculation",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "החברה תשלם את ההוצאות הרפואיות המפורטות בסעיפים 3.1.2 ו-3.1.3 מעבר לזכויות בתכנית השב\"ן, בניכוי השתתפות עצמית של 5,000 ₪ צמוד מדד למקרה ביטוח. במקרה של החזר השתתפות עצמית ששולמה לשב\"ן לא תחול השתתפות עצמית. עבור טיפול מחליף ניתוח שנעשה ע\"י נותן שירות בהסכם - כיסוי מלא. עבור טיפול מחליף ניתוח ע\"י נותן שירות שלא בהסכם - עד לסכום הביטוח המירבי כפי שמתפרסם באתר החברה במועד קרות מקרה הביטוח.",
+   "evidence_text": "3.1.2 שכר מנתח מעבר לזכויות המוקנות במסגרת תכנית השב\"ן ובני כוי השתתפות עצמית כמפורט בסעיף 3.2.1\n3.1.3 ההוצאות הרפואיות הנדרשות לשם ביצוע הניתוח ולאשפוז הנלווה לביצועו בבית חולים פרטי או במרפאה כירורגית פרטית, מעבר לזכויות המוקנות לו במסגרת תכנית השב\"ן ובניכוי השתתפות עצמית כמפורט בסעיף 3.2.1\n3.2.1 בקרות מקרה ביטוח של ביצוע ניתוח באמצעות רופא ו/או מוסד רפואי אשר יש למבטח הסדר ניתוח עמם, יינתן כיסוי בגין ההוצאות המפורטות בסעיפים 3.1.2 ו-3.1.3 לעיל, בניכוי השתתפות עצמית למקרה ביטוח בגובה 5,000 ₪ (צמוד למדד).\n3.2.2 ניתוח שעלותו נמוכה מגובה ההשתתפות העצמית: במקרה שבו עלות הניתוח נמוכה מגובה ההשתתפות העצמית (5,000 ₪) על פי הסדר הניתוח שיש לחברה עם רופא ו/או מוסד רפואי תאפשר החברה למבוטח לעבור את הניתוח במחיר שקבוע בהסדר שבין החברה עם אותו רופא ו/או מוסד רפואי עבור הניתוח של המבוטח\n6.1 בוצע הטיפול מחליף הניתוח בישראל ע\"י נותן שירות שבהסכם- תישא החברה בעלות הוצאות הטיפול מחליף הניתוח.\n6.2 בוצע הטיפול מחליף הניתוח בישראל ע\"י נותן שירות אחר- תישא החברה בעלות הוצאות הטיפול מחליף הניתוח עד לסכום הביטוח המירבי הקבוע עבור השירות הרפואי שבוצע במבוטח, כפי שמתפרסם באתר האינטרנט של החברה במועד קרות מקרה הביטוח.",
+   "evidence_page": 3,
+   "pages": [
+    4,
+    9
+   ],
+   "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): cited pages hold the answer's segments (check 23) | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): cited pages hold the answer's segments (check 23)"
+  },
+  {
+   "document_id": "migdal:migdal/health/25079_nituhim_mashlim_shaban-5000.pdf",
+   "question_id": "base.cap_exists",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "קיימת תקרה של 30 ימי אשפוז להוצאות אשפוז נלוות לניתוח. קיימת תקרה של 1,500 ₪ לכל התייעצות אצל רופא ללא הסדר, עד 3 התייעצויות בשנה. קיימת תקרה כספית לטיפול מחליף ניתוח ע\"י נותן שירות שלא בהסכם, עד לסכום הביטוח המירבי כפי שמתפרסם באתר החברה.",
+   "evidence_text": "3.1.3 הוצאות אשפוז עד לתקרה של 30 ימי אשפוז כולל אשפוז טרום ניתוח\n3.1.1 בוצעה ההתייעצות ע\"י רופא מומחה שאין לגביו הסדר ניתוח או הסדר התייעצות, תישא החברה בעלות ההתייעצות עד לסך של 1,500 ₪ לכל התייעצות.\n6.2 טיפול מחליף הניתוח בישראל ע\"י נותן שירות אחר- תישא החברה בעלות הוצאות הטיפול מחליף הניתוח עד לסכום הביטוח המירבי הקבוע עבור השירות הרפואי שבוצע במבוטח, כפי שמתפרסם באתר האינטרנט של החברה במועד קרות מקרה הביטוח.",
+   "evidence_page": 3,
+   "pages": [
+    4,
+    9
+   ],
+   "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): cited pages hold the answer's segments (check 23) | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): cited pages hold the answer's segments (check 23)"
+  },
+  {
+   "document_id": "migdal:migdal/life/29080_mashkanta_mekatseret_haim_hangasha.pdf",
+   "question_id": "base.qualifying_period_details",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "תקופת אכשרה של 30 חודשים (שנתיים ושישה חודשים) רצופים, המתחילה במועד תחילת הביטוח.",
+   "evidence_text": "תקופת אכשרה תקופה רצופה של שנתיים ושישה חודשים המתחילה במועד תחילת הביטוח",
+   "evidence_page": 4,
+   "pages": [
+    6
+   ],
+   "why": "2026-12-20 agent audit (post-judge QA fix): checked against the PDF text layer. Judge converted \"שנתיים ושישה חודשים\" to 24 months / 730 days; stated as 30 months. | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): cited pages hold the answer's segments (check 23)"
   },
   {
    "document_id": "aig:aig/health/2yxej5tr_פוליסת-בטחון-לחיים-נגיש.pdf",
@@ -3023,19 +3103,6 @@
   },
   {
    "document_id": "migdal:migdal/health/25079_nituhim_mashlim_shaban-5000.pdf",
-   "question_id": "base.benefit_calculation",
-   "question_scope": "base",
-   "status": "FOUND",
-   "answer_text": "החברה תשלם את ההוצאות הרפואיות המפורטות בסעיפים 3.1.2 ו-3.1.3 מעבר לזכויות בתכנית השב\"ן, בניכוי השתתפות עצמית של 5,000 ₪ צמוד מדד למקרה ביטוח. במקרה של החזר השתתפות עצמית ששולמה לשב\"ן לא תחול השתתפות עצמית. עבור טיפול מחליף ניתוח שנעשה ע\"י נותן שירות בהסכם - כיסוי מלא. עבור טיפול מחליף ניתוח ע\"י נותן שירות שלא בהסכם - עד לסכום הביטוח המירבי כפי שמתפרסם באתר החברה במועד קרות מקרה הביטוח.",
-   "evidence_text": "3.1.2 שכר מנתח מעבר לזכויות המוקנות במסגרת תכנית השב\"ן ובני כוי השתתפות עצמית כמפורט בסעיף 3.2.1\n3.1.3 ההוצאות הרפואיות הנדרשות לשם ביצוע הניתוח ולאשפוז הנלווה לביצועו בבית חולים פרטי או במרפאה כירורגית פרטית, מעבר לזכויות המוקנות לו במסגרת תכנית השב\"ן ובניכוי השתתפות עצמית כמפורט בסעיף 3.2.1\n3.2.1 בקרות מקרה ביטוח של ביצוע ניתוח באמצעות רופא ו/או מוסד רפואי אשר יש למבטח הסדר ניתוח עמם, יינתן כיסוי בגין ההוצאות המפורטות בסעיפים 3.1.2 ו-3.1.3 לעיל, בניכוי השתתפות עצמית למקרה ביטוח בגובה 5,000 ₪ (צמוד למדד).\n3.2.2 ניתוח שעלותו נמוכה מגובה ההשתתפות העצמית: במקרה שבו עלות הניתוח נמוכה מגובה ההשתתפות העצמית (5,000 ₪) על פי הסדר הניתוח שיש לחברה עם רופא ו/או מוסד רפואי תאפשר החברה למבוטח לעבור את הניתוח במחיר שקבוע בהסדר שבין החברה עם אותו רופא ו/או מוסד רפואי עבור הניתוח של המבוטח\n6.1 בוצע הטיפול מחליף הניתוח בישראל ע\"י נותן שירות שבהסכם- תישא החברה בעלות הוצאות הטיפול מחליף הניתוח.\n6.2 בוצע הטיפול מחליף הניתוח בישראל ע\"י נותן שירות אחר- תישא החברה בעלות הוצאות הטיפול מחליף הניתוח עד לסכום הביטוח המירבי הקבוע עבור השירות הרפואי שבוצע במבוטח, כפי שמתפרסם באתר האינטרנט של החברה במועד קרות מקרה הביטוח.",
-   "evidence_page": 3,
-   "pages": [
-    9
-   ],
-   "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): cited pages hold the answer's segments (check 23)"
-  },
-  {
-   "document_id": "migdal:migdal/health/25079_nituhim_mashlim_shaban-5000.pdf",
    "question_id": "base.benefit_type",
    "question_scope": "base",
    "status": "FOUND",
@@ -3044,19 +3111,6 @@
    "evidence_page": 3,
    "pages": [
     10
-   ],
-   "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): cited pages hold the answer's segments (check 23)"
-  },
-  {
-   "document_id": "migdal:migdal/health/25079_nituhim_mashlim_shaban-5000.pdf",
-   "question_id": "base.cap_exists",
-   "question_scope": "base",
-   "status": "FOUND",
-   "answer_text": "קיימת תקרה של 30 ימי אשפוז להוצאות אשפוז נלוות לניתוח. קיימת תקרה של 1,500 ₪ לכל התייעצות אצל רופא ללא הסדר, עד 3 התייעצויות בשנה. קיימת תקרה כספית לטיפול מחליף ניתוח ע\"י נותן שירות שלא בהסכם, עד לסכום הביטוח המירבי כפי שמתפרסם באתר החברה.",
-   "evidence_text": "3.1.3 הוצאות אשפוז עד לתקרה של 30 ימי אשפוז כולל אשפוז טרום ניתוח\n3.1.1 בוצעה ההתייעצות ע\"י רופא מומחה שאין לגביו הסדר ניתוח או הסדר התייעצות, תישא החברה בעלות ההתייעצות עד לסך של 1,500 ₪ לכל התייעצות.\n6.2 טיפול מחליף הניתוח בישראל ע\"י נותן שירות אחר- תישא החברה בעלות הוצאות הטיפול מחליף הניתוח עד לסכום הביטוח המירבי הקבוע עבור השירות הרפואי שבוצע במבוטח, כפי שמתפרסם באתר האינטרנט של החברה במועד קרות מקרה הביטוח.",
-   "evidence_page": 3,
-   "pages": [
-    9
    ],
    "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): cited pages hold the answer's segments (check 23)"
   },

@@ -31,7 +31,12 @@ GENERIC = set(
     "רפואית רפואיים רפואיות שירות שירותי שירותים בישראל בארץ נוסף נוספת נוספים נוספות מלא מלאה חד פעמי פעמית תקרה מוחרג "
     "מוחרגת מוחרגים מכוסה מכוסים מכוסות במסגרת בהתאם לתנאים תנאי תנאים הפוליסה "
     # "גילוי Carcinoma in Situ בשד" is the CIS item, whatever verb the PDF uses (client, 2026-12-28, #33 Migdal 2150 vs Menorah 762)
-    "גילוי אבחון אבחנה אבחנת".split())
+    "גילוי אבחון אבחנה אבחנת "
+    "".split())
+# Qualifiers and status words do not decide the item while two other words do (client, 2026-12-28 round 2: "שכר מנתח בהסדר" is d35
+# §3.1.2 "שכר מנתח", "שיקום שד לאחר כריתה כלול" is §5.3.1, "אירוע בתקופת אכשרה" is d20 §7.1 "מקרה הביטוח שאירע ... במהלך תקופת
+# האכשרה"); "אירוע רפואי חמור" keeps "אירוע" (Phoenix 1541: "חמור" alone is no line).
+SOFT = set("בהסדר שבהסדר בהסכם שבהסכם כלול כלולה כלולים כלולות אירוע אירועים".split())
 NEG = {"לא", "אין", "אינו", "אינה", "אינם", "אינן", "למעט", "ללא", "פרט", "חריג", "חריגים", "מוחרג", "מוחרגים"}
 # Words are compared after norm() (final letters as their plain forms): "בגין" is "בגינ" - spelled raw, the sets missed every word
 # that ends in a final letter (QA 2026-12-27: "בגין" was a distinctive word of "פיצוי בגין מחלות קשות").
@@ -101,11 +106,20 @@ def _generic(w: str) -> bool:
     return bool(m) and w[m.end():] in {norm(g) for g in GENERIC}
 
 
+def _soft(w: str) -> bool:
+    soft = {norm(g) for g in SOFT}
+    m = _PREFIX.match(w)
+    return w in soft or bool(m) and w[m.end():] in soft
+
+
 def distinctive(text: str) -> list[str]:
     """The words that say which line it is; all content words when every one is generic."""
     ws = content_words(text)
     d = [w for w in ws if not _generic(w)]
-    return d or ws
+    if not d:
+        return ws
+    hard = [w for w in d if not _soft(w)]
+    return hard if len(hard) >= 2 else d
 
 
 class WordIndex:
@@ -279,3 +293,51 @@ def subjects_page(text: str, pages: list[str], excl_spans, mode: str) -> int | N
     if not all(pgs):
         return None
     return min(pgs, key=lambda n: (-pgs.count(n), n))  # the page that holds most of them (Ayalon 529: CIS / CIN3 p.4, not p.3)
+
+
+# ---------- one sub-clause of the PDF (client, 2026-12-28 round 2) ----------
+# A line is named when one numbered sub-clause / sentence of the PDF holds all its words, however far apart (Harel 512 §4.2.2: "הערכה
+# רפואית או תפקודית לפני ביצוע השתלה או טיפול מיוחד מחוץ לישראל לרבות טיסות הלוך ושוב" - 16 words, past the 14-word window).
+_ABROAD = re.compile(r'(?<![\u05D0-\u05EA])[ובלמ]?חו["״\']?\s?ל(?![\u05D0-\u05EA])|מחוץ\s+ל(?:ה)?(?:ישראל|ארץ|גבולות\s+(?:מדינת\s+)?ישראל)'
+                    r'|בחוץ\s+לארץ|(?<![\u05D0-\u05EA])[ובל]?חוץ\s+לארץ')
+_CLAUSE_CUT = re.compile(r";|(?<!\d)\.(?=\s|$)|\s\.?\d{1,2}(?:\.\d{1,2}){1,3}\.?(?=\s?[\u05D0-\u05EA])")
+
+
+def abroad(text: str) -> str:
+    """"בחו"ל" / "לחו"ל" / "מחוץ לישראל" as one word, "abroad"."""
+    return _ABROAD.sub(" abroad ", text or "")
+
+
+def clause_page(pages: list[str], words: list[str], excl_spans=None, mode: str = "cover", max_len: int = 70,
+                min_words: int = 2) -> int | None:
+    """The page of the first sub-clause (cut at ";", a sentence end or a clause number; at most max_len words) that holds every one of
+    `words` as whole words - mode "cover": outside the exclusion sections and with no negation word in it; "excl": inside one; "any":
+    anywhere (a carve-out sits in the exclusions chapter)."""
+    if len(words) < min_words or not words:
+        return None
+    for n, text in enumerate(pages, 1):
+        if not text:
+            continue
+        spans = excl_spans(text) if excl_spans else []
+        parts = []
+        if mode == "excl":
+            parts = [text[a:b] for a, b in spans]
+        elif mode == "any":
+            parts = [text]
+        else:
+            last = 0
+            for a, b in spans:
+                parts.append(text[last:a])
+                last = b
+            parts.append(text[last:])
+        for part in parts:
+            for cl in _CLAUSE_CUT.split(abroad(re.sub(r"\s+", " ", part))):
+                toks = TOKEN.findall(cl)
+                if len(toks) < len(words) or len(toks) > max_len:
+                    continue
+                if mode == "cover" and any(norm(t) in NEG for t in toks):
+                    continue
+                stems = set().union(*(word_stems(t) for t in toks))
+                if all(any(compat(a, b) for a in word_stems(w) for b in stems) for w in words):
+                    return n
+    return None

@@ -372,11 +372,45 @@ _BAD_CAUSES = {k: re.compile(v) for k, v in {
     # Service in a security / police body and taking part in military activity are one exclusion (client, 2026-12-26, #21: Harel
     # 462 §4.7 "שירות המבוטח בגוף ביטחוני או משטרתי" was "✓ אין חריג כזה" + green against Ayalon 1331 §6.7, Clal 4154 §6.2.1 and AIG
     # §10.7, which all exclude "פעילות (ישירה) בעלת אופי צבאי"). Never the administrative notice "בעת שירות צבאי ... כפוף להנחיות".
-    "military": r"(?<!\S)[ובלהמשכ]{0,2}(פעילות|פעולה|פעולות)( ישירה)?( בעלת אופי)? צבאי(ת|ות)?(?!\S)|(?<!\S)אופי צבאי(?!\S)"
+    "military": r"(?<!\S)[ובלהמשכ]{0,2}(פעילות|פעולה|פעולות)( ישירה)?( בעלת (אופי|אופן))? צבאי(ת|ות)?(?!\S)|(?<!\S)(אופי|אופן) צבאי(?!\S)"
                 r"|(?<!\S)[ובלהמשכ]{0,2}גוף (ביטחוני|בטחוני)(?!\S)|(?<!\S)(ביטחוני|בטחוני) או משטרתי(?!\S)"
                 # "חריג שירות ביטחוני" is the same exclusion (client, 2026-12-28, #3 Harel 541 / Migdal 2150 "פעילות בעלת אופי צבאי")
-                r"|(?<!\S)[ובלהמשכ]{0,2}שירות (ב)?(ביטחוני|בטחוני)(?!\S)",
+                r"|(?<!\S)[ובלהמשכ]{0,2}שירות (ב)?(ביטחוני|בטחוני)(?!\S)"
+                # service in the army / IDF / security forces, a police action (client, 2026-12-28: #1 Ayalon Mimonit "שירותו של המבוטח
+                # בצבא", #39 Phoenix 191 "שרותו של המבוטח בצה"ל" / "פעולה מלחמתית, צבאית, משטרתית" were "✓ אין חריג כזה")
+                r"|(?<!\S)[ו]?(שירות|שרות)(ו)? (של )?(ה)?מבוטח (ב)?(צבא|צה ל|כוחות)(?!\S)|(?<!\S)[ו]?(שירות|שרות)(ו)? (ב)?(צבא|צה ל)(?!\S)"
+                r"|(?<!\S)[ובלהמשכ]{0,2}כוחות (ה)?(ביטחון|בטחון)(?!\S)|(?<!\S)[ו]?צבאי(ת|ות|ים)? (או )?[ו]?משטרתי(ת|ות|ים)?(?!\S)"
+                r"|(?<!\S)[ו]?שירות צבאי פעיל(?!\S)|(?<!\S)[ו]?משטרתי(ת|ות|ים)?(?!\S)",
+    # cosmetic = aesthetic = "יופי" (client, 2026-12-28, #39 Phoenix 191 §9.1 "ניתוחים ו/או טיפולים קוסמטיים" against "ניתוחי יופי או
+    # אסתטיקה")
+    "cosmetic": r"(?<!\S)[ובלהמשכ]{0,2}(קוסמטי|קוסמטיים|קוסמטית|קוסמטיות|קוסמטיקה|אסתטי|אסתטיים|אסתטית|אסתטיות|אסתטיקה|אסטטי\S*)(?!\S)"
+                 r"|(?<!\S)[ובלהמשכ]{0,2}(ניתוחי|ניתוח|למטרות|לצורכי|לצרכי|מטעמי) יופי(?!\S)",
 }.items()}
+# A generic exclusion holds its members (client, 2026-12-28, #18 Hachshara 49 §3ב p.1: "סרטני עור למיניהם, למעט מלנומה ממארת בעומק של
+# יותר מ-0.75 מ"מ; גידולים או תופעות טרום סרטניות; סרטן מקומי (in situ) של צוואר הרחם; גידולים ... מהכשל החיסוני הנרכש" was "✓ אין חריג
+# כזה" opposite BCC, SCC, Hyperkeratosis, thin melanoma, skin T-cell lymphoma, Kaposi / AIDS sarcoma, CIN1). (line member, generic
+# wording in the appendix's own exclusions or its PDF); one way only - a "BCC" exclusion never holds "SCC".
+_EXCL_FAMILIES = {k: (re.compile(a, re.I), re.compile(b, re.I)) for k, (a, b) in {
+    "skin": (r"basal|bcc|squamous|scc|hyperkeratosis|היפרקרטוזיס|סרט[ןנ]\S* (ה)?עור|t ?-?cell\S*\s+lymphoma\S*\s+(של\s+)?(ה)?עור"
+             r"|לימפומה\S*\s+(של\s+)?(ה)?עור|(ה)?עור\S*\s+(מסוג\s+)?t ?-?cell|(מלנומה|melanoma)\S*[^.;\n]{0,60}(פחות|עד|בעובי|בעומק|דק|מיטוזה|0[.,]75|1[.,]0|t1)"
+             r"|מיטוזה|אולצרציה|אולצרציות",
+             r"(סרטן|סרטני) (ה)?עור (למיניהם|לסוגיהם|לסוגיו|מכל (ה)?סוג\S*)|כל סוגי (ה)?סרטן (ה)?עור"),
+    "precancer": (r"hyperkeratosis|היפרקרטוזיס|cin ?-?[12](?!\d)|דיספלזי\S*|dysplasia|טרום[ -]?סרטני\S*|קדם[ -]?סרטני\S*|pre-?malignan\S*"
+                  r"|lgsil|(?<![a-z])v?ain(?![a-z])|(?<![a-z])vin(?![a-z])",
+                  r"טרום[ -]?סרטני\S*|קדם[ -]?סרטני\S*|pre-?malignan\S*"),
+    "cervix_situ": (r"cin ?-?[123](?!\d)|(in ?situ|מקומי|באתרו)[^.;\n]{0,40}צוואר (ה)?רחם|צוואר (ה)?רחם[^.;\n]{0,40}(in ?situ|מקומי|באתרו|cin)",
+                    r"(in ?situ|מקומי|באתרו)[^.;\n]{0,40}צוואר (ה)?רחם|צוואר (ה)?רחם[^.;\n]{0,40}(in ?situ|מקומי|באתרו)"),
+    "aids_tumor": (r"קפושי|kaposi|(סרקומה|גידול\S*|לימפומה|סרטן)[^.;\n]{0,40}(aids|איידס|hiv|הכשל החיסוני)|(aids|איידס|hiv)[^.;\n]{0,40}(סרקומה|גידול)",
+                   r"(גידול\S*|סרטן\S*|סרקומה)[^.;\n]{0,80}(איידס|aids|הכשל החיסוני)|(איידס|aids)[^.;\n]{0,40}(גידול\S*|סרטן\S*)"),
+}.items()}
+
+
+def excl_family(line: str, texts: list[str]) -> str | None:
+    """The family whose member the exclusion line names while one of the texts (the appendix's exclusions) names it generically."""
+    for k, (member, generic) in _EXCL_FAMILIES.items():
+        if member.search(line) and any(generic.search(t) for t in texts):
+            return k
+    return None
 # Carve-outs of an exclusion ("מקרים שבהם חריג לא חל") by their subject (client, 2026-12-26, #21): bariatric surgery under the
 # aesthetic exclusion is in every uniform surgery policy, worded "קיצור קיבה" / "ניתוח בריאטרי" / by the BMI - a carve-out point
 # naming it is held by a PDF naming it anywhere ("כלול" when every BMI figure of the point is on that page, else "נזכר": Migdal
@@ -726,6 +760,22 @@ def head_concept(p: str) -> list[str]:
     return dw if len(dw) >= 2 else []
 
 
+_TRANSPLANT_ITEM = re.compile(r"השתלת\s+איברים|השתלות\s+איברים|השתלת\s+איבר(?!\S)|השתלה\s+של\s+איבר\S*"
+                             # "השתלה כהגדרת הפיקוח" is the transplant exclusion by the regulator's definition (#37 vs d35 §5.5)
+                             r"|השתלה\s+[כל]?הגדרת\S*(?:\s+(?:ב|ל)?(?:ה)?(?:פיקוח|הוראות|המפקח|חוזר|חוק)\S*)+")
+
+_TRANSPLANT_DEF = re.compile(r"(?<!\S)[ובלהמשכ]{0,2}(מח|עצם|עצמות|מתורם|לב|מלאכותי|איבר|איברים|לפי|הגדרת\S*|כהגדרת\S*|פיקוח|הפיקוח|הוראות|חוק|בחוק|מוחרג\S*|חריג|כולל|אחר|ו)(?!\S)")
+
+
+def bare_transplant(line: str) -> bool:
+    """The line is the transplant exclusion itself ("השתלה כהגדרת הפיקוח", "השתלת איברים, מח עצם מתורם, לב מלאכותי"), with no
+    condition of its own ("השתלה רק לפי חוק השתלת איברים", "תנאים מיוחדים לאישור השתלת איברים" are restrictions of a transplant cover)."""
+    if not _TRANSPLANT_ITEM.search(line or ""):
+        return False
+    rest = _TRANSPLANT_DEF.sub(" ", re.sub(r"[^\w\s]", " ", _TRANSPLANT_ITEM.sub(" ", line)))
+    return not re.sub(r"(?<!\S)[ובל]?השתל\S*", " ", rest).strip()
+
+
 def line_status(p: str, kind: str, q: str, idx, full: "_FullText", own: list[str], surg: bool) -> tuple[str, int]:
     """(status, page) of one parallel's line in this appendix: ft / fm / fo / fp / fn (see above)."""
     from core.matching.strict_words import distinctive, line_subjects, segments_hold, subject_held, subjects_page  # noqa: PLC0415
@@ -761,6 +811,13 @@ def line_status(p: str, kind: str, q: str, idx, full: "_FullText", own: list[str
             dw = distinctive(part)
             if part != p and len(dw) >= 2 and (pg := idx.find(dw, win=win)) is not None:
                 return "ft", pg
+        # a generic exclusion of its own (#18 Hachshara 49: "סרטני עור למיניהם" holds "Basal Cell Carcinoma")
+        if excl_family(p, full.raw):
+            pg = next((n for n, t in enumerate(full.raw, 1) if excl_family(p, [t])), None)
+            if pg:
+                return "fm", pg
+        if excl_family(p, own):
+            return "fo", 1
         iw = _item_words(p)
         keys = {s for k, w in enumerate(iw) for s in [*_stems(w), *(_early_alts(iw[k - 1], w) if k else [])]}
         pg = next((g for trig, groups in _NEAR_TERMS if trig <= keys and (g := full.near(groups)) is not None), None)
@@ -787,6 +844,26 @@ def line_status(p: str, kind: str, q: str, idx, full: "_FullText", own: list[str
     if good and (hw := head_concept(p)):
         pg = idx.find(hw, cover=True, win=14, no_neg=True)
         if pg is not None:
+            return "fm", pg
+    # one sub-clause of the PDF holds the line, "בחו"ל" = "מחוץ לישראל"; an exclusion "השתלת איברים" is §5.4 "השתלה" (client, 2026-12-28
+    # round 2: Harel 512 §4.2.2-4.2.3, Ayalon 1330 §5.4)
+    from core.matching.strict_words import abroad, clause_page  # noqa: PLC0415
+    subs = [abroad(t) for t in looks]
+    if not good:
+        subs += [_TRANSPLANT_ITEM.sub(w, t) for t in subs if _TRANSPLANT_ITEM.search(t) for w in ("השתלה", "השתלת")]
+        # the whole term anywhere: an exclusions chapter can run on past its heading's page (#37 vs d35 §5.5 p.4, heading p.3)
+        if bare_transplant(p):
+            pg = (clause_page(full.raw, ["השתלת", "איברים"], exclusion_spans, "any")
+                  or clause_page(full.raw, ["השתלה"], exclusion_spans, "excl", min_words=1)  # Ayalon 1330 §5.4 "השתלה כהגדרתה בהוראות"
+                  or clause_page(full.raw, ["השתלת"], exclusion_spans, "excl", min_words=1))
+            if pg:
+                return "fm", pg
+    mode = "cover" if good and q != "base.exceptions_to_exceptions" else "excl" if not good else "any"
+    for t in dict.fromkeys(subs):
+        dw = distinctive(t)
+        # a bare "השתלה" only in an exclusions section: a transplant policy covers it
+        pg = clause_page(full.raw, dw, exclusion_spans, "excl" if not good else mode, min_words=1 if dw in (["השתלה"], ["השתלת"]) else 2)
+        if pg:
             return "fm", pg
     # its own answers
     for t in looks:

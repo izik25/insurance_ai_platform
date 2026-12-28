@@ -157,6 +157,8 @@ FIXES = {
 # citations whose quote stays on its page: the content page is an extra page (regression check 9 "cited page holds the quote")
 FIXES[(3, "base.benefit_type")] = {"page": 4, "pages": [11], "why": "quote on p.4, early-cancer partial payout on p.11"}
 FIXES[(24, "base.qualifying_period_details")] = {"page": 19, "pages": [20], "why": "quote on p.19, the period also on p.20"}
+FIXES[(28, "base.qualifying_period_details")] = {"page": 3, "pages": [2], "quote": "5. תקופת אכשרה תקופת האכשרה תהיה 90 ימים, למעט אם מקרה הביטוח נגרם בשל תאונה.",
+                                                 "why": "#24 Harel 512 §5 p.3 holds the 90 days; §1.4 definition on p.2"}
 FIXES[(51, "base.deductible_exists")] = {"page": 3, "pages": [5], "why": "quote (the plan title) on p.3, §3 payment on p.5"}
 # the aesthetic carve-outs stated as exceptions to exceptions too (Harel 514 §6.3, Direct 202/01 / 201/01 §7.3, Menorah 708 §9.3)
 for _i in (52, 53, 57, 60):
@@ -238,6 +240,7 @@ def citation_fixes(docs, skip: set) -> dict:
                         extra.add(primary)  # the quote stands on the old page too
                     primary = best
             chosen = {primary} | extra
+            located += [set(where) for _t, where in off if where]  # a figure of a term answer printed only on another page
             for pg in located:
                 if not pg & chosen:
                     near = min(sorted(pg), key=lambda p: abs(p - primary))
