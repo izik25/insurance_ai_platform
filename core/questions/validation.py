@@ -433,7 +433,7 @@ _GENERAL_EXCLUSION_TOPICS = (
 def defers_to_general_terms(document_text: str) -> bool:
     """The appendix refers its (general) exclusions to the general terms, and the general terms are not in the document."""
     flat = re.sub(r"\s+", " ", document_text or "")
-    if not (_DEFERS_TO_GENERAL.search(flat) or _DEFERS_TO_GENERAL.search(flat[::-1])):
+    if not (_DEFERS_TO_GENERAL.search(flat) or _DEFERS_TO_GENERAL.search(flat[::-1])) or replaces_general_exclusions(document_text):
         return False
     both = flat + " " + flat[::-1]
     return sum(bool(rx.search(both)) for rx in _GENERAL_EXCLUSION_TOPICS) <= 1
@@ -465,10 +465,21 @@ _REFERS_GENERAL = re.compile(
     r"|(?<![א-ת])(?:ה)?תנאי\s+(?:ה)?פוליסה\s+(?:ה)?כלליים")
 
 
+# ...nor when it replaces the General Terms' exclusions with its own list (client, 2026-12-28, #31 Migdal 2360 d35 §5: "על תוכנית זו לא
+#    יחולו החריגים המפורטים בתנאים הכלליים ובמקומם יבואו החריגים המפורטים להלן"): its own list is complete - an exclusion it does not print
+#    is "✓ אין חריג כזה", never "כפוף לתנאים הכלליים".
+_REPLACES_GENERAL = re.compile(r"לא\s+יחולו\s+(?:ה)?חריגים\s+(?:ה)?מפורטים\s+ב(?:ה)?תנאים\s+(?:ה)?כלליים|ובמקומם\s+יבואו\s+(?:ה)?חריגים")
+
+
+def replaces_general_exclusions(document_text: str) -> bool:
+    flat = re.sub(r"\s+", " ", document_text or "")
+    return any(_REPLACES_GENERAL.search(t) for t in (flat, re.sub(r"\s+", " ", _line_reversed(document_text or "")), flat[::-1]))
+
+
 def subject_to_general_terms(document_text: str) -> bool:
     """The appendix is subject to general terms (their exclusions included) that the document does not hold."""
     text = document_text or ""
-    if _HOLDS_GENERAL.search(text) or _HOLDS_GENERAL.search(_line_reversed(text)):
+    if _HOLDS_GENERAL.search(text) or _HOLDS_GENERAL.search(_line_reversed(text)) or replaces_general_exclusions(text):
         return False
     flat = re.sub(r"\s+", " ", text)
     variants = (flat, re.sub(r"\s+", " ", _line_reversed(text)), flat[::-1])

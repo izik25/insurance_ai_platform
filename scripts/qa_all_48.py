@@ -269,9 +269,13 @@ _CONGENITAL_NONE = re.compile(r"אין[^.;⁞]{0,40}(?:מלידה|מולד|תו�
 
 
 def refers_to_general_terms(pdf: Pdf) -> bool:
-    from core.questions.validation import _HOLDS_GENERAL, _line_reversed  # noqa: PLC0415
+    from core.questions.validation import _HOLDS_GENERAL, _line_reversed, replaces_general_exclusions  # noqa: PLC0415
     text = "\n".join(pdf.pages)
     if _HOLDS_GENERAL.search(text) or _HOLDS_GENERAL.search(_line_reversed(text)):
+        return False
+    # its own exclusions replace the General Terms' ("לא יחולו החריגים המפורטים בתנאים הכלליים ובמקומם יבואו", #31 d35 §5): an
+    # exclusion it does not print is absent, a "✓ אין חריג כזה" is the PDF's own word (2026-12-28)
+    if replaces_general_exclusions(text):
         return False
     return bool(_GT_REF.search(pdf.both))
 
@@ -424,6 +428,13 @@ def _supported(pdf: Pdf, subj: str, page: int | None, cover: bool, bad: bool, su
             return True
     if re.search(r"gleason|in\s*situ|cis(?![a-z])", look, re.I) and re.search(r"gleason|in\s*situ|(?<![a-z])cis(?![a-z])|גליסון", flat, re.I):
         return True
+    # a cover line "<head>: items" is mentioned by its head concept (export head_concept, CLAUDE.md rule 18 / check 21)
+    if not bad:
+        from export_review_data import head_concept  # noqa: PLC0415
+        hw = head_concept(subj)
+        if hw and (pdf.idx.find(hw, cover=True, win=14, no_neg=True) == page if page is not None else
+                   pdf.idx.find(hw, cover=True, win=14, no_neg=True) is not None):
+            return True
     return _subjects_held(pdf, subj, page, bad and not carve, own, carve)
 
 
@@ -527,7 +538,8 @@ def check4(r, docs, pdf_dir) -> list[tuple[int, str]]:
     return out
 
 
-_ANCILLARY = re.compile(r"חוות דעת|פתולוג|בדיק(?:ות|ה) סקר|סקר|ליווי|ניהול מקרה|התייעצ|פסיכולוג|חקר רפואי|טיפול(?:ים)? פסיכו|מפגש|רפואה משלימה|ייעוץ|אבחון מהיר|בדיקות")
+_ANCILLARY = re.compile(r"חוות דעת|פתולוג|בדיק(?:ות|ה) סקר|סקר|ליווי|ניהול מקרה|התייעצ|פסיכולוג|חקר רפואי|טיפול(?:ים)? פסיכו|מפגש|רפואה משלימה|ייעוץ|אבחון מהיר|בדיקות"
+                        r"|תרופ(?:ות|ה)\s+(?:ש)?(?:אינ(?:ן|ה)|לא|מחוץ)\s*(?:כלול\S*\s+)?(?:ב|ל)?(?:ה)?סל|למרשם")
 _DED_NONE = re.compile(r"^(?:✓ )?(?:אין|ללא|לא קיימת|לא קיים|0 ₪)")
 
 
@@ -544,6 +556,7 @@ def ancillary_doc(d: dict) -> bool:
         return True
     # a date is no segment: "400 ₪ לביצוע בדיקות סקר (לפי המדד הידוע ב-15.12.2018)" (#33 Migdal 2150 §5 p.4)
     segs = [x for x in re.split(r"[;\n]\s*|(?<!\d)\.(?!\d)\s*|,\s*(?=\D)", t) if re.search(r"\d", x)]
+    segs = [x for x in segs if not re.match(r"\s*(?:למעט|אין|ללא|לא\s)", x)]
     return bool(segs) and all(_ANCILLARY.search(x) for x in segs)
 
 
@@ -1095,8 +1108,188 @@ def check15(r, docs, pdf_dir) -> list[tuple[int, str]]:
     return out
 
 
+# ---------------------------------------------------------------- checks 16-23: PDF grounding (client, 2026-12-28, #31 d35.pdf blind audit)
+import qa_grounding as G  # noqa: E402
+
+_SRC: dict[int, "G.Source | None"] = {}
+
+
+def src_of(docs, i: int, pdf_dir: Path) -> "G.Source | None":
+    if i not in _SRC:
+        pdf = pdf_of(docs, i, pdf_dir)
+        _SRC[i] = G.Source(pdf, pdf_dir / Path(docs[i]["pdf"]).name) if pdf else None
+    return _SRC[i]
+
+
+def _name(d) -> str:
+    return f"{d['co']} {d['num'][:24]}"
+
+
+def check16(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """Every exclusion / coverage point keeps its core words in its PDF (either reading): no "ניתוחים לדיסק" in a PDF without "דיסק"."""
+    out = []
+    for i, d in enumerate(docs):
+        src = src_of(docs, i, pdf_dir)
+        if not src:
+            continue
+        for q, item in G.answer_items(d, G.EXCL_QS + G.COVER_QS):
+            miss = G.ungrounded(src, item)
+            if miss:
+                out.append((i, f"{_name(d)} {q}: \"{item[:70]}\" - {', '.join(miss)} nowhere in its PDF"))
+    return out
+
+
+def check17(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """Every numbered clause of the PDF's exclusions chapter is named by the appendix's exclusion / carve-out answers."""
+    out = []
+    for i, d in enumerate(docs):
+        src = src_of(docs, i, pdf_dir)
+        if not src:
+            continue
+        for c in G.missing_clauses(d, src):
+            out.append((i, f"{_name(d)}: exclusion §{c['no']} p.{c['page']} \"{c['text'][:80]}\" is in no exclusion answer"))
+    return out
+
+
+def check18(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """No exclusion point that its PDF prints only as a covered carve-out (למעט / ואולם / יכוסה) of an exclusion clause."""
+    out = []
+    for i, d in enumerate(docs):
+        src = src_of(docs, i, pdf_dir)
+        if not src:
+            continue
+        for q, item in G.sentence_items(d, G.EXCL_QS):
+            c = G.carve_out_only(d, src, item)
+            if c:
+                out.append((i, f"{_name(d)} {q}: \"{item[:60]}\" listed as an exclusion - §{c['no']} p.{c['page']} covers it as an exception"))
+    return out
+
+
+def check19(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """No "not covered / only in the network" for a service the PDF pays outside the network."""
+    out = []
+    for i, d in enumerate(docs):
+        src = src_of(docs, i, pdf_dir)
+        if not src:
+            continue
+        for q, seg, k, pg, sent in G.wrong_not_covered(d, src):
+            out.append((i, f"{_name(d)} {q}: \"{seg[:70]}\" - p.{pg} pays {k} outside the network (\"{sent[:70]}\")"))
+    return out
+
+
+def check20(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """No "✓ אין חריג כזה" (any category, surgeries included) when the column's PDF or its extracted exclusions hold that exclusion -
+    synonyms included ("לאחר תום / סיום הביטוח", "השתלת איברים" = "השתלה")."""
+    out, seen = [], set()
+    for v in r["views"]:
+        for row in v["rows"]:
+            if "g" in row or row["kind"] != "sub" or not re.search(r"חריג|סייג", row["label"]) or re.search(r"מקרים שבהם", row["label"]):
+                continue
+            for k, c in row["cells"].items():
+                if k == "span" or not c["t"].startswith("✓ אין"):
+                    continue
+                i = v["colDoc"].get(k)
+                line = subject(row, int(k))
+                if i is None or not line or (i, line) in seen:
+                    continue
+                seen.add((i, line))
+                src = src_of(docs, i, pdf_dir)
+                why = src and G.line_excluded(src, docs[i], line)
+                if why:
+                    out.append((v["no"], f"{view_name(v, docs)} \"{row['label']}\" {colname(v, k, docs)}: \"{c['t']}\" on \"{line[:50]}\" - {why}"))
+    return out
+
+
+_GT_CELL = re.compile(r"^כפוף לתנאים הכלליים")
+_HEAD_LINE = re.compile(r"^\s*(?:כיסוי|פיצוי|תגמול)?\s*([^:]{4,40}):\s*\S")
+
+
+def check21(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """No "לא מפורט בנספח" / "כפוף לתנאים הכלליים (לא מפורט בנספח)" where the appendix does state the point: a GT note in a column
+    whose PDF replaces the General Terms' exclusions with its own ("לא יחולו החריגים המפורטים בתנאים הכלליים ובמקומם יבואו", #31 d35
+    §5); a "לא מפורט" on a cover line "<head>: <items>" whose head the column covers (#33 vs Clal 2670 early cancer, d11 §2.2: 15% up to
+    50,000 ₪)."""
+    from core.questions.validation import replaces_general_exclusions  # noqa: PLC0415
+    from export_review_data import head_concept  # noqa: PLC0415
+    out, seen = [], set()
+    for v in r["views"]:
+        for row in v["rows"]:
+            if "g" in row:
+                continue
+            for k, c in row["cells"].items():
+                if k == "span":
+                    continue
+                i = v["colDoc"].get(k)
+                if i is None:
+                    continue
+                pdf = pdf_of(docs, i, pdf_dir)
+                if not pdf:
+                    continue
+                if _GT_CELL.match(c["t"]) and re.search(r"חריג|סייג", row["label"]) and replaces_general_exclusions("\n".join(pdf.pages)):
+                    if (i, "gt") not in seen:
+                        seen.add((i, "gt"))
+                        out.append((v["no"], f"{view_name(v, docs)} \"{row['label']}\" {colname(v, k, docs)}: \"{c['t'][:40]}\" - its PDF replaces the General Terms' exclusions with its own list"))
+                    continue
+                if row["kind"] != "sub" or not re.match(r"^\??\s*לא מפורט בנספח", c["t"]) or re.search(r"חריג|סייג", row["label"]):
+                    continue
+                line = subject(row, int(k))
+                dw = head_concept(line or "")
+                if not dw or (i, line) in seen:
+                    continue
+                seen.add((i, line))
+                pg = pdf.idx.find(dw, cover=True, win=14, no_neg=True)
+                if pg is not None:
+                    out.append((v["no"], f"{view_name(v, docs)} \"{row['label']}\" {colname(v, k, docs)}: \"לא מפורט בנספח\" for \"{line[:60]}\" - its PDF covers \"{' '.join(dw)}\" (p.{pg})"))
+    return out
+
+
+_SPECIFIC = _ANCILLARY
+
+
+def check22(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """No green on either side of a deductible row when one column's deductible is on one specific service only (#46 AIG Medicare /
+    #39: 300 ₪ per prescription of drugs outside the basket; screening, second opinion ... as in check 5)."""
+    out = []
+
+    def specific(d) -> bool:
+        a = d["qa"].get("base.deductible_exists") or [None, ""]
+        t = a[1] or ""
+        if not t or re.match(r"\s*(?:לא\s+קיימת|אין|ללא)\s+השתתפות", t) or d["cat"].startswith("health.surgeries"):
+            return False
+        segs = [x for x in re.split(r"[;\n]\s*|(?<!\d)\.(?!\d)\s*", t) if re.search(r"\d", x) and not re.match(r"\s*(?:אין|ללא|לא)\s", x)]
+        return bool(segs) and all(_SPECIFIC.search(x) or re.match(r"\s*למעט", x) for x in segs)
+
+    spec = {i for i, d in enumerate(docs) if specific(d)}
+    for i in spec:
+        if not docs[i].get("dedAnc"):
+            out.append((i, f"{_name(docs[i])}: deductible on one specific service only, no d.dedAnc"))
+    for v in r["views"]:
+        shown = {int(k): i for k, i in v["colDoc"].items() if i is not None}
+        if not spec & set(shown.values()):
+            continue
+        for row in v["rows"]:
+            if "g" in row or not re.search(r"השתתפות", row["label"]) or re.search(r"החזר|שב.ן", row["label"]):
+                continue
+            for k, c in row["cells"].items():
+                if k != "span" and (c["adv"] or c["plus"] or c["lead"] or c["minus"]):
+                    out.append((v["no"], f"{view_name(v, docs)} \"{row['label']}\" {colname(v, k, docs)}: green / marked \"{c['t'][:30]}\" opposite a deductible on one specific service"))
+    return out
+
+
+def check23(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """Every exclusion / cover / term answer's cited pages hold its content (#31 §5.3 / §5.9 on p.4, cited p.3)."""
+    out = []
+    for i, d in enumerate(docs):
+        src = src_of(docs, i, pdf_dir)
+        if not src:
+            continue
+        for q, cited, off in G.citation_misses(d, src):
+            out.append((i, f"{_name(d)} {q}: cites p.{','.join(map(str, cited))} but " + "; ".join(f"\"{x[:40]}\" is on p.{','.join(map(str, sorted(p)))}" for x, p in off[:3])))
+    return out
+
+
 CHECKS = [
-    (1, "general terms: no inferred 'אין חריג' / green '✓ אין' on a general exclusion", check1),
+    (1,"general terms: no inferred 'אין חריג' / green '✓ אין' on a general exclusion", check1),
     (2, "BCC never carries the SCC 'אלא אם כן התפשטו' carve-out", check2),
     (3, "'נזכר / כלול בנוסח המלא' backed by the cited page (whole words, cover context)", check3),
     (4, "no '✗ אין' on core cover or on a cover the column's PDF prints", check4),
@@ -1111,6 +1304,14 @@ CHECKS = [
     (13, "exclusion items on one line share a topic (no 'מסוימות'-only alignment)", check13),
     (14, "extracted exclusions name every major exclusion family the PDF prints", check14),
     (15, "no 'לא מפורט בנספח' when the appendix's PDF or own answers name the line (subjects in any spelling)", check15),
+    (16, "PDF grounding: no exclusion / coverage point whose core words are not in its PDF (hallucination)", check16),
+    (17, "PDF grounding: every numbered clause of the PDF's exclusions chapter is extracted", check17),
+    (18, "PDF grounding: no covered carve-out (למעט / ואולם / יכוסה) listed as an exclusion", check18),
+    (19, "PDF grounding: no 'not covered' outside the network when the PDF pays there", check19),
+    (20, "no '✓ אין חריג כזה' when the column's PDF / extracted exclusions hold it (synonyms, all categories)", check20),
+    (21, "no false 'לא מפורט בנספח' / GT note (PDF replaces the GT exclusions; a covered head concept)", check21),
+    (22, "no green on a deductible row opposite a deductible on one specific service (drugs outside the basket)", check22),
+    (23, "PDF grounding: cited pages hold the answer (no off-by-one / disclosure-only citation)", check23),
 ]
 
 

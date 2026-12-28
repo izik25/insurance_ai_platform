@@ -134,6 +134,30 @@ prompt rules and the code backstops in step when changing either.
       heading of the topic on a page outside the summary and the TOC, the quote from that clause (`evidence_page.clause_page`,
       `clause_quote`, `TERM_QUESTIONS`; check 9; #33 p.5 / p.6 → §5 / §6 p.4).
 
+18. **PDF-grounding gate (client, 2026-12-28, #31 Migdal 2360 d35 blind audit).** `qa_all_48.py` checks 16–23 hold every extracted
+    answer against the PDF's own text (pdftotext for the 43 text PDFs, the OCR reading for d22 / d40 / d41 / d43 / d69; helpers in
+    `scripts/qa_grounding.py`, cache `data/processed/qa_pdftotext/`):
+    - 16: no exclusion / cover point whose core words are nowhere in the PDF ("ניתוחים לדיסק" in d35: no "דיסק" at all). Framing and
+      paraphrase words (`_FRAME`), spelling skeletons and `_EQUIV` synonyms do not count as missing.
+    - 17: every numbered clause of the PDF's exclusions chapter is in an exclusion-like answer (d35 §5.2 fertility; before start / after
+      end / qualifying period; AIG mortgage MAX ch.4 sports / flights; Menorah 903 §8.5 pregnancy carve-outs).
+    - 18: a covered carve-out (למעט / ואולם / יכוסה) is never an exclusion point (d35 §5.3.2 bariatric, BMI > 36 with diabetes or blood
+      pressure, or > 40; breast reconstruction).
+    - 19: no "not covered outside the network" when the PDF pays there (d35 §4.3.2: a substitute treatment up to the maximum on the
+      insurer's website).
+    - 20: no "✓ אין חריג כזה" when the column's PDF prints the exclusion, any category (synonyms: "לאחר תום / סיום הביטוח", "שירות
+      ביטחוני", "השתלת איברים"; export `_BAD_CAUSES["after_end" / "military"]`).
+    - 21: no GT note in a column whose PDF replaces the General Terms' exclusions ("לא יחולו החריגים המפורטים בתנאים הכלליים ובמקומם
+      יבואו", `validation.replaces_general_exclusions`); no "לא מפורט בנספח" on a cover line "<head>: items" whose head concept (two
+      distinctive words) the PDF covers (export `head_concept`, `line_status` → `fm`; #33 vs Clal 2670 "סרטן מוקדם" d11 §2.2).
+    - 22: a deductible on one specific service only (out-of-basket drugs "300 ₪ למרשם", #46 AIG Medicare) sets `d.dedAnc`; no green
+      opposite it (export / page `ANCILLARY_DED`).
+    - 23: the cited pages hold every locatable segment of the answer (no off-by-one, no disclosure-only page; extra pages in
+      `raw_response.pages`).
+    - Fixes: `docs/grounding_fixes_2026-12-28.json` (built by `scripts/build_grounding_fixes.py`: hand text fixes from each PDF clause,
+      computed citations, new short points in `review_condensed.json`), applied by `reapply_manual_fixes.py ... --only=qa` (its "pages"
+      field sets `raw_response.pages`).
+
 Rules 6–8 and the extension of rule 1 are in the "כללי פסיקה (לקוח, 25.12.2026, #4 / #17)" block of both prompts; rules
 9–11 in the "כללי פסיקה (לקוח, 26.12.2026, #21)" block; rules 12–14 in the "כללי פסיקה (לקוח, 27.12.2026, #47)" block.
 Manual DB fixes keep extra cited pages in `raw_response.pages`; the page shows them as additional page links.
@@ -141,8 +165,8 @@ Manual DB fixes keep extra cited pages in `raw_response.pages`; the page shows t
 ## Before deploying the review page (and before every new batch)
 
 All must pass:
-- `$PY scripts/qa_all_48.py` → `ALL 48 PASS` (0 failures and 0 JS errors on all 48 appendices, 15 checks; about 5 minutes). It is
-  the systemic gate of rules 15–17. Also `node --check` on the page's script (extract the `<script>` blocks). Run it after every data or page change, before any deploy and before starting a new batch. `--all`
+- `$PY scripts/qa_all_48.py` → `ALL 48 PASS` (0 failures and 0 JS errors on all 48 appendices, 23 checks; about 5 minutes). It is
+  the systemic gate of rules 15–18. Also `node --check` on the page's script (extract the `<script>` blocks). Run it after every data or page change, before any deploy and before starting a new batch. `--all`
   prints every failure, `--only 3,7` runs some checks, and `--from-dump` re-checks a saved render. After a page data change,
   re-run `$PY scripts/export_review_data.py frontend/public/review.html --ft-only ../../polydata-review/pdf` (about 10 minutes, no
   DB, no OpenAI cost).

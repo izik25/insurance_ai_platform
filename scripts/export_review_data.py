@@ -346,7 +346,8 @@ _BAD_CAUSES = {k: re.compile(v) for k, v in {
     # "לאחר תום תקופת הביטוח" is held by "לפני מועד תחילת תקופת הביטוח, או לאחר תום תקופת הביטוח" (client, 2026-12-27, #47: Harel
     # 466 §8.10 p.5 was "✓ אין חריג כזה" opposite AIG's "מקרה ביטוח לאחר תום תקופת הביטוח"). Only "לאחר / אחרי תום": "בתום" is the
     # end of cover, not this exclusion.
-    "after_end": r"(?<!\S)[ו]?(ל)?(אחר|אחרי) תום תקופת (ה)?ביטוח(?!\S)",
+    # "סיום" / "סוף" is the same end (client, 2026-12-28: "לאחר תום/סיום הביטוח" - #21 Ayalon 1329 §4.1 against "מקרה לאחר סיום הביטוח")
+    "after_end": r"(?<!\S)[ו]?(ל)?(אחר|אחרי) (תום|סיום|סוף) (תקופת )?(ה)?ביטוח(?!\S)",
     "selfharm": r"(?<!\S)[ובלהמשכ]{0,2}(פגיעה|חבלה|פציעה) [ה]?עצמית|(?<!\S)עצמית (במתכוון|מכוונת)",
     "terror": r"(?<!\S)[ובלהמשכ]{0,2}(טרור|איבה|חבלנות|חבלני\S*)(?!\S)",
     "riot": r"(?<!\S)[ובלמשכ]{0,2}(פרעות|מהומות|מהומה|התפרעות|התפרעויות)(?!\S)",
@@ -372,7 +373,9 @@ _BAD_CAUSES = {k: re.compile(v) for k, v in {
     # 462 §4.7 "שירות המבוטח בגוף ביטחוני או משטרתי" was "✓ אין חריג כזה" + green against Ayalon 1331 §6.7, Clal 4154 §6.2.1 and AIG
     # §10.7, which all exclude "פעילות (ישירה) בעלת אופי צבאי"). Never the administrative notice "בעת שירות צבאי ... כפוף להנחיות".
     "military": r"(?<!\S)[ובלהמשכ]{0,2}(פעילות|פעולה|פעולות)( ישירה)?( בעלת אופי)? צבאי(ת|ות)?(?!\S)|(?<!\S)אופי צבאי(?!\S)"
-                r"|(?<!\S)[ובלהמשכ]{0,2}גוף (ביטחוני|בטחוני)(?!\S)|(?<!\S)(ביטחוני|בטחוני) או משטרתי(?!\S)",
+                r"|(?<!\S)[ובלהמשכ]{0,2}גוף (ביטחוני|בטחוני)(?!\S)|(?<!\S)(ביטחוני|בטחוני) או משטרתי(?!\S)"
+                # "חריג שירות ביטחוני" is the same exclusion (client, 2026-12-28, #3 Harel 541 / Migdal 2150 "פעילות בעלת אופי צבאי")
+                r"|(?<!\S)[ובלהמשכ]{0,2}שירות (ב)?(ביטחוני|בטחוני)(?!\S)",
 }.items()}
 # Carve-outs of an exclusion ("מקרים שבהם חריג לא חל") by their subject (client, 2026-12-26, #21): bariatric surgery under the
 # aesthetic exclusion is in every uniform surgery policy, worded "קיצור קיבה" / "ניתוח בריאטרי" / by the BMI - a carve-out point
@@ -704,6 +707,25 @@ def _own_segments(d: dict, kind: str) -> list[str]:
     return out
 
 
+# A cover line "<head>: <items>" whose head concept the appendix covers (client, 2026-12-28, #33 vs Clal 2670 "סרטן מוקדם: ...", d11
+# §2.2 15% up to 50,000 ₪; Menorah 903 §2.1.3 "השתלת איברים"): "נזכר בנוסח המלא" with the page, never "לא מפורט בנספח". The head needs two
+# distinctive words besides generic ones ("פיצוי מיוחד", "מקרה ראשון", "קבוצה ראשונה", "למלווה" are no concept), and an acronym
+# ("בחו"ל") stands as it is printed.
+_HEAD_OF_LINE = re.compile(r"^\s*(?:כיסוי|פיצוי|תגמול)?\s*([^:]{4,40}):\s*\S")
+_HEAD_GENERIC = re.compile(r"^(?:[ובלהמש]{0,2})(?:מיוחד\S*|ראשו\S*|שני\S*|שלישי\S*|רביעי\S*|קבוצ\S*|מקר\S*|הרחב\S*|מלווה|כיסוי\S*|פיצוי\S*|"
+                           r"תגמול\S*|נוס\S*|כללי\S*|בסיס\S*|מוגדל\S*|מורחב\S*|ביטוח\S*|בנספח|לנספח)$")
+
+
+def head_concept(p: str) -> list[str]:
+    """The distinctive words of a cover line's head concept, [] when the line has no head of two such words."""
+    from core.matching.strict_words import distinctive  # noqa: PLC0415
+    m = _HEAD_OF_LINE.match(p or "")
+    if not m or re.search(r"[\"'״׳]", m.group(1)):
+        return []
+    dw = [w for w in distinctive(m.group(1)) if len(w) >= 3 and not _HEAD_GENERIC.match(w)]
+    return dw if len(dw) >= 2 else []
+
+
 def line_status(p: str, kind: str, q: str, idx, full: "_FullText", own: list[str], surg: bool) -> tuple[str, int]:
     """(status, page) of one parallel's line in this appendix: ft / fm / fo / fp / fn (see above)."""
     from core.matching.strict_words import distinctive, line_subjects, segments_hold, subject_held, subjects_page  # noqa: PLC0415
@@ -762,6 +784,10 @@ def line_status(p: str, kind: str, q: str, idx, full: "_FullText", own: list[str
             return "fm", pg
         if all(subject_held(k, own) for k in keys):
             return "fo", 1
+    if good and (hw := head_concept(p)):
+        pg = idx.find(hw, cover=True, win=14, no_neg=True)
+        if pg is not None:
+            return "fm", pg
     # its own answers
     for t in looks:
         if segments_hold(own, distinctive(t)):
@@ -905,8 +931,11 @@ def _guard_side(text, sh, topic: str, d: dict):
         if g != new:
             new, bad = g, inferred_denial(d["_text"])
             if sh:
-                pts = [x for x in sh.get("pts") or [] if not bad(x)]
-                sh = {**sh, "pts": pts + [f"חריג מחלה מלידה / תורשתית: {GENERAL_TERMS_NOTE}"]}
+                # its points under 5c too (QA check 12, 2026-12-28: "בהרחבת נכות ... חריג מצב רפואי קודם ללא הגבלת זמן", AIG mortgage MAX)
+                pts = [fix_unlimited_preexisting(x, d["_text"], about_preexisting=bool(_PREEXIST_TOPIC.search(topic or "")))
+                       for x in sh.get("pts") or [] if not bad(x)]
+                note = f"חריג מחלה מלידה / תורשתית: {GENERAL_TERMS_NOTE}"
+                sh = {**sh, "pts": pts + ([note] if note not in pts else [])}
             return new, sh
     if not d.get("deducts", True) and claims_deduction(new):
         new = drop_segments(new, claims_deduction) or "הנספח אינו קובע ניכוי מתשלום אחר"
@@ -936,7 +965,9 @@ def _guard_side(text, sh, topic: str, d: dict):
 # either side of its deductible row (Menorah 903 "בכיסויים הנוספים בלבד", Menorah 762 "רק בחוות דעת שניה פתולוגית", Migdal 2150
 # "400 ₪ לביצוע בדיקות סקר").
 _ANCILLARY_DED = re.compile(r"חוות\s+(?:ה)?דעת|פתולוג|בדיק(?:ות|ה)\s+(?:ה)?סקר|סקר|ליווי|ניהול\s+(?:ה)?מקרה|התייעצ|פסיכולוג|חקר\s+(?:ה)?רפואי"
-                           r"|טיפול(?:ים)?\s+פסיכו|רפואה\s+משלימה|ייעוץ|אבחון\s+מהיר|כיסויים\s+(?:ה)?נוספים|שירות(?:י)?\s+(?:ה)?(?:חקר|ליווי)")
+                           r"|טיפול(?:ים)?\s+פסיכו|רפואה\s+משלימה|ייעוץ|אבחון\s+מהיר|כיסויים\s+(?:ה)?נוספים|שירות(?:י)?\s+(?:ה)?(?:חקר|ליווי)"
+                           # one specific service (client, 2026-12-28, #46 AIG Medicare / #39: 300 ₪ per prescription of drugs outside the basket)
+                           r"|תרופ(?:ות|ה)\s+(?:ש)?(?:אינ(?:ן|ה)|לא|מחוץ)\s*(?:כלול\S*\s+)?(?:ב|ל)?(?:ה)?סל|למרשם")
 _ANCILLARY_ONLY = re.compile(r"(?:ב|ל)?כיסויים\s+(?:ה)?נוספים\s+בלבד|רק\s+(?:ב|ל)(?:חוות|בדיק|שירות|טיפול|ליווי|התייעצ|ייעוץ|כיסויים\s+(?:ה)?נוספים)")
 _NO_DED = re.compile(r"^\s*(?:לא\s+קיימת|אין|ללא)\s+השתתפות")
 
@@ -950,6 +981,8 @@ def ancillary_only_deductible(d: dict) -> bool:
         return True
     # a date is no segment: "400 ₪ לביצוע בדיקות סקר (לפי המדד הידוע ב-15.12.2018)" (#33 Migdal 2150 §5 p.4)
     segs = [x for x in re.split(r"[;\n]\s*|(?<!\d)\.(?!\d)\s*|,\s*(?=\D)", a[1]) if re.search(r"\d", x)]
+    # "למעט תרופות שעלותן ... 5,000 ₪ שבהן אין השתתפות" / "אין השתתפות ... לניתוחים" carry no deductible of their own
+    segs = [x for x in segs if not re.match(r"\s*(?:למעט|אין|ללא|לא\s)", x)]
     return bool(segs) and all(_ANCILLARY_DED.search(x) for x in segs)
 
 
@@ -1063,7 +1096,8 @@ def complete_lists(d: dict, text: str | None) -> None:
             if not all(_held(x, [ca[1]]) for x in added):
                 ca[1] = re.sub(r"\.?\s*$", "", ca[1]) + ", וכן " + ", ".join(x for x in added if not _held(x, [ca[1]])) + "."
     # 3. citations of the cover / benefit questions on a disclosure-summary page
-    from core.questions.evidence_page import TERM_QUESTIONS, clause_page, clause_quote, disclosure_pages, moved_page, off_disclosure_page  # noqa: PLC0415
+    from core.questions.evidence_page import (TERM_QUESTIONS, _figures, clause_page, clause_quote, disclosure_pages, moved_page,  # noqa: PLC0415
+                                              off_disclosure_page)
     pages = d.get("_pages")
     if pages:
         disc = disclosure_pages(pages)
@@ -1095,9 +1129,17 @@ def complete_lists(d: dict, text: str | None) -> None:
             pg = clause_page(q, a[1], pages)
             quote = clause_quote(q, pages[pg - 1]) if pg else None
             if pg and quote:
+                old = a[3]
                 a[2], a[3] = quote, pg
-                if len(a) > 4 and isinstance(a[4], list):
-                    a[4] = [x for x in a[4] if x not in disc and x != pg]
+                more = [x for x in (a[4] if len(a) > 4 and isinstance(a[4], list) else []) if x not in disc and x != pg]
+                # the summary stays an extra page when only it prints the answer's figure (QA check 23, 2026-12-28: Hachshara 710 "9
+                # חודשים" in the summary p.19, the clause p.20 sends the length to the details page)
+                if (_figures(a[1]) - _figures(pages[pg - 1])) & _figures(pages[old - 1]):
+                    more = sorted({*more, old})
+                if len(a) > 4:
+                    a[4] = more
+                elif more:
+                    a.append(more)
 
 
 # The cover / benefit answer cites the policy clause the appendix's own clause answers cite (#34: "מה מכוסה" p.16 -> §2 "מקרה הביטוח"

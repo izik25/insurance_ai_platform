@@ -7,6 +7,7 @@ the profile and would otherwise undo them (6 of the 78 page documents, checked 2
 "dropped" entries replace the same pairs in data/processed/review_dropped_verdicts.json (other entries are kept).
 A QA row the DB lacks (a question added by hand, e.g. surgeries.shaban_deductible_refund, 2026-12-23) is inserted;
 "documents" restores hand-fixed appendix titles and numbers (link texts, cut-off titles - client QA round 14).
+A QA entry's optional "pages" sets raw_response.pages (the extra cited pages; [] removes them).
 The record is rebuilt from the DB by scripts/regen_fixes_record.py.
 
 Usage: .venv/Scripts/python.exe scripts/reapply_manual_fixes.py docs/agent_audit_2026-12-20_fixes.json [--dry-run]
@@ -61,6 +62,12 @@ def main() -> None:
                 r.evidence_page = q["evidence_page"]
             raw = dict(r.raw_response or {}) if isinstance(r.raw_response, dict) else {}
             raw["manual_fix"] = q["why"]
+            # more pages the answer cites (shown as extra page links; client 2026-12-28 grounding QA: an answer over two pages)
+            if "pages" in q:
+                if q["pages"]:
+                    raw["pages"] = sorted({int(x) for x in q["pages"]})
+                else:
+                    raw.pop("pages", None)
             r.raw_response = raw
             done["qa"] += 1
         for m in rec.get("matches", []):
