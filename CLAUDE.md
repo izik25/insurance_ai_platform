@@ -195,6 +195,22 @@ prompt rules and the code backstops in step when changing either.
       the insured was over 21 at death §5 p.7, every §8 exclusion as an explicit point incl. nuclear §8.2.10 p.8) and
       `scripts/build_d15_pair_fixes.py` (pair sides, both directions → `docs/d15_pair_fixes_2026-12-28.json`, `--only=matches`).
 
+21. **Survival ≠ qualifying / waiting; the partial notice only in its own column (client, 2026-12-28 round 4, #6 / #7 / #11 / #8 / #43).**
+    - The days the insured must stay alive after the diagnosis ("לא נפטר במשך 14 יום") are the survival period (תקופת הישרדות),
+      never "אכשרה" (#6 Clal 2909 d10 "תנאי זכאות" showed "אכשרה: 14 ימים", its qualifying period is 90 days) or "המתנה" (#7 Clal
+      2670 "המתנה לאחר גילוי: 14 ימים"). A day figure labeled אכשרה / המתנה that is the appendix's survival figure and none of its
+      qualifying / waiting figures gets the survival label in answers, short points, figure chips and pair sides. Code:
+      `validation.survival_only_days`, `fix_survival_label`, `fix_survival_nums`; export (`d._surv`, `_guard_side`). QA check 26 (also
+      survival figures read from the PDF: "לא נפטר ... N יום", "הישרדות").
+    - "לא ניתן להשוות – חסר במסמך (גילוי נאות / תמצית)" only in a partial document's own column: the fallback rows "חריגים מהותיים" /
+      "הבדלים מהותיים" are per column when some (not all) columns are partial; the selected full policy shows its own exclusions list
+      (page `perCol`, `CANT`). QA check 27.
+    - A pair summary ("הסיכום המלא", `o.r` / `o.rs`) never says a schedule-deductible appendix "has" a deductible ("בביטוח ישיר קיימת
+      השתתפות עצמית", "ובביטוח ישיר יש", "דורש השתתפות עצמית", "בשני הנספחים קיימת"): a claim belongs to the company named nearest
+      before it; the other company's own deductible stays. Code: export `sched_summary_fix`, `DED_CLAIM`, `co_name`; QA check 25.
+    - #6 d10 disease list (p.2): "ניוון שרירים מסוג ALS" (not the garbled "מסוג כרום": the PDF prints "כרום המוח" for קרום), "יתר לחץ
+      דם ריאתי ראשוני", "כוויות קשות", group 1 "לב-ריאות" – `scripts/build_grounding_fixes.py`.
+
 Rules 6–8 and the extension of rule 1 are in the "כללי פסיקה (לקוח, 25.12.2026, #4 / #17)" block of both prompts; rules
 9–11 in the "כללי פסיקה (לקוח, 26.12.2026, #21)" block; rules 12–14 in the "כללי פסיקה (לקוח, 27.12.2026, #47)" block.
 Manual DB fixes keep extra cited pages in `raw_response.pages`; the page shows them as additional page links.
@@ -202,8 +218,8 @@ Manual DB fixes keep extra cited pages in `raw_response.pages`; the page shows t
 ## Before deploying the review page (and before every new batch)
 
 All must pass:
-- `$PY scripts/qa_all_48.py` → `ALL 48 PASS` (0 failures and 0 JS errors on all 48 appendices, 25 checks; about 5 minutes). It is
-  the systemic gate of rules 15–20. Also `node --check` on the page's script (extract the `<script>` blocks). Run it after every data or page change, before any deploy and before starting a new batch. `--all`
+- `$PY scripts/qa_all_48.py` → `ALL 48 PASS` (0 failures and 0 JS errors on all 48 appendices, 27 checks; about 5 minutes). It is
+  the systemic gate of rules 15–21. Also `node --check` on the page's script (extract the `<script>` blocks). Run it after every data or page change, before any deploy and before starting a new batch. `--all`
   prints every failure, `--only 3,7` runs some checks, and `--from-dump` re-checks a saved render. After a page data change,
   re-run `$PY scripts/export_review_data.py frontend/public/review.html --ft-only ../../polydata-review/pdf` (about 10 minutes, no
   DB, no OpenAI cost).

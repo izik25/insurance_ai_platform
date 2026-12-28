@@ -741,6 +741,70 @@ def fix_schedule_deductible(text: str | None) -> str | None:
     return SCHEDULE_DEDUCTIBLE + "."
 
 
+# Survival vs qualifying / waiting period (client, 2026-12-28, #6 Clal 2909 d10 "תנאי זכאות" showed "אכשרה: 14 ימים"; #7 Clal 2670
+# "המתנה לאחר גילוי: 14 ימים"): the days the insured must stay alive after the diagnosis ("לא נפטר במשך 14 יום") are the survival
+# period (תקופת הישרדות), never the qualifying (אכשרה, 90 days there) or waiting (המתנה) period. A label belongs to the survival
+# period when its day figure is the appendix's survival figure and none of its qualifying / waiting figures.
+SURVIVAL_QUESTIONS = ("base.survival_period_details", "base.survival_period_exists", "critical_illness.death_within_survival")
+QUALIFYING_QUESTIONS = ("base.qualifying_period_details", "base.qualifying_period_exists", "critical_illness.pre_existing_waiting",
+                        "base.waiting_period_details", "base.waiting_period_exists")
+_DAYS = re.compile(r"(\d+)\s*(?:-\s*)?(?:יום|ימים|יממות)(?![א-ת])")
+# "אכשרה: 14 ימים", "תקופת האכשרה היא 14 יום", "המתנה של 14 ימים" - the period word labels the figure (nothing but a short connector
+# between them: "לאחר תום תקופת האכשרה, ובתנאי שהמבוטח לא נפטר במשך 14 יום" is right and stays).
+PERIOD_LABEL_DAYS = re.compile(r"(?P<w>(?:ה)?(?:אכשרה|המתנה))(?P<gap>\s*(?::|–|-|=)?\s*(?:(?:היא|הינה|הוא|של|בת|למשך|בן)\s+)?)"
+                               r"(?P<n>\d+)(?=\s*(?:-\s*)?(?:יום|ימים|יממות)(?![א-ת]))")
+
+
+def _days_of(answers: dict, questions) -> set[int]:
+    out = set()
+    for q in questions:
+        a = answers.get(q)
+        t = a[1] if isinstance(a, (list, tuple)) and len(a) > 1 else a
+        out |= {int(x) for x in _DAYS.findall(t or "")} if isinstance(t, str) else set()
+    return out
+
+
+def survival_only_days(answers: dict) -> set[int]:
+    """The appendix's survival-period day figures that are none of its qualifying / waiting figures (answers: question -> [status, text,
+    ...] or question -> text)."""
+    return _days_of(answers, SURVIVAL_QUESTIONS) - _days_of(answers, QUALIFYING_QUESTIONS)
+
+
+def survival_label(label: str) -> str:
+    """"אכשרה" -> "הישרדות", "המתנה לאחר גילוי" -> "הישרדות לאחר גילוי", "תקופת אכשרה" -> "תקופת הישרדות"."""
+    return re.sub(r"(?:ה)?(?:אכשרה|המתנה)", lambda m: _survival_word(m.group(0)), label, count=1)
+
+
+def _survival_word(w: str) -> str:
+    """"אכשרה" / "המתנה" -> "הישרדות", with the article: "האכשרה" / "ההמתנה" -> "ההישרדות" ("המתנה" starts with its own ה)."""
+    return ("ה" if w.startswith(("הא", "ההמ")) else "") + "הישרדות"
+
+
+def fix_survival_label(text: str | None, days: set[int]) -> str | None:
+    """Relabel a survival figure written as a qualifying / waiting period ("אכשרה: 14 ימים" -> "הישרדות: 14 ימים"); idempotent."""
+    if not text or not days:
+        return text
+
+    def sub(m):
+        if int(m.group("n")) not in days:
+            return m.group(0)
+        return _survival_word(m.group("w")) + m.group("gap") + m.group("n")
+    return PERIOD_LABEL_DAYS.sub(sub, text)
+
+
+def fix_survival_nums(nums: list | None, days: set[int]) -> list | None:
+    """Short-form figures {l, v, u}: a day figure of the survival period labeled "אכשרה" / "המתנה" gets the survival label."""
+    if not nums or not days:
+        return nums
+    out = []
+    for n in nums:
+        l, u = n.get("l") or "", n.get("u") or ""
+        if re.search(r"אכשרה|המתנה", l) and re.search(r"יום|ימים|יממות", u) and n.get("v") in days and "הישרד" not in l:
+            n = {**n, "l": survival_label(l)}
+        out.append(n)
+    return out
+
+
 def apply_global_guardrails(question_id: str, answer_text: str, document_text: str) -> str:
     """The client's global guardrails (2026-12-25) on one answer: general terms, invented deductions, termination events
     listed as exclusions, reinstatement written as renewal. Returns the text (empty when nothing is left)."""

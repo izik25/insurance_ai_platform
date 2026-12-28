@@ -1391,6 +1391,116 @@ def check25(r, docs, pdf_dir) -> list[tuple[int, str]]:
                                          f"opposite a deductible sent to the policy schedule ({colname(v, unk[0], docs)})"))
                 if k in unk and claims.search(c["t"]):
                     out.append((v["no"], f"{view_name(v, docs)} \"{row['label']}\" {colname(v, k, docs)}: \"{c['t'][:40]}\" infers a deductible"))
+    # the pair's full summary (o.r, "הסיכום המלא") and its short points (o.rs) never say the schedule appendix has one (#11 vs Clal 4055 /
+    # Hachshara 536: "בביטוח ישיר קיימת השתתפות עצמית"); a claim is the company's named nearest before it
+    from export_review_data import DED_CLAIM, _BOTH, _claim_owner, co_name  # noqa: PLC0415
+    for o in PAIRS:
+        S, O = (o["f"], o["t"]) if o["f"] in sched else (o["t"], o["f"]) if o["t"] in sched else (None, None)
+        if S is None or O in sched:
+            continue
+        names = {"S": co_name(docs[S]), "O": co_name(docs[O]), "both": _BOTH}
+        for where, texts in (("summary", [o.get("r") or ""]), ("summary point", (o.get("rs") or {}).get("pts") or [])):
+            for t in texts:
+                for sent in re.split(r"(?<=[.;\n])", t):
+                    bad = [m.group(0) for m in DED_CLAIM.finditer(sent) if "החזר" not in sent[max(0, m.start() - 12):m.start()]
+                           and _claim_owner(sent, m.start(), names) in ("S", "both")]
+                    bad += [m.group(0) for m in re.finditer(names["S"].pattern + r"\s+(?:יש|קיימת)(?=\s*[,;.]|\s*$)", sent)]
+                    if bad:
+                        out.append((S, f"{_name(docs[S])} pair -> {_name(docs[O])} {where}: \"{bad[0]}\" infers a deductible sent to the "
+                                       f"policy schedule (\"{sent.strip()[:80]}\")"))
+    return out
+
+
+def check26(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """Survival vs qualifying / waiting period (client, 2026-12-28, #6 Clal 2909 d10 "תנאי זכאות" read "אכשרה: 14 ימים"; the 14 days are the
+    survival period, the qualifying period is 90 days): no answer, short point, figure chip, pair side or rendered cell labels a day figure
+    "אכשרה" / "המתנה" when it is the column's survival figure (its survival answers or its PDF: "לא נפטר במשך 14 יום", "הישרדות") and
+    none of its qualifying / waiting figures."""
+    from core.questions.validation import PERIOD_LABEL_DAYS, QUALIFYING_QUESTIONS, _days_of, survival_only_days  # noqa: PLC0415
+    surv_pdf = re.compile(r"(?:לא\s+(?:נפטר|יפטר|ימות)\S*|הישרדות)[^.;]{0,40}?(\d+)\s*(?:-\s*)?(?:יום|ימים|יממות)"
+                          r"|(\d+)\s*(?:יום|ימים)[^.;]{0,30}?(?:לאחר|מיום|ממועד)\s+(?:ה)?(?:גילוי|אבחנ|האבחון|קרות)")
+    qual_pdf = re.compile(r"(?:אכשרה|המתנה)[^.;]{0,40}?(\d+)\s*(?:יום|ימים)|(\d+)\s*(?:יום|ימים)[^.;]{0,6}?(?:אכשרה|המתנה)")
+    bad_days = {}
+    for i, d in enumerate(docs):
+        days = set(survival_only_days(d["qa"]))  # from its own answers
+        pdf = pdf_of(docs, i, pdf_dir)
+        if pdf is not None:  # and from its PDF: a survival figure that is no qualifying / waiting figure of the PDF or the answers
+            sv = {int(a or b) for a, b in surv_pdf.findall(pdf.flat)}
+            qv = {int(a or b) for a, b in qual_pdf.findall(pdf.flat)} | _days_of(d["qa"], QUALIFYING_QUESTIONS)
+            days |= {x for x in sv - qv if x <= 60}
+        bad_days[i] = days
+
+    def labeled(t: str, days: set[int]) -> str | None:
+        m = next((m for m in PERIOD_LABEL_DAYS.finditer(t or "") if int(m.group("n")) in days), None)
+        return m.group(0) if m else None
+
+    def chip(n: dict, days: set[int]) -> bool:
+        return bool(re.search(r"אכשרה|המתנה", n.get("l") or "") and "הישרד" not in (n.get("l") or "")
+                    and re.search(r"יום|ימים|יממות", n.get("u") or "") and n.get("v") in days)
+    out = []
+    for i, d in enumerate(docs):
+        days = bad_days[i]
+        if not days:
+            continue
+        for q, a in d["qa"].items():
+            if (x := labeled(a[1] or "", days)):
+                out.append((i, f"{_name(d)} {q}: \"{x}\" - a survival figure labeled as a qualifying / waiting period"))
+        for q, sh in (d.get("qs") or {}).items():
+            for n in sh.get("nums") or []:
+                if chip(n, days):
+                    out.append((i, f"{_name(d)} {q} short form: \"{n.get('l')}: {n.get('v')} {n.get('u')}\" is the survival period (הישרדות)"))
+            for x in sh.get("pts") or []:
+                if (y := labeled(x, days)):
+                    out.append((i, f"{_name(d)} {q} short point: \"{y}\" is the survival period"))
+    for o in PAIRS:
+        for x in o.get("diffs") or []:
+            for side, sk, i in (("document_a", "as", o["f"]), ("document_b", "bs", o["t"])):
+                days = bad_days[i]
+                if not days:
+                    continue
+                if (y := labeled(x.get(side) or "", days)) or any(chip(n, days) for n in (x.get(sk) or {}).get("nums") or []):
+                    out.append((i, f"{_name(docs[i])} pair \"{x.get('topic')}\": \"{y or 'figure chip'}\" is the survival period"))
+        for p in o.get("sp") or []:
+            for side, i in (("a", o["f"]), ("b", o["t"])):
+                if bad_days[i] and (y := labeled(p.get(side) or "", bad_days[i])):
+                    out.append((i, f"{_name(docs[i])} pair point \"{p.get('t')}\": \"{y}\" is the survival period"))
+    for v in r["views"]:
+        for row in v["rows"]:
+            if "g" in row:
+                continue
+            for k, c in row["cells"].items():
+                i = v["colDoc"].get(k) if k != "span" else None
+                if i is None or not bad_days.get(i):
+                    continue
+                if (y := labeled(c["t"].replace("⁞", " "), bad_days[i])):
+                    out.append((v["no"], f"{view_name(v, docs)} \"{row['label']}\" {colname(v, k, docs)}: \"{y}\" - survival shown as "
+                                         f"qualifying / waiting"))
+    return out
+
+
+def check27(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """The partial-document notice ("לא ניתן להשוות – חסר במסמך (גילוי נאות / תמצית)", "חסר במסמך") only in the column of a partial
+    document (client, 2026-12-28, #11 Direct 92/01 vs Harel 515, #8, #43): never across a full policy's own column, never one cell
+    spanning a full policy and a partial competitor."""
+    out = []
+    tags = {t["i"]: t["partial"] for t in r.get("tags") or []}
+    for v in r["views"]:
+        shown = {k: i for k, i in v["colDoc"].items() if i is not None}
+        some = any(tags.get(i) for i in shown.values())
+        allp = all(tags.get(i) for i in shown.values())
+        for row in v["rows"]:
+            if "g" in row:
+                continue
+            for k, c in row["cells"].items():
+                if "חסר במסמך" not in c["t"]:
+                    continue
+                if k == "span":
+                    if some and not allp:
+                        out.append((v["no"], f"{view_name(v, docs)} \"{row['label']}\": the partial notice spans every column, full policies too"))
+                    continue
+                i = v["colDoc"].get(k)
+                if i is not None and not tags.get(i):
+                    out.append((v["no"], f"{view_name(v, docs)} \"{row['label']}\" {colname(v, k, docs)}: partial notice on a full policy"))
     return out
 
 
@@ -1419,7 +1529,9 @@ CHECKS = [
     (22, "no green on a deductible row opposite a deductible on one specific service (drugs outside the basket)", check22),
     (23, "PDF grounding: cited pages hold the answer (no off-by-one / disclosure-only citation)", check23),
     (24, "a 'גילוי נאות / תמצית' (partial) tag only on a PDF without the full policy terms and exclusions", check24),
-    (25, "a deductible 'כמפורט בדף פרטי הביטוח' is unknown: never inferred, never a green 'אין' opposite it", check25),
+    (25, "a deductible 'כמפורט בדף פרטי הביטוח' is unknown: never inferred (answers, pair sides, pair summaries), never a green 'אין' opposite it", check25),
+    (26, "a survival period (הישרדות, 7 / 10 / 14 / 30 days) is never labeled 'אכשרה' / 'המתנה'", check26),
+    (27, "the partial-document notice only in a partial document's own column", check27),
 ]
 
 

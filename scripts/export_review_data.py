@@ -46,8 +46,11 @@ from core.questions.validation import (  # noqa: E402
     drop_segments,
     fix_bcc_spread,
     fix_unlimited_preexisting,
+    fix_survival_label,
+    fix_survival_nums,
     preexisting_duration_unstated,
     SCHEDULE_DEDUCTIBLE,
+    survival_only_days,
     deductible_in_schedule,
     fix_schedule_deductible,
     subject_to_general_terms,
@@ -1019,6 +1022,19 @@ def _sched_doc(d: dict) -> bool:
 
 def _guard_side(text, sh, topic: str, d: dict):
     """One side of a pair (a judge's text and its short form) under the guardrails; (text, sh) unchanged when nothing applies."""
+    text, sh = _guard_side0(text, sh, topic, d)
+    surv = d.get("_surv")
+    if surv and text and text != "=":  # a survival figure labeled "אכשרה" / "המתנה" (#6 Clal 2909)
+        text = fix_survival_label(text, surv)
+        if sh:
+            sh1 = {**sh, "pts": [fix_survival_label(x, surv) for x in sh.get("pts") or []]} if sh.get("pts") else dict(sh)
+            if sh.get("nums"):
+                sh1["nums"] = fix_survival_nums(sh["nums"], surv)
+            sh = sh1 if sh1 != sh else sh
+    return text, sh
+
+
+def _guard_side0(text, sh, topic: str, d: dict):
     if not text or text == "=":
         return text, sh
     # a deductible sent to the policy schedule is unknown (client, 2026-12-28, #11 Direct 92/01): never "קיימת", no "has"
@@ -1069,6 +1085,61 @@ def _guard_side(text, sh, topic: str, d: dict):
         if not sh["pts"] and not sh.get("nums"):
             sh = None
     return new, sh
+
+
+# ---------- a deductible sent to the schedule in a pair summary (client, 2026-12-28, #11 Direct 92/01 vs Clal 4055 / Hachshara 536) ----------
+# The judge's summary of a pair one of whose appendices sends its deductible to the policy schedule (d.dedSched) must not say that
+# appendix "has" one ("בביטוח ישיר קיימת השתתפות עצמית", "ובביטוח ישיר יש", "דורש השתתפות עצמית", "בשני הנספחים קיימת"). A claim
+# belongs to the company named nearest before it (else after it); the other company's own deductible stays.
+SCHED_SUMMARY = "ההשתתפות העצמית כמפורט בדף פרטי הביטוח (הסכום לא מפורט בנספח)"
+DED_CLAIM = re.compile(r"(?:קיימת|קיים|ישנה|יש|דורש(?:ת)?|נדרשת)\s+(?:גם\s+)?(?:ה)?השתתפות\s+(?:ה)?עצמית(?:\s*\((?:כמפורט|לפי)[^)]*\))?")
+_BOTH = re.compile(r"(?<![א-ת])(?:ב|ו|וב)?שני(?:הם|\s+הנספחים|\s+המסמכים)(?![א-ת])")
+
+
+def co_name(d: dict) -> re.Pattern:
+    """The company as a summary names it: "ביטוח ישיר" / "בישיר" / "ישיר:", "הפניקס" / "בפניקס", "ב-AIG"."""
+    w = (d.get("co") or "").split()[-1]
+    w = w[1:] if w.startswith("ה") and len(w) > 3 else w
+    return re.compile(r"(?<![א-תA-Za-z])(?:[ובלמשהכ]{0,3}-?)(?:ה)?" + re.escape(w) + r"(?![א-תA-Za-z])")
+
+
+def _claim_owner(t: str, at: int, names: dict) -> str | None:
+    """Who a claim at offset `at` of sentence `t` is about: the nearest company name (or "both") before it, else the first after."""
+    marks = sorted([(m.start(), k) for k, rx in names.items() for m in rx.finditer(t)])
+    before = [k for pos, k in marks if pos < at]
+    after = [k for pos, k in marks if pos > at]
+    return before[-1] if before else (after[0] if after else None)
+
+
+def sched_summary_fix(t: str, S: dict, O: dict, point: bool = False) -> str:
+    """The pair summary text (o.r) or one of its short points (point=True) with no deductible claimed for S (a schedule appendix)."""
+    if not t or "השתתפות" not in t:
+        return t
+    names = {"S": co_name(S), "O": co_name(O), "both": _BOTH}
+    out = []
+    for sent in re.split(r"(?<=[.;\n])", t):
+        ms = [m for m in DED_CLAIM.finditer(sent) if "החזר" not in sent[max(0, m.start() - 12):m.start()]]
+        owners = [_claim_owner(sent, m.start(), names) for m in ms]
+        if point and not ms and "השתתפות" in sent and not re.search(r"אין|ללא|החזר|שב.ן|פטור|הבדל|דף פרטי", sent) \
+                and _claim_owner(sent, sent.find("השתתפות"), names) in ("S", "both"):
+            ms, owners = [None], [_claim_owner(sent, sent.find("השתתפות"), names)]
+        if "both" in owners:  # "בשני הנספחים קיימת השתתפות עצמית, אך גובהה שונה" - only O's is known
+            lead = re.match(r"\s*", sent).group(0)
+            end = sent[len(sent.rstrip(".;\n ")):]
+            out.append(f"{lead}ב{O['co']} קיימת השתתפות עצמית; ב{S['co']} {SCHED_SUMMARY}{end or '.'}" if not point
+                       else f"{O['co']}: השתתפות עצמית; {S['co']}: כמפורט בדף פרטי הביטוח")
+            continue
+        if point and "S" in owners:
+            out.append(f"{S['co']}: ההשתתפות העצמית כמפורט בדף פרטי הביטוח")
+            continue
+        for m, who in sorted(zip(ms, owners), key=lambda x: -x[0].start()):
+            if who == "S":
+                sent = sent[:m.start()] + SCHED_SUMMARY + sent[m.end():]
+        # "ב-AIG אין השתתפות עצמית ובביטוח ישיר יש," - the claim word right after S's name, its object elided
+        sent = re.sub(r"(" + names["S"].pattern + r")\s+(?:יש|קיימת)(?=\s*[,;.]|\s*$)",
+                      lambda m: m.group(1) + " " + SCHED_SUMMARY, sent)
+        out.append(sent)
+    return "".join(out)
 
 
 # ---------- completeness guardrails (client, 2026-12-27, #29 / #28 / #33 / #34) ----------
@@ -1290,9 +1361,11 @@ def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
         if t is None:
             continue
         qs = d.get("qs") or {}
+        # survival vs qualifying / waiting (client, 2026-12-28, #6 Clal 2909 "אכשרה: 14 ימים", #7 Clal 2670 "המתנה לאחר גילוי")
+        d["_surv"] = surv = survival_only_days(d["qa"])
         for q, a in d["qa"].items():
             if a[0] in ("FOUND", "AMBIGUOUS") and a[1]:
-                new = apply_global_guardrails(q, a[1], t)
+                new = fix_survival_label(apply_global_guardrails(q, a[1], t), surv)
                 if new != a[1]:
                     n["answers"] += 1
                     a[1] = new or None
@@ -1305,6 +1378,11 @@ def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
                 continue
             pts = [fix_unlimited_preexisting(fix_bcc_spread(x, t), t, about_preexisting=q == "base.congenital_preexisting_exclusions")
                    for x in sh.get("pts") or []]
+            pts = [fix_survival_label(x, surv) for x in pts]
+            if sh.get("nums") and fix_survival_nums(sh["nums"], surv) != sh["nums"]:
+                sh = {**sh, "nums": fix_survival_nums(sh["nums"], surv)}
+                qs[q] = sh
+                n["short"] += 1
             if q == "base.exclusions":
                 pts = [x for x in pts if not TERMINATION_ITEM.match(x)]
             if not d.get("deducts", True):
@@ -1369,6 +1447,15 @@ def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
             if all(x.get("_text") is not None and preexisting_duration_unstated(x["_text"]) for x in who):
                 return fix_unlimited_preexisting(t, who[0]["_text"])
             return t
+        S, O = (A, B) if _sched_doc(A) else (B, A) if _sched_doc(B) else (None, None)
+        if S is not None and not _sched_doc(O):
+            if o.get("r") and sched_summary_fix(o["r"], S, O) != o["r"]:
+                o["r"], changed = sched_summary_fix(o["r"], S, O), True
+            if (o.get("rs") or {}).get("pts"):
+                pts1 = list(dict.fromkeys(sched_summary_fix(x, S, O, point=True) for x in o["rs"]["pts"]))
+                if pts1 != o["rs"]["pts"]:
+                    o["rs"] = {**o["rs"], "pts": pts1}
+                    changed = True
         if o.get("r"):
             r1 = "".join(side_fix(seg) for seg in re.split(r"(?<=[.;\n])", o["r"]))
             if r1 != o["r"]:
@@ -1383,6 +1470,7 @@ def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
         complete_lists(d, d.get("_text"))
         d.pop("_text", None)
         d.pop("_pages", None)
+        d.pop("_surv", None)
     return n
 
 
