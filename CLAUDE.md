@@ -178,6 +178,23 @@ prompt rules and the code backstops in step when changing either.
     - Check 23 also needs every figure of a qualifying / waiting / survival answer on a cited page (#24 Harel 512: 90 days in §5 p.3,
       not the §1.4 definition on p.2).
 
+20. **The `partial` tag and a deductible sent to the schedule (client, 2026-12-28 round 3, #11 Direct 92/01 d15 blind audit).**
+    - `partial` ("גילוי נאות / תמצית", `docs/review_doc_tags.json`) only on a PDF that is a disclosure summary alone. One that also
+      holds the policy terms (d15: p.1–3 summary, p.4–9 policy with the §3 cover table and §8 exclusions) is not partial: its
+      exclusions compare normally (no "לא ניתן להשוות – חסר במסמך"), its cover lines (anesthetist, consultations before / after the
+      surgery) are looked up in the whole PDF. A "ריכוז הכיסויים ומאפייניהם" / "ריכוז תנאים" / "פירוט הכיסויים בפוליסה" page is a
+      summary page, so "סוג תגמול" / "סכום ביטוח" cite the policy clause (d15 §3 p.5–6, exclusions p.7–9). QA check 24: a partial
+      appendix with ≥3 numbered exclusion clauses or a numbered policy chapter outside the summary / TOC pages fails.
+      Remaining partial: Harel 515, Harel 516, AIG transplants disclosure (4-page disclosure documents only).
+    - A deductible "כמפורט בדף פרטי הביטוח" (or "מפרט הפוליסה", "דף הרשימה") with no amount is unknown: the answer, short form and pair
+      sides read "ההשתתפות העצמית כמפורט בדף פרטי הביטוח – הסכום לא מפורט בנספח", never "קיימת השתתפות עצמית" or a "כן"; a
+      competitor's "אין השתתפות" is never green opposite it (overview and pair cards). Code: `validation.deductible_in_schedule`,
+      `fix_schedule_deductible` (in `apply_global_guardrails`), export `_guard_side` / `d.dedSched`, page `SCHED_DED` in `sideWinner`
+      and `noGreenAncillaryDeductible`. QA check 25.
+    - d15 fixes: `scripts/build_grounding_fixes.py` (answers: §3 scope incl. consultations / anesthetist, death 80,000 ₪ only when
+      the insured was over 21 at death §5 p.7, every §8 exclusion as an explicit point incl. nuclear §8.2.10 p.8) and
+      `scripts/build_d15_pair_fixes.py` (pair sides, both directions → `docs/d15_pair_fixes_2026-12-28.json`, `--only=matches`).
+
 Rules 6–8 and the extension of rule 1 are in the "כללי פסיקה (לקוח, 25.12.2026, #4 / #17)" block of both prompts; rules
 9–11 in the "כללי פסיקה (לקוח, 26.12.2026, #21)" block; rules 12–14 in the "כללי פסיקה (לקוח, 27.12.2026, #47)" block.
 Manual DB fixes keep extra cited pages in `raw_response.pages`; the page shows them as additional page links.
@@ -185,8 +202,8 @@ Manual DB fixes keep extra cited pages in `raw_response.pages`; the page shows t
 ## Before deploying the review page (and before every new batch)
 
 All must pass:
-- `$PY scripts/qa_all_48.py` → `ALL 48 PASS` (0 failures and 0 JS errors on all 48 appendices, 23 checks; about 5 minutes). It is
-  the systemic gate of rules 15–19. Also `node --check` on the page's script (extract the `<script>` blocks). Run it after every data or page change, before any deploy and before starting a new batch. `--all`
+- `$PY scripts/qa_all_48.py` → `ALL 48 PASS` (0 failures and 0 JS errors on all 48 appendices, 25 checks; about 5 minutes). It is
+  the systemic gate of rules 15–20. Also `node --check` on the page's script (extract the `<script>` blocks). Run it after every data or page change, before any deploy and before starting a new batch. `--all`
   prints every failure, `--only 3,7` runs some checks, and `--from-dump` re-checks a saved render. After a page data change,
   re-run `$PY scripts/export_review_data.py frontend/public/review.html --ft-only ../../polydata-review/pdf` (about 10 minutes, no
   DB, no OpenAI cost).

@@ -19,6 +19,7 @@ from sqlalchemy import select  # noqa: E402
 
 import qa_all_48 as Q  # noqa: E402
 import qa_grounding as G  # noqa: E402
+from core.questions.validation import SCHEDULE_DEDUCTIBLE  # noqa: E402
 from core.database.models import DocumentQuestionAnswer  # noqa: E402
 from core.database.session import session_scope  # noqa: E402
 from core.questions.evidence_page import locate_page, moved_page  # noqa: E402
@@ -159,6 +160,73 @@ FIXES[(3, "base.benefit_type")] = {"page": 4, "pages": [11], "why": "quote on p.
 FIXES[(24, "base.qualifying_period_details")] = {"page": 19, "pages": [20], "why": "quote on p.19, the period also on p.20"}
 FIXES[(28, "base.qualifying_period_details")] = {"page": 3, "pages": [2], "quote": "5. תקופת אכשרה תקופת האכשרה תהיה 90 ימים, למעט אם מקרה הביטוח נגרם בשל תאונה.",
                                                  "why": "#24 Harel 512 §5 p.3 holds the 90 days; §1.4 definition on p.2"}
+# #11 Direct 92/01 (d15, client blind audit 2026-12-28): p.1-3 are the disclosure summary, p.4-9 the policy terms - untagged partial.
+# §3 p.5-6 cover table (surgeon / anesthetist in full by agreement, one consultation before and one after with the agreement surgeon),
+# §5 p.7 death payment 80,000 ₪ only when the insured was over 21 at death (p.7, printed letter-spaced and reversed: "1 2"), §8 p.7-9.
+D15_P5_Q = "בקרות מקרה ביטוח תשפה החברה את המבוטח בגין ההוצאות שהוצאו בפועל בגין מקרה"
+D15_P7_Q = "תשלום מיוחד במקרה של מוות עקב ניתוח"
+D15_AGE = "בתנאי שגיל המבוטח במועד פטירתו עלה על 21"
+D15_SCOPE = ("שיפוי הוצאות ניתוח בבית חולים פרטי בישראל לפי סעיף 3: שכר מנתח הסכם – מלוא העלות לפי ההסכם; מנתח אחר – עד הסכום המקובל "
+             "למנתחי הסכם; שכר רופא מרדים שבהסכם – מלוא העלות לפי ההסכם; רופא מרדים אחר – עד הסכום המקובל לרופא מרדים שבהסכם; הוצאות "
+             "בית חולים בהסכם – מלוא העלות, בית חולים אחר – עד תקרת הסכום הקבוע בהסכם; התייעצות אחת לפני הניתוח ואחת אחריו עם מנתח "
+             "ההסכם שמבצע אותו – מלוא העלות לפי ההסכם; אח/ות פרטי/ת – עד 500 ₪ ליום, עד 8 ימים; בדיקה פתולוגית – מלוא העלות; שתל – עד "
+             "20,000 ₪; פיזיותרפיה – עד 1,000 ₪ בתוך 90 ימים מהניתוח; הסעה באמבולנס – עד תעריף מגן דוד אדום. בנוסף: החלמה לאחר ניתוח לב "
+             "או מוח – עד 500 ₪ ליום, עד 7 ימים (סעיף 4); תשלום מיוחד במוות עקב ניתוח אלקטיבי – 80,000 ₪, " + D15_AGE + " (סעיף 5); "
+             "פיצוי באשפוז כתוצאה ממחלה או תאונה (סעיף 6); 50% משכר מנתח ההסכם בניתוח אלקטיבי ללא מעורבות החברה (סעיף 7); טיפולים "
+             "מחליפי ניתוח בישראל – עד 200,000 ₪.")
+D15_SCOPE_PTS = ["שכר מנתח הסכם – מלוא העלות לפי ההסכם", "מנתח אחר – עד הסכום המקובל למנתחי הסכם",
+                 "שכר רופא מרדים שבהסכם – מלוא העלות לפי ההסכם", "רופא מרדים אחר – עד הסכום המקובל לרופא מרדים שבהסכם",
+                 "הוצאות בית חולים בהסכם – מלוא העלות; בית חולים אחר – עד תקרת ההסכם",
+                 "התייעצות אחת לפני הניתוח ואחת אחריו עם מנתח ההסכם – מלוא העלות", "אח/ות פרטי/ת – עד 500 ₪ ליום, עד 8 ימים",
+                 "בדיקה פתולוגית – מלוא העלות", "שתל – עד 20,000 ₪", "פיזיותרפיה – עד 1,000 ₪ בתוך 90 ימים",
+                 "הסעה באמבולנס – עד תעריף מגן דוד אדום", "החלמה לאחר ניתוח לב או מוח – עד 500 ₪ ליום, עד 7 ימים",
+                 "מוות עקב ניתוח אלקטיבי – 80,000 ₪ (גיל המבוטח במועד פטירתו מעל 21)", "פיצוי באשפוז כתוצאה ממחלה או תאונה",
+                 "ניתוח אלקטיבי ללא מעורבות החברה – 50% משכר מנתח ההסכם", "טיפולים מחליפי ניתוח בישראל – עד 200,000 ₪"]
+D15_BT = ("שיפוי: הוצאות הניתוח בפועל לפי סעיף 3 (מנתח ורופא מרדים, בית חולים, התייעצות לפני ואחרי הניתוח, אח/ות, בדיקה פתולוגית, שתל, "
+          "פיזיותרפיה, אמבולנס) והחלמה לאחר ניתוח לב או מוח (סעיף 4); פיצוי חד-פעמי: מוות עקב ניתוח אלקטיבי – 80,000 ₪, " + D15_AGE +
+          " (סעיף 5), אשפוז כתוצאה ממחלה או תאונה (סעיף 6), ניתוח אלקטיבי ללא מעורבות החברה – 50% משכר מנתח ההסכם (סעיף 7).")
+D15_EXCL_PTS = [
+    "מקרה ביטוח לפני תחילת הביטוח, בתקופת האכשרה או לאחר תום תקופת הביטוח",
+    "אי שפיות, התאבדות או ניסיון לכך, פגיעה עצמית מכוונת", "אלכוהוליזם ושימוש בסמים (למעט לפי הוראת רופא)",
+    "גלישה אווירית, ריחוף, צניחה, סקי, צלילה לעומק מעל 30 מטר, אופנוע שטח, טרקטורונים, סנפלינג, דאייה, טיפוס הרים, בנג'י וצייד",
+    "טיסה בכלי טייס (למעט כלי טייס אזרחי בעל תעודת כשירות להובלת נוסעים)", "תסמונת הכשל החיסוני הנרכש (AIDS)",
+    "טיפולים ובדיקות הקשורים בפריון ובעקרות", "לידה (למעט ניתוח קיסרי) וטיפולים בעובר", "הפסקת הריון שאינה מסיבה רפואית",
+    "אשפוז עקב הריון וסיבוכיו", "שכר מיילדת או רופא בלידה", "ביקוע גרעיני, היתוך גרעיני או זיהום רדיואקטיבי",
+    "השתתפות פעילה בפעולה מלחמתית", "השתתפות פעילה בהפיכה, מרד, פרעות ופעילות בלתי חוקית",
+    "הפרעות נפש, מחלות נפש, טיפולים נפשיים ופסיכולוגיים", "ספורט מקצועני באגודות ספורט ומרוצים (למעט מרוץ רגלי)",
+    "ניתוחים קוסמטיים או אסתטיים, לייזר לתיקון קוצר ראייה וקיצור קיבה (למעט קיצור קיבה מצורך רפואי שקבע רופא מומחה, שיקום שד "
+    "לאחר כריתה ושיקום פנים)",
+    "ניתוחי ברית מילה", "טיפולי שיניים, ניתוחי שיניים וחניכיים ושתלים דנטליים", "השתלת איברים וטיפולים מיוחדים בחו\"ל",
+    "פעולה פולשנית לבדיקה, אבחון או דגימה (בדיקות מעבדה, מי שפיר, טיפולים אונקולוגיים, ניקורים)",
+    "הזרקת חומרים רפואיים: טיפולים כימותרפיים, הזלפות, זריקות, שטיפות וטיפולים אונקולוגיים", "טיפול או ניתוח שמטרתו מניעת מחלה"]
+FIXES[(15, "base.deductible_exists")] = {"answer": SCHEDULE_DEDUCTIBLE + ".", "pts": [SCHEDULE_DEDUCTIBLE], "sh_drop": ["has", "nums"],
+                                         "why": "#11 d15 p.1 'השתתפות עצמית: כמפורט בדף פרטי הביטוח' - no amount, never inferred"}
+FIXES[(15, "base.covered_scope")] = {"answer": D15_SCOPE, "quote": D15_P5_Q, "page": 5, "pages": [6, 7], "pts": D15_SCOPE_PTS,
+                                     "why": "#11 d15 §3 p.5-6 cover table, §4-§7 p.7 (was the p.1 disclosure line)"}
+FIXES[(15, "base.benefit_type")] = {"answer": D15_BT, "quote": D15_P5_Q, "page": 5, "pages": [7], "why": "#11 d15 §3 p.5, §4-§7 p.7"}
+FIXES[(15, "surgeries.reimbursement_or_indemnity")] = {"quote": D15_P5_Q, "page": 5, "pages": [7], "why": "#11 d15 §3 p.5, §5-§7 p.7"}
+FIXES[(15, "surgeries.provider_restrictions")] = {"quote": "מלוא העלות אך לא יותר מהסכום", "page": 5, "pages": [], "why": "#11 d15 §3 p.5"}
+FIXES[(15, "base.insurance_amount_exists")] = {"quote": D15_P5_Q, "page": 5, "pages": [6, 7], "why": "#11 d15 §3 p.5-6"}
+FIXES[(15, "base.insurance_amount_details")] = {
+    "answer": [("- פיצוי מוות עקב ניתוח: 80,000 ש\"ח", "- פיצוי מוות עקב ניתוח אלקטיבי: 80,000 ש\"ח (" + D15_AGE + ")")],
+    "quote": D15_P5_Q, "page": 5, "pages": [2, 6, 7], "why": "#11 d15 §3 p.5-6, §5 p.7 (age over 21); hospital days only on p.2"}
+FIXES[(15, "base.cap_exists")] = {"answer": [("פיצוי מוות (80,000 ש\"ח)", "פיצוי מוות (80,000 ש\"ח, " + D15_AGE + ")")],
+                                  "sh_nums": {"פיצוי מוות": "פיצוי מוות (גיל מעל 21)"},
+                                  "quote": "השתתפות בעלות שתל", "page": 6, "pages": [2, 3, 5, 7],
+                                  "why": "#11 d15 §3 p.6 (implant), p.2-3 table; §5 p.7 death only over age 21"}
+FIXES[(15, "base.exclusions")] = {"page": 7, "pages": [8, 9], "pts": D15_EXCL_PTS,
+                                  "why": "#11 d15 §8 p.7-9: every clause an explicit point (nuclear §8.2.10 p.8)"}
+FIXES[(15, "base.covered_events")] = {
+    "answer": [("ומוות כתוצאה מניתוח אלקטיבי במהלך הניתוח או תוך 7 ימים ממועד ביצועו.",
+                "ומוות כתוצאה מניתוח אלקטיבי במהלך הניתוח או תוך 7 ימים ממועד ביצועו (80,000 ₪, " + D15_AGE + ").")],
+    "pages": [7], "pts": {"replace": [("מוות מניתוח אלקטיבי במהלך הניתוח או תוך 7 ימים",
+                                       "מוות מניתוח אלקטיבי במהלך הניתוח או תוך 7 ימים (80,000 ₪, גיל המבוטח מעל 21)")]},
+    "why": "#11 d15 §5 p.7: the death payment only when the insured was over 21"}
+FIXES[(15, "base.extensions_exist")] = {
+    "answer": [("פיצוי במקרה מוות עקב ניתוח,", "פיצוי במקרה מוות עקב ניתוח אלקטיבי (80,000 ₪, " + D15_AGE + "),")],
+    "quote": D15_P7_Q, "page": 7, "pages": [3],
+    "pts": {"replace": [("פיצוי מוות עקב ניתוח", "פיצוי מוות עקב ניתוח – 80,000 ₪ (גיל המבוטח מעל 21)")]},
+    "why": "#11 d15 §4-§7 p.7 (death payment age over 21), alternative treatments p.3"}
 FIXES[(51, "base.deductible_exists")] = {"page": 3, "pages": [5], "why": "quote (the plan title) on p.3, §3 payment on p.5"}
 # the aesthetic carve-outs stated as exceptions to exceptions too (Harel 514 §6.3, Direct 202/01 / 201/01 §7.3, Menorah 708 §9.3)
 for _i in (52, 53, 57, 60):
@@ -285,11 +353,18 @@ def main() -> None:
                  "why": note}
             rec["qa"].append(e)
             new_pts = _new_pts(fix, (ok.get(_sha(_display(r.answer_text))) or {}).get("pts"))
-            if new_pts is not None:
+            if new_pts is not None or new != r.answer_text or "sh_nums" in fix:
                 h = _sha(_display(new))
                 entry = dict(ok.get(_sha(_display(r.answer_text))) or {})
-                entry["pts"] = new_pts
-                ok[h] = entry
+                if new_pts is not None:
+                    entry["pts"] = new_pts
+                for k in fix.get("sh_drop", []):
+                    entry.pop(k, None)
+                # relabel figures of the short form ({"פיצוי מוות": "פיצוי מוות (גיל מעל 21)"})
+                if fix.get("sh_nums") and entry.get("nums"):
+                    entry["nums"] = [{**n, "l": fix["sh_nums"].get(n.get("l"), n.get("l"))} for n in entry["nums"]]
+                if entry:
+                    ok[h] = entry
             print(i, d["co"], d["num"][:14], q, "p", r.evidence_page, "->", page, e["pages"], "text" if new != r.answer_text else "")
     # a re-run keeps the hand-written entries of an earlier run that this run does not rebuild
     keys = {(e["document_id"], e["question_id"]) for e in rec["qa"]}

@@ -179,7 +179,10 @@ def checked_page(page: int | None, quote: str | None, page_texts: list[str], ans
 # תגמול" cite the policy clause, not the summary table that repeats it, when the appendix holds the policy text.
 _DISCLOSURE_HEAD = re.compile(r"גילו\s?י\s+נאות|תמצית\s+תנאי\s+(?:ה)?ביטוח|תמצית\s+פרטי\s+(?:ה)?פוליסה|תמצית\s+תיאור\s+(?:ה)?כיסויים"
                               r"|תיאור\s+(?:ה)?כיסויים\s+בפוליסה|לוח\s+\d\s*-\s*תמצית|מה\s+הסכום\s+המקסימלי\s+שניתן\s+לתבוע"
-                              r"|מחיר\s+(?:ה)?ביטוח\s+(?:ה)?חודשי|טבלת\s+(?:פירוט\s+)?דמי\s+(?:ה)?ביטוח")
+                              r"|מחיר\s+(?:ה)?ביטוח\s+(?:ה)?חודשי|טבלת\s+(?:פירוט\s+)?דמי\s+(?:ה)?ביטוח"
+                              # #11 Direct 92/01 (d15, 2026-12-28): p.1 "ריכוז תנאים - גילוי נאות", p.2-3 "ריכוז כיסויים ומאפייניהם" /
+                              # "פירוט הכיסויים בפוליסה" - the policy clauses are §3-§8 on p.4-9
+                              r"|ריכוז\s+(?:ה)?כיסויים\s+ומאפייניהם|ריכוז\s+תנאים|פירוט\s+(?:ה)?כיסויים\s+בפוליסה")
 
 
 def is_disclosure_page(text: str | None) -> bool:

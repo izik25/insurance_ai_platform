@@ -28,6 +28,153 @@
    "why": "2026-12-03 manual fix: answers had described only the optional 75%-disability extension; rewritten for the base policy from the PDF (pp.3-9). | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): AIG mortgage MAX p.12 ch.4 §4-§9: self-endangerment, dangerous sports, flights, pregnancy were hidden under 'ועוד'"
   },
   {
+   "document_id": "directinsurance:directinsurance/health/6372.pdf",
+   "question_id": "base.benefit_type",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "שיפוי: הוצאות הניתוח בפועל לפי סעיף 3 (מנתח ורופא מרדים, בית חולים, התייעצות לפני ואחרי הניתוח, אח/ות, בדיקה פתולוגית, שתל, פיזיותרפיה, אמבולנס) והחלמה לאחר ניתוח לב או מוח (סעיף 4); פיצוי חד-פעמי: מוות עקב ניתוח אלקטיבי – 80,000 ₪, בתנאי שגיל המבוטח במועד פטירתו עלה על 21 (סעיף 5), אשפוז כתוצאה ממחלה או תאונה (סעיף 6), ניתוח אלקטיבי ללא מעורבות החברה – 50% משכר מנתח ההסכם (סעיף 7).",
+   "evidence_text": "בקרות מקרה ביטוח תשפה החברה את המבוטח בגין ההוצאות שהוצאו בפועל בגין מקרה",
+   "evidence_page": 5,
+   "pages": [
+    7
+   ],
+   "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §3 p.5, §4-§7 p.7 | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §3 p.5, §4-§7 p.7"
+  },
+  {
+   "document_id": "directinsurance:directinsurance/health/6372.pdf",
+   "question_id": "base.cap_exists",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "כן, קיימות תקרות שונות לכל אחד מהכיסויים: ניתוחים (סכום מקסימום לספק שלא בהסכם), שתלים (20,000 ש\"ח לפי תנאי הפוליסה; בטבלת הכיסויים כתוב 15,000 ש\"ח), פיזיותרפיה (1,000 ש\"ח), אח/ות (500 ש\"ח ליום, עד 8 ימים), ימי אשפוז (1,700 ש\"ח ליום, עד 30 ימים), ימי החלמה (500 ש\"ח ליום, עד 7 ימים), פיצוי מוות (80,000 ש\"ח, בתנאי שגיל המבוטח במועד פטירתו עלה על 21).",
+   "evidence_text": "השתתפות בעלות שתל",
+   "evidence_page": 6,
+   "pages": [
+    2,
+    3,
+    5,
+    7
+   ],
+   "why": "round-2 audit 2026-11-30: corrected/completed against the appendix text | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §3 p.6 (implant), p.2-3 table; §5 p.7 death only over age 21"
+  },
+  {
+   "document_id": "directinsurance:directinsurance/health/6372.pdf",
+   "question_id": "base.covered_events",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "אירועים מכוסים הם ביצוע ניתוח בבית חולים בישראל, אשפוז כתוצאה ממחלה או תאונה, טיפול רפואי מחליף ניתוח בישראל בתנאי שהטיפול צפוי להביא לתוצאות דומות לניתוח הנדרש, ומוות כתוצאה מניתוח אלקטיבי במהלך הניתוח או תוך 7 ימים ממועד ביצועו (80,000 ₪, בתנאי שגיל המבוטח במועד פטירתו עלה על 21).",
+   "evidence_text": "מקרה הביטוח:\nמצבו הבריאותי של המבוטח המחייב ביצוע ניתוח בבית חולים פרטי\nכמפורט בסעיף 3.\n...\nפיצוי בגין אשפוז כתוצאה ממחלה או תאונה\n...\nטיפולים מחליפי\nניתוח\nבישראל\nטיפול רפואי הבא להחליף\nניתוח ובתנאי שהטיפול החלופי\nצפוי להביא לתוצאות דומות\nלתוצאות הניתוח הנדרש\n...\nפיצוי במקרה\nשל מוות עקב\nניתוח\nאם נפטר המבוטח כתוצאה מניתוח\nאלקטיבי במהלך הניתוח או תוך 7\nימים",
+   "evidence_page": 4,
+   "pages": [
+    7
+   ],
+   "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §5 p.7: the death payment only when the insured was over 21 | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §5 p.7: the death payment only when the insured was over 21"
+  },
+  {
+   "document_id": "directinsurance:directinsurance/health/6372.pdf",
+   "question_id": "base.covered_scope",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "שיפוי הוצאות ניתוח בבית חולים פרטי בישראל לפי סעיף 3: שכר מנתח הסכם – מלוא העלות לפי ההסכם; מנתח אחר – עד הסכום המקובל למנתחי הסכם; שכר רופא מרדים שבהסכם – מלוא העלות לפי ההסכם; רופא מרדים אחר – עד הסכום המקובל לרופא מרדים שבהסכם; הוצאות בית חולים בהסכם – מלוא העלות, בית חולים אחר – עד תקרת הסכום הקבוע בהסכם; התייעצות אחת לפני הניתוח ואחת אחריו עם מנתח ההסכם שמבצע אותו – מלוא העלות לפי ההסכם; אח/ות פרטי/ת – עד 500 ₪ ליום, עד 8 ימים; בדיקה פתולוגית – מלוא העלות; שתל – עד 20,000 ₪; פיזיותרפיה – עד 1,000 ₪ בתוך 90 ימים מהניתוח; הסעה באמבולנס – עד תעריף מגן דוד אדום. בנוסף: החלמה לאחר ניתוח לב או מוח – עד 500 ₪ ליום, עד 7 ימים (סעיף 4); תשלום מיוחד במוות עקב ניתוח אלקטיבי – 80,000 ₪, בתנאי שגיל המבוטח במועד פטירתו עלה על 21 (סעיף 5); פיצוי באשפוז כתוצאה ממחלה או תאונה (סעיף 6); 50% משכר מנתח ההסכם בניתוח אלקטיבי ללא מעורבות החברה (סעיף 7); טיפולים מחליפי ניתוח בישראל – עד 200,000 ₪.",
+   "evidence_text": "בקרות מקרה ביטוח תשפה החברה את המבוטח בגין ההוצאות שהוצאו בפועל בגין מקרה",
+   "evidence_page": 5,
+   "pages": [
+    6,
+    7
+   ],
+   "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §3 p.5-6 cover table, §4-§7 p.7 (was the p.1 disclosure line) | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §3 p.5-6 cover table, §4-§7 p.7 (was the p.1 disclosure line)"
+  },
+  {
+   "document_id": "directinsurance:directinsurance/health/6372.pdf",
+   "question_id": "base.deductible_exists",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "ההשתתפות העצמית כמפורט בדף פרטי הביטוח – הסכום לא מפורט בנספח.",
+   "evidence_text": "השתתפות עצמית\nכמפורט בדף פרטי הביטוח.",
+   "evidence_page": 1,
+   "pages": [],
+   "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 p.1 'השתתפות עצמית: כמפורט בדף פרטי הביטוח' - no amount, never inferred | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 p.1 'השתתפות עצמית: כמפורט בדף פרטי הביטוח' - no amount, never inferred"
+  },
+  {
+   "document_id": "directinsurance:directinsurance/health/6372.pdf",
+   "question_id": "base.exclusions",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "החריגים כוללים: מקרה ביטוח לפני תחילת הביטוח, במהלך תקופת האכשרה או לאחר תום תקופת הביטוח; אי שפיות, התאבדות או ניסיון לכך, פגיעה עצמית מכוונת, אלכוהוליזם, שימוש בסמים למעט לפי הוראת רופא; גלישה אווירית, ריחוף, צניחה, סקי, צלילה לעומק מעל 30 מטר, אופנוע שטח, טרקטורונים, סנפלינג, דאייה, טיפוס הרים, בנג'י, צייד; טיסה בכלי טייס שאינו אזרחי; תסמונת הכשל החיסוני הנרכש (AIDS) או דומה; טיפולים ובדיקות הקשורים לפריון ועקרות; לידה למעט ניתוח קיסרי; הפסקת הריון שאינה מסיבה רפואית; אשפוז עקב הריון וסיבוכיו; שכר מיילדת או רופא בלידה; ביקוע גרעיני, היתוך גרעיני או זיהום רדיואקטיבי; השתתפות פעילה בפעולה מלחמתית, הפיכה, מרד, פרעות ופעילות בלתי חוקית; הפרעות נפש וטיפולים נפשיים; פעילות ספורט מקצוענית במסגרת אגודות ספורט למעט מרוץ רגלי; ניתוחים קוסמטיים או אסתטיים למעט שיקום שד ופנים לאחר ניתוח רפואי או טראומה; ניתוחי ברית מילה; טיפולי שיניים וניתוחי שיניים; השתלת איברים וטיפולים מיוחדים בחו\"ל; פעולות פולשניות שאינן ניתוח כגון בדיקות מעבדה, מי שפיר, טיפולים אונקולוגיים; טיפולים כימותרפיים, זריקות, שטיפות וטיפולים אונקולוגיים; וכל טיפול או ניתוח למניעת מחלה.",
+   "evidence_text": "החברה תהיה פטורה מתשלום תגמולי הביטוח אם מקרה הביטוח אירע\nלפני תאריך תחילת הביטוח; או במהלך תקופת האכשרה; או לאחר תום\nתקופת הביטוח.\n...\nאי שפיות, התאבדות או ניסיון לכך, פגיעה עצמית מכוונת בין\nשהמבוטח היה שפוי ובין אם לאו, אלכוהוליזם, שימוש בסמים למעט\nשימוש כאמור לפי הוראת רופא.\n...\nגלישה אווירית, ריחוף, צניחה, סקי, צלילה לעומק מעל 30 מטר,\nאופנוע שטח, טרקטורונים, סנפלינג, דאייה טיפוס הרים, בנג'י וצייד\n...\nטיסה בכלי טייס כלשהו למעט טיסה בכלי טייס אזרחי בעל תעודת\nכשירות להובלת נוסעים\n...\nתסמונת הכשל החיסוני הנרכש (AIDS) או תסמונת דומה אחרת\n...\nטיפולים ו/או בדיקות הקשורים בפריון ו/או בעקרות.\n...\nלידה, למעט לידה בניתוח קיסרי, טיפולים בעובר\n...\nהפסקת הריון שאינה מסיבה רפואית\n...\nאשפוז עקב הריון ו/או סיבוכיו\n...\nלא ישולם ע\"פ ביטוח זה שכר מיילדת ו/או שכר רופא במקרה של לידה\n...\nביקוע גרעיני או היתוך גרעיני או זיהום רדיואקטיבי .\n...\nהשתתפות פעילה של המבוטח בפעולה מלחמתית\n...\nהשתתפות פעילה של המבוטח בהפיכה, מרד, פרעות ופעילות בלתי\nחוקית\n...\nהפרעות נפש ו/או מחלות נפש ו/או טיפולים נפשיים ו/או טיפולים\nפסיכולוגיים\n...\nפעילות ספורטיבית מקצוענית במסגרת אגודות ספורטיביות\nמקצועיות במסגרת אגודות ספורט, השתתפות או אימון בכל צורה\nשהיא במרוץ, למעט מרוץ רגלי.\n...\nניתוחים קוסמטיים או אסתטיים, ניתוחי עיניים לתיקון קוצר ראייה\n(קיצור קיבה) אלא אם ניתוחGastroplasty באמצעות לייזר, ניתוחי\nקיצור קיבה נובע מצורך רפואי שנקבע על ידי רופא מומחה; למעט\nשיקום שד לאחר ניתוח כריתת שד ושיקום פנים לאחר ניתוחים מסיבות\nרפואיות ו/או מקרי טראומה.\n...\nניתוחי ברית מילה.\n...\nטיפולי שיניים, ניתוחי שיניים, ניתוחי חניכיים, ניתוחי השתלת שתלים\nדנטליים וכל טיפול ו/או ניתוח המבוצע ע\"י רופא שיניים\n...\nהשתלת איברים מכל סוג שהוא ו/או\nטיפולים מיוחדים בחו\"ל\n...\nחודרנית אשר מטרתה בדיקה, אבחון או דגימה, -כל פעולה פולשנית\nלרבות בדיקות מעבדה, בדיקות מי שפיר, בדיקת עוברים ובדיקות\nאחרות הקשורות בהריון, טיפולים אונקולוגיים או ניקורים ודקירות מכל\nסוג שהוא.\n...\nחודרנית באמצעות הזרקת חומרים רפואיים-כל פעולה פולשנית\nלרבות טיפולים כימוטרפיים, הזלפות, זריקות, שטיפות וטיפולים\nאונקולוגיים.\n...\nכל טיפול ו/או ניתוח שמטרתו מניעת מחלה.",
+   "evidence_page": 7,
+   "pages": [
+    8,
+    9
+   ],
+   "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §8 p.7-9: every clause an explicit point (nuclear §8.2.10 p.8) | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §8 p.7-9: every clause an explicit point (nuclear §8.2.10 p.8)"
+  },
+  {
+   "document_id": "directinsurance:directinsurance/health/6372.pdf",
+   "question_id": "base.extensions_exist",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "הנספח נותן כיסוי נוסף מעבר למקרה הביטוח העיקרי: פיצוי במקרה מוות עקב ניתוח אלקטיבי (80,000 ₪, בתנאי שגיל המבוטח במועד פטירתו עלה על 21), פיצוי בגין אשפוז כתוצאה ממחלה או תאונה, פיצוי בגין ניתוח אלקטיבי שבוצע ללא מעורבות המבטח, ימי החלמה עקב ניתוח לב או מוח, טיפולים מחליפי ניתוח בישראל.",
+   "evidence_text": "תשלום מיוחד במקרה של מוות עקב ניתוח",
+   "evidence_page": 7,
+   "pages": [
+    3
+   ],
+   "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §4-§7 p.7 (death payment age over 21), alternative treatments p.3 | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §4-§7 p.7 (death payment age over 21), alternative treatments p.3"
+  },
+  {
+   "document_id": "directinsurance:directinsurance/health/6372.pdf",
+   "question_id": "base.insurance_amount_details",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "- החזר לניתוחים: מלוא העלות עד תקרה לספק שלא בהסכם\n- החזר שתל: עד 20,000 ש\"ח לפי תנאי הפוליסה (בטבלת הכיסויים בעמוד 2 כתוב 15,000 ש\"ח – סתירה בנספח עצמו)\n- החזר אח/ות: עד 500 ש\"ח ליום, עד 8 ימים\n- החזר פיזיותרפיה: עד 1,000 ש\"ח, עד 90 ימים לאחר ניתוח\n- ימי אשפוז: עד 1,700 ש\"ח ליום, עד 30 ימים\n- פיצוי מוות עקב ניתוח אלקטיבי: 80,000 ש\"ח (בתנאי שגיל המבוטח במועד פטירתו עלה על 21)\n- פיצוי ניתוח בבי\"ח ציבורי: 50% מהסכום המקובל למנתח הסכם\n- פיצוי באשפוז מחלה/תאונה: 300 ש\"ח ליום (ממחלה), 200 ש\"ח (מתאונה), מהלילה הרביעי, עד 4 לילות למקרה ועד 20 ימים לשנה",
+   "evidence_text": "בקרות מקרה ביטוח תשפה החברה את המבוטח בגין ההוצאות שהוצאו בפועל בגין מקרה",
+   "evidence_page": 5,
+   "pages": [
+    2,
+    6,
+    7
+   ],
+   "why": "2026-12-20 page audit round 3 (10 more appendices, PDF-verified): 4 nights per case; death payment conditions. | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §3 p.5-6, §5 p.7 (age over 21); hospital days only on p.2"
+  },
+  {
+   "document_id": "directinsurance:directinsurance/health/6372.pdf",
+   "question_id": "base.insurance_amount_exists",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "קיים סכום ביטוח קבוע כמפורט בטבלת הכיסויים ובתקרות המפורטות.",
+   "evidence_text": "בקרות מקרה ביטוח תשפה החברה את המבוטח בגין ההוצאות שהוצאו בפועל בגין מקרה",
+   "evidence_page": 5,
+   "pages": [
+    6,
+    7
+   ],
+   "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §3 p.5-6 | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §3 p.5-6"
+  },
+  {
+   "document_id": "directinsurance:directinsurance/health/6372.pdf",
+   "question_id": "surgeries.provider_restrictions",
+   "question_scope": "category",
+   "status": "FOUND",
+   "answer_text": "קיים הגבלה לנותני שירות שבהסכם: שיפוי מלא לניתוחים אצל נותני שירות שבהסכם, ושיפוי מוגבל לנותני שירות שלא בהסכם עד לתקרת הסכום המשולם לנותני שירות שבהסכם.",
+   "evidence_text": "מלוא העלות אך לא יותר מהסכום",
+   "evidence_page": 5,
+   "pages": [],
+   "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §3 p.5 | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §3 p.5"
+  },
+  {
+   "document_id": "directinsurance:directinsurance/health/6372.pdf",
+   "question_id": "surgeries.reimbursement_or_indemnity",
+   "question_scope": "category",
+   "status": "FOUND",
+   "answer_text": "הכיסוי כולל שיפוי הוצאות בפועל עד לתקרות המפורטות, ופיצוי חד-פעמי במקרים מסוימים כגון מוות עקב ניתוח וניתוח אלקטיבי ללא מעורבות המבטח.",
+   "evidence_text": "בקרות מקרה ביטוח תשפה החברה את המבוטח בגין ההוצאות שהוצאו בפועל בגין מקרה",
+   "evidence_page": 5,
+   "pages": [
+    7
+   ],
+   "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §3 p.5, §5-§7 p.7 | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #11 d15 §3 p.5, §5-§7 p.7"
+  },
+  {
    "document_id": "hachshara:hachshara/life/zlfpnmce_1764183956_ביטוח_משכנתא_גרסה_102007_הדפסה_102011מונגש.pdf",
    "question_id": "base.exclusions",
    "question_scope": "base",
@@ -68,19 +215,6 @@
     2
    ],
    "why": "round-5 recheck 2026-12-11: identical 'תנאים אחידים' wording in all 8 transplant docs; each clause verified in this doc's PDF text | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): #24 Harel 512 §5 p.3 holds the 90 days; §1.4 definition on p.2"
-  },
-  {
-   "document_id": "menorah:menorah/health/128.pdf",
-   "question_id": "base.waiting_period_details",
-   "question_scope": "base",
-   "status": "FOUND",
-   "answer_text": "תקופת ההמתנה מתחילה מיום הצטרפות המבוטח לרשימת ההמתנה הארצית להשתלות ומפורטת כך: השתלת לב או ריאות או לב ריאות - 6 חודשים לפחות; השתלת כבד - 9 חודשים לפחות; השתלת כליה - 10 חודשים לפחות; השתלת מח עצם - 6 חודשים לפחות.",
-   "evidence_text": "1.2 מועד תחילת תקופת ההמתנה יחשב כיו\"צרופו של המבוטח לרשימת ההמתנה הארצית להשתלות, בכפו לאשור מהמרכז הארצי להשתלות. 1.1.3 הטיפול הרפואי הנדרש הוא השתלת כליה, השתלת לב, השתלת ריאות, השתלת כבד, השתלת לב ריאות, השתלת מח עצם אלוגנאית. תקופות המתנה: השתלת לב או ריאות או לב ריאות – 6 חודשים לפחות; השתלת כבד – 9 חודשים לפחות; השתלת כליה – 10 חודשים לפחות; השתלת מח עצם – 6 חודשים לפחות.",
-   "evidence_page": 3,
-   "pages": [
-    6
-   ],
-   "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): cited pages hold the answer's segments (check 23)"
   },
   {
    "document_id": "menorah:menorah/health/קרן-אור-טופ-903-מונגש.pdf",
@@ -166,19 +300,6 @@
    "evidence_page": 14,
    "pages": [],
    "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): Migdal 2146 §5.8 p.14: 'טיסות מסוימות' -> the clause | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): Migdal 2146 §5.8 p.14: 'טיסות מסוימות' -> the clause"
-  },
-  {
-   "document_id": "phoenix:phoenix/health/document2013-03-14-132221.pdf",
-   "question_id": "base.qualifying_period_details",
-   "question_scope": "base",
-   "status": "FOUND",
-   "answer_text": "90 ימים מתאריך תחילת הביטוח (או מתאריך חידוש הפוליסה אחרי ביטול). בניתוח קיסרי, הפלה, גרידה או הפסקת הריון מסיבה רפואית – 12 חודשים מתחילת הביטוח.",
-   "evidence_text": "בגין מקרה ביטוח אשר הצורך בו התגלה ו/או אובחן ו/או אירע במהלך 90 הימים הראשונים מתאריך תחילת הביטוח ... בגין ניתוח קיסרי, הפלה ו/או גרידה ו/או הפסקת הריון מסיבה רפואית אשר אירעו במהלך 12 החודשים הראשונים מתאריך תחילת הביטוח",
-   "evidence_page": 6,
-   "pages": [
-    1
-   ],
-   "why": "manual fix 2026-11-26, verified on the scanned page: OCR misread the numbers | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): cited pages hold the answer's segments (check 23)"
   },
   {
    "document_id": "aig:aig/health/0o5f2am2_פוליסת-ניתוחים-בישראל-מהשקל-הראשון-בתוקף-החל-מ-092023.pdf",
@@ -284,6 +405,32 @@
     4
    ],
    "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): Menorah 708 §9.3.2 p.3: 'במצבים מסוימים' -> the BMI thresholds | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): Menorah 708 §9.3.2 p.3: 'במצבים מסוימים' -> the BMI thresholds"
+  },
+  {
+   "document_id": "menorah:menorah/health/128.pdf",
+   "question_id": "base.waiting_period_details",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "תקופת ההמתנה מתחילה מיום הצטרפות המבוטח לרשימת ההמתנה הארצית להשתלות ומפורטת כך: השתלת לב או ריאות או לב ריאות - 6 חודשים לפחות; השתלת כבד - 9 חודשים לפחות; השתלת כליה - 10 חודשים לפחות; השתלת מח עצם - 6 חודשים לפחות.",
+   "evidence_text": "1.2 מועד תחילת תקופת ההמתנה יחשב כיו\"צרופו של המבוטח לרשימת ההמתנה הארצית להשתלות, בכפו לאשור מהמרכז הארצי להשתלות. 1.1.3 הטיפול הרפואי הנדרש הוא השתלת כליה, השתלת לב, השתלת ריאות, השתלת כבד, השתלת לב ריאות, השתלת מח עצם אלוגנאית. תקופות המתנה: השתלת לב או ריאות או לב ריאות – 6 חודשים לפחות; השתלת כבד – 9 חודשים לפחות; השתלת כליה – 10 חודשים לפחות; השתלת מח עצם – 6 חודשים לפחות.",
+   "evidence_page": 3,
+   "pages": [
+    6
+   ],
+   "why": "2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): cited pages hold the answer's segments (check 23)"
+  },
+  {
+   "document_id": "phoenix:phoenix/health/document2013-03-14-132221.pdf",
+   "question_id": "base.qualifying_period_details",
+   "question_scope": "base",
+   "status": "FOUND",
+   "answer_text": "90 ימים מתאריך תחילת הביטוח (או מתאריך חידוש הפוליסה אחרי ביטול). בניתוח קיסרי, הפלה, גרידה או הפסקת הריון מסיבה רפואית – 12 חודשים מתחילת הביטוח.",
+   "evidence_text": "בגין מקרה ביטוח אשר הצורך בו התגלה ו/או אובחן ו/או אירע במהלך 90 הימים הראשונים מתאריך תחילת הביטוח ... בגין ניתוח קיסרי, הפלה ו/או גרידה ו/או הפסקת הריון מסיבה רפואית אשר אירעו במהלך 12 החודשים הראשונים מתאריך תחילת הביטוח",
+   "evidence_page": 6,
+   "pages": [
+    1
+   ],
+   "why": "manual fix 2026-11-26, verified on the scanned page: OCR misread the numbers | 2026-12-28 grounding QA (qa_all_48 checks 16-23, PDF-verified): cited pages hold the answer's segments (check 23)"
   },
   {
    "document_id": "migdal:migdal/health/25079_nituhim_mashlim_shaban-5000.pdf",

@@ -47,6 +47,9 @@ from core.questions.validation import (  # noqa: E402
     fix_bcc_spread,
     fix_unlimited_preexisting,
     preexisting_duration_unstated,
+    SCHEDULE_DEDUCTIBLE,
+    deductible_in_schedule,
+    fix_schedule_deductible,
     subject_to_general_terms,
 )
 from core.questions.validation import _SEGMENT  # noqa: E402
@@ -874,6 +877,18 @@ def line_status(p: str, kind: str, q: str, idx, full: "_FullText", own: list[str
     if dw and (idx.share(dw, cover=good) >= 0.5 or any(segments_hold(own, [w]) for w in dw) and
                sum(segments_hold(own, [w]) for w in dw) / len(dw) >= 0.5):
         return "fp", 1
+    if not good:
+        # a bariatric restriction among the exclusions ("ניתוח בריאטרי רק עם BMI מעל 36"): this PDF names it too ("קיצור קיבה ...
+        # אלא אם נובע מצורך רפואי", #11 Direct 92/01 §8.2.15) - a mention, never "✓ אין חריג כזה"
+        carve = full.carve_out(p)
+        if carve is not None:
+            return "fm", carve[0]
+        # an unconventional / nuclear weapon against a PDF excluding nuclear fission, fusion or radioactive contamination (#11 Direct
+        # 92/01 §8.2.10 p.8): the same family in other words - neutral "לא מפורט בנספח", never "✓ אין חריג כזה"
+        flat = " ".join(t.lower() for t in _drop_nuclear_war(_WORD.findall(p)))
+        if re.search(r"נשק", p) and {"nonconv", "nukeweapon"} & set(_causes(flat)) and \
+                any(k in full.causes for k in ("fission", "fusion", "radioactive")):
+            return "fp", 1
     return "fn", 1
 
 
@@ -989,10 +1004,30 @@ _TERMINATION_SEG = re.compile(
 _PREEXIST_TOPIC = re.compile(r"מצב\s+(?:ה)?(?:רפואי\s+)?(?:ה)?(?:קודם|קיים)|preexist|congenital")
 
 
+_DED_TOPIC = re.compile(r"השתתפות")
+_DED_REFUND_TOPIC = re.compile(r"החזר|שב.ן|ויתור")
+
+
+_DED_NONE = re.compile(r"^\s*(?:✓\s*)?(?:אין|ללא|לא\s+קיימת|לא\s+קיים)(?!\S)")
+
+
+def _sched_doc(d: dict) -> bool:
+    """The appendix's own deductible answer sends the amount to the policy schedule (#11 Direct 92/01 d15)."""
+    a = ((d.get("qa") or {}).get("base.deductible_exists") or [None, ""])[1] or ""
+    return bool(d.get("dedSched")) or a.startswith(SCHEDULE_DEDUCTIBLE) or deductible_in_schedule(a)
+
+
 def _guard_side(text, sh, topic: str, d: dict):
     """One side of a pair (a judge's text and its short form) under the guardrails; (text, sh) unchanged when nothing applies."""
     if not text or text == "=":
         return text, sh
+    # a deductible sent to the policy schedule is unknown (client, 2026-12-28, #11 Direct 92/01): never "קיימת", no "has"
+    if _DED_TOPIC.search(topic or "") and not _DED_REFUND_TOPIC.search(topic or "") and deductible_in_schedule(text):
+        return fix_schedule_deductible(text), {"pts": [SCHEDULE_DEDUCTIBLE]}
+    # ...also a bare "קיימת השתתפות עצמית" (a summary point) of an appendix whose own deductible answer defers to the schedule
+    if (_DED_TOPIC.search(topic or "") and not _DED_REFUND_TOPIC.search(topic or "") and _sched_doc(d)
+            and not re.search(r"\d", text) and not _DED_NONE.search(text)):
+        return SCHEDULE_DEDUCTIBLE + ".", {"pts": [SCHEDULE_DEDUCTIBLE]}
     new = fix_bcc_spread(text, d.get("_text") or "") if d.get("_text") is not None else text
     if d.get("_text") is not None:  # 5c: no inferred "ללא הגבלת זמן" for a pre-existing condition (#34 Migdal 2146)
         new = fix_unlimited_preexisting(new, d["_text"], about_preexisting=bool(_PREEXIST_TOPIC.search(topic or "")))
@@ -1142,6 +1177,10 @@ def complete_lists(d: dict, text: str | None) -> None:
     d.pop("dedAnc", None)
     if ancillary_only_deductible(d):
         d["dedAnc"] = True
+    # a deductible sent to the policy schedule: unknown, no green "אין" opposite it (client, 2026-12-28, #11 Direct 92/01)
+    d.pop("dedSched", None)
+    if deductible_in_schedule((d["qa"].get("base.deductible_exists") or [None, ""])[1]):
+        d["dedSched"] = True
     if text is None:
         return
     qs = d.setdefault("qs", {})
@@ -1283,6 +1322,12 @@ def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
                 if sh.get("has") is False:
                     sh = {k: v for k, v in sh.items() if k != "has"}
                     qs[q] = sh
+            if q == "base.deductible_exists" and a[1] and a[1].strip().rstrip(".") == SCHEDULE_DEDUCTIBLE:
+                pts = [SCHEDULE_DEDUCTIBLE]
+                if "has" in sh or "nums" in sh:
+                    sh = {k: v for k, v in sh.items() if k not in ("has", "nums")}
+                    qs[q] = sh
+                    n["short"] += 1
             if q == "base.policy_term_renewal" and a[1] and "חידוש רק לאחר ביטול" in a[1]:
                 pts = [x for x in pts if not _RENEW_PT.match(x)]
                 if not any("ביטול" in x for x in pts):

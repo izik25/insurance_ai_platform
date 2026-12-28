@@ -272,7 +272,8 @@ def test_empty_ambiguous_answer_shows_quote_or_becomes_not_found() -> None:
         ),
     )
     validate_answers(batch, document)
-    assert batch.answers[0].answer_text == 'בנספח: "השתתפות עצמית כמפורט בדף פרטי הביטוח."'
+    # a deductible sent to the policy schedule is unknown: the neutral wording (client, 2026-12-28, #11 d15)
+    assert batch.answers[0].answer_text == "ההשתתפות העצמית כמפורט בדף פרטי הביטוח – הסכום לא מפורט בנספח."
     assert batch.answers[1].status == "NOT_FOUND"
     assert batch.answers[2].status == "AMBIGUOUS"
 

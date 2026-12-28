@@ -1320,6 +1320,80 @@ def check23(r, docs, pdf_dir) -> list[tuple[int, str]]:
     return out
 
 
+_POLICY_HEAD = re.compile(r"(?:^|\s)\.?\s*\d{1,2}\s*\.?\s*(?:חבות\s+(?:ה)?(?:חברה|מבטח\S*)|חריגים\s+כלליים|סייגים\s+לחבות|חריגים\s+לחבות"
+                          r"|הגדרות\s+ופרשנות|תחולת\s+פרק)")
+
+
+def check24(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """A disclosure / summary tag (d.partial, "גילוי נאות / תמצית") only on a PDF without the full policy terms (client, 2026-12-28, #11
+    Direct 92/01 d15: p.1-3 are the summary, p.4-9 the policy with §3 cover table and §8 exclusions - yet tagged, so its exclusions
+    read "לא ניתן להשוות – חסר במסמך"): no numbered exclusions chapter, no numbered policy chapter outside the summary pages."""
+    from core.questions.evidence_page import disclosure_pages, toc_pages  # noqa: PLC0415
+    out = []
+    for i, d in enumerate(docs):
+        if not d.get("partial"):
+            continue
+        src = src_of(docs, i, pdf_dir)
+        if not src:
+            continue
+        pages = list(src.pages)
+        skip = disclosure_pages(pages) | toc_pages(pages)
+        clauses = [c for c in G.exclusion_clauses(src) if c.get("page") not in skip]
+        heads = [n for n, t in enumerate(pages, 1) if n not in skip and _POLICY_HEAD.search(re.sub(r"\s+", " ", t))]
+        if len(clauses) >= 3 or heads:
+            out.append((i, f"{_name(d)}: tagged partial ('{d['partial'][:40]}') but its PDF holds the policy terms - "
+                           + (f"{len(clauses)} numbered exclusion clauses p.{sorted({c['page'] for c in clauses})}" if len(clauses) >= 3 else "")
+                           + (f" policy chapters p.{heads}" if heads else "")))
+    return out
+
+
+def check25(r, docs, pdf_dir) -> list[tuple[int, str]]:
+    """A deductible sent to the policy schedule ("כמפורט בדף פרטי הביטוח", no amount) is unknown (client, 2026-12-28, #11 Direct 92/01):
+    never "קיימת השתתפות עצמית" / a "כן" in its answer, short form or pair sides, and never a green / marked cell on a deductible row
+    opposite it (overview and pair cards)."""
+    from core.questions.validation import SCHEDULE_DEDUCTIBLE, deductible_in_schedule  # noqa: PLC0415
+    out = []
+    claims = re.compile(r"(?:קיימת|קיים|יש)\s+(?:ה)?השתתפות|^(?:✓\s*)?כן(?!\S)")
+    sched = set()
+    for i, d in enumerate(docs):
+        a = d["qa"].get("base.deductible_exists") or [None, ""]
+        if not deductible_in_schedule(a[1]):
+            continue
+        sched.add(i)
+        if not d.get("dedSched"):
+            out.append((i, f"{_name(d)}: deductible sent to the schedule but no d.dedSched"))
+        if (a[1] or "").strip().rstrip(".") != SCHEDULE_DEDUCTIBLE:
+            out.append((i, f"{_name(d)}: deductible answer \"{a[1][:60]}\" - not the neutral schedule wording"))
+        sh = (d.get("qs") or {}).get("base.deductible_exists") or {}
+        if sh.get("has") is not None or any(claims.search(x) for x in sh.get("pts") or []):
+            out.append((i, f"{_name(d)}: deductible short form {sh} infers a deductible"))
+    for o in PAIRS:
+        for x in o.get("diffs") or []:
+            if not re.search(r"השתתפות", x.get("topic") or "") or re.search(r"החזר|שב.ן|ויתור", x.get("topic") or ""):
+                continue
+            for side, sh_k, i in (("document_a", "as", o["f"]), ("document_b", "bs", o["t"])):
+                t, sh = x.get(side) or "", x.get(sh_k) or {}
+                if deductible_in_schedule(t) and (claims.search(t) or sh.get("has") is not None):
+                    out.append((i, f"{_name(docs[i])} pair -> {_name(docs[o['t'] if i == o['f'] else o['f']])} \"{x['topic']}\": "
+                                   f"\"{t[:60]}\" infers a deductible"))
+    for v in r["views"]:
+        shown = {int(k): i for k, i in v["colDoc"].items() if i is not None}
+        for row in v["rows"]:
+            if "g" in row or not re.search(r"השתתפות", row["label"]) or re.search(r"החזר|שב.ן|ויתור", row["label"]):
+                continue
+            cells = {k: c for k, c in row["cells"].items() if k != "span"}
+            unk = [k for k, c in cells.items() if shown.get(int(k)) in sched or deductible_in_schedule(c["t"])]
+            if not unk:
+                continue
+            for k, c in cells.items():
+                if c["adv"] or c["plus"] or c["lead"] or c["minus"]:
+                    out.append((v["no"], f"{view_name(v, docs)} \"{row['label']}\" {colname(v, k, docs)}: green / marked \"{c['t'][:30]}\" "
+                                         f"opposite a deductible sent to the policy schedule ({colname(v, unk[0], docs)})"))
+                if k in unk and claims.search(c["t"]):
+                    out.append((v["no"], f"{view_name(v, docs)} \"{row['label']}\" {colname(v, k, docs)}: \"{c['t'][:40]}\" infers a deductible"))
+    return out
+
+
 CHECKS = [
     (1,"general terms: no inferred 'אין חריג' / green '✓ אין' on a general exclusion", check1),
     (2, "BCC never carries the SCC 'אלא אם כן התפשטו' carve-out", check2),
@@ -1344,6 +1418,8 @@ CHECKS = [
     (21, "no false 'לא מפורט בנספח' / GT note (PDF replaces the GT exclusions; a covered head concept)", check21),
     (22, "no green on a deductible row opposite a deductible on one specific service (drugs outside the basket)", check22),
     (23, "PDF grounding: cited pages hold the answer (no off-by-one / disclosure-only citation)", check23),
+    (24, "a 'גילוי נאות / תמצית' (partial) tag only on a PDF without the full policy terms and exclusions", check24),
+    (25, "a deductible 'כמפורט בדף פרטי הביטוח' is unknown: never inferred, never a green 'אין' opposite it", check25),
 ]
 
 

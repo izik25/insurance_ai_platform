@@ -720,6 +720,27 @@ def inferred_denial(document_text: str):
     return bad
 
 
+# A deductible sent to the policy schedule (client, 2026-12-28, #11 Direct 92/01 p.1 "השתתפות עצמית: כמפורט בדף פרטי הביטוח"): its
+# amount and even its existence are unknown - never "קיימת השתתפות עצמית", never a green "אין" opposite it (page `dedSched`).
+SCHEDULE_REF = re.compile(r"(?:דף|בדף|לדף)\s+(?:ה)?פרטי\s+(?:ה)?(?:ביטוח|פוליסה)|(?:דף|בדף)\s+(?:ה)?רשימה|מפרט\s+(?:ה)?(?:ביטוח|פוליסה)")
+_DED_FIGURE = re.compile(r"\d[\d,.]*\s*(?:₪|ש[\"״]ח|%|אחוז|שקל)|₪\s*\d")
+_DED_NONE_START = re.compile(r"^\s*(?:✓\s*)?(?:אין|ללא|לא\s+קיימת|לא\s+קיים)\s+(?:ה)?השתתפות")
+SCHEDULE_DEDUCTIBLE = "ההשתתפות העצמית כמפורט בדף פרטי הביטוח – הסכום לא מפורט בנספח"
+
+
+def deductible_in_schedule(text: str | None) -> bool:
+    """The deductible text only sends to the policy schedule: no amount or rate of its own, not a "none"."""
+    t = text or ""
+    return bool(SCHEDULE_REF.search(t)) and not _DED_FIGURE.search(t) and not _DED_NONE_START.search(t)
+
+
+def fix_schedule_deductible(text: str | None) -> str | None:
+    """"קיימת השתתפות עצמית כפי שמפורט בדף פרטי הביטוח" -> the neutral SCHEDULE_DEDUCTIBLE (idempotent)."""
+    if not deductible_in_schedule(text) or (text or "").strip().rstrip(".") == SCHEDULE_DEDUCTIBLE:
+        return text
+    return SCHEDULE_DEDUCTIBLE + "."
+
+
 def apply_global_guardrails(question_id: str, answer_text: str, document_text: str) -> str:
     """The client's global guardrails (2026-12-25) on one answer: general terms, invented deductions, termination events
     listed as exclusions, reinstatement written as renewal. Returns the text (empty when nothing is left)."""
@@ -753,6 +774,8 @@ def apply_global_guardrails(question_id: str, answer_text: str, document_text: s
             text = _drop_clauses(text, is_term)
             if text and text[-1] not in ".?!":
                 text += "."
+    if question_id == "base.deductible_exists":
+        text = fix_schedule_deductible(text)
     text = fix_consultation_cap(text, document_text)
     text = fix_bcc_spread(text, document_text)
     text = fix_unlimited_preexisting(text, document_text, about_preexisting=question_id == _CONGENITAL_QUESTION)
