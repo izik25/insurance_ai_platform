@@ -95,7 +95,10 @@ JS_AUDIT = r"""
   const d27 = ORDER.find(d => d.no === 27);
   const cos = sortCos(d27, Object.keys(COS).filter(c => c !== d27.coId && findOutcome(d27, c)));
   showCompare(d27, cos);
-  const t = document.querySelector("#compare table.sum");
+  /* SURGERIES_PROMPT.md (2026-12-29): a category in DATA.core (surgeries since then) shows the hand-written core table, not the
+     summary table; its cells are checked when docs/surg_core_2026-12-29.json loads (scripts/cancer_core.py). */
+  const t = coreFor(d27) ? null : document.querySelector("#compare table.sum");
+  if (t) {
   const heads = [...t.querySelector("tr").children].map(h => h.dataset.co || "");
   const ITEMS = /שכר מנתח|ציוד מתכלה|שתלים|בדיקות כחלק/;
   let on = false;
@@ -110,6 +113,7 @@ JS_AUDIT = r"""
   const ex = [...t.querySelectorAll("tr.in-core")].find(tr => tr.querySelector("th[scope=row]")?.textContent === "חריגים");
   const n = ex ? ex.querySelectorAll("td.c0 li").length : 0;
   if (n < ((d27.qs || {})["base.exclusions"] || { pts: [] }).pts.length) bad.push(`#27 top "חריגים": ${n} exclusions shown`);
+  }
   const d62 = docs.find(d => d.coId === "directinsurance" && d.num === "62/03"), cap = d62.qs["base.cap_exists"] || {};
   if (cap.has !== false || !(cap.pts || []).some(p => /למלווה בלבד/.test(p))) bad.push(`Direct 62/03 cap: ${JSON.stringify(cap)}`);
   docs.filter(d => d.cat.startsWith("health.surgeries")).forEach(d => ["base.benefit_type", "surgeries.reimbursement_or_indemnity", "base.benefit_calculation"].forEach(q => {
@@ -169,8 +173,13 @@ JS_FINAL = r"""
   const all = d => sortCos(d, Object.keys(COS).filter(c => c !== d.coId && findOutcome(d, c)));
   /* #1 Ayalon מימונית: no "שקל ראשון" label, no separate "פיצוי חודשי/חד-פעמי" row */
   const d1 = docs.find(d => d.id === "ayalon:ayalon/health/307-1.pdf"); const r1 = rowsOf(d1, all(d1));
+  if (coreFor(d1)) {  /* surgeries core table (2026-12-29): row 1 is the coverage type, quoted from the PDF title */
+    const t1 = coreCellOf(d1, 0).p.join(" ");
+    if (t1.includes("שקל ראשון") || t1.includes("שב\"ן")) bad.push(`#${d1.no} Ayalon מימונית core row 1 shows "${t1}"`);
+  } else {
   const tier = r1.find(r => r.l === "מסלול / שכבת הכיסוי");
   if (!tier || tier.tds[0].textContent.includes("שקל ראשון")) bad.push(`#${d1.no} Ayalon מימונית tier shows "${tier && tier.tds[0].textContent}"`);
+  }
   if (r1.some(r => /^פיצוי חודשי\s*\/\s*חד/.test(r.l))) bad.push(`#${d1.no}: separate "פיצוי חודשי/חד-פעמי" row`);
   /* #11 Direct 92/01: death / elective / hospital-recovery rows are one row each */
   const d11 = docs.find(d => d.coId === "directinsurance" && d.num === "92/01"); const r11 = rowsOf(d11, all(d11));
@@ -231,8 +240,14 @@ JS_RENDER = r"""
     });
     /* 7: rejected candidates carry "נדחה" in the summary header */
     const results = cs.map(c => ({ c, r: findOutcome(d, c) }));
+    if (coreFor(d)) {  /* core table (2026-12-29): each rejected parallel's column head carries the "נדחה" chip */
+      const heads = [...box.querySelectorAll("table.core:not(.mx)")].map(t => [...t.rows[0].cells].slice(2));
+      results.forEach(({ c, r }) => { if (r && r.o.st === "dropped") { out.dropHeads.push(1);
+        if (!heads.some(hs => hs.some(h => h.textContent.includes(r.cand.co) && h.textContent.includes(r.cand.name) && h.textContent.includes("נדחה")))) out.dropMissing.push(`#${d.no} -> ${COS[c]}`); } });
+    } else {
     const ths = [...box.querySelectorAll("article.panel table.sum tr:first-child th")].slice(2);
     results.forEach(({ c, r }, k) => { if (r && r.o.st === "dropped") { out.dropHeads.push(1); if (!ths[k] || !ths[k].textContent.includes("נדחה")) out.dropMissing.push(`#${d.no} -> ${COS[c]}`); } });
+    }
     /* 8: a partial document lacking cap / exclusions never "no material differences" - the page's own label (not the judge's
        summary text, which may say so) in the summary table, and in the card of each pair that holds such a document */
     const noDiff = root => [...root.querySelectorAll("span.muted")].some(s => s.textContent.startsWith("לא נמצאו הבדלים מהותיים"));

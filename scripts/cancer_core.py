@@ -8,6 +8,9 @@ Batch 2 adds docs/ci_core_2026-12-29.json (critical illness, 24 rows) on the sam
 Batch 3 (PROMPT.md, same day): the critical-illness file also carries "matrix" - the disease matrix (59 canonical rows + any
 extra), one cell per disease per appendix: status (one of the 4 allowed words), group, rate/cap, key condition, exclusion,
 clause + PDF page. It is copied to DATA.core[cat].matrix and shown, collapsed, under the core table. No colours, no ranking.
+SURGERIES_PROMPT.md (same day) adds docs/surg_core_2026-12-29.json (ניתוחים בישראל, 24 rows, 31 appendices) with an exclusions
+matrix ("kind": "excl", 18 rows): status (מוחרג / מוחרג למעט חריגים / מכוסה כחריג להחרגה / לא נמצא בנספח / מפנה לתנאים הכלליים),
+the clause text verbatim ("c", parts joined by " || ") and clause + page ("ref"). A not-found cell may carry a short note in "c".
 
 Usage: python scripts/cancer_core.py [page.html]   (also called at the end of export_review_data.py, both paths)
 """
@@ -19,10 +22,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SRCS = [ROOT / "docs" / "cancer_core_2026-12-29.json", ROOT / "docs" / "ci_core_2026-12-29.json"]
+SRCS = [ROOT / "docs" / "cancer_core_2026-12-29.json", ROOT / "docs" / "ci_core_2026-12-29.json",
+        ROOT / "docs" / "surg_core_2026-12-29.json"]
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
 _CITE = re.compile(r"\(((?:[^()]|\([^()]*\))*?)עמ' (\d+)(?:–\d+)?\)")
 _STATUS = ("מכוסה", "מכוסה בתוך הגדרה אחרת", "פיצוי חלקי", "לא נמצא בנספח")
+# surgeries exclusions matrix (SURGERIES_PROMPT.md, 2026-12-29): matrix "kind": "excl"
+_EXCL_STATUS = ("מוחרג", "מוחרג למעט חריגים", "מכוסה כחריג להחרגה", "לא נמצא בנספח", "מפנה לתנאים הכלליים")
 _PAGE = re.compile(r"עמ' (\d+)(?:–(\d+))?")
 
 
@@ -55,6 +61,9 @@ def _check_matrix(mx: dict, docs: set) -> None:
     for i, cells in mx["cells"].items():
         if len(cells) != n:
             raise SystemExit(f"matrix d{i}: {len(cells)} cells, expected {n}")
+        if mx.get("kind") == "excl":
+            _check_excl(i, cells)
+            continue
         for k, c in enumerate(cells):
             s = c.get("s")
             if s not in _STATUS:
@@ -75,6 +84,21 @@ def _check_matrix(mx: dict, docs: set) -> None:
                 raise SystemExit(f"matrix d{i} row {k + 1}: rate / cap needs its own clause")
             if set(c) - {"s", "g", "w", "r", "c", "x", "ref"}:
                 raise SystemExit(f"matrix d{i} row {k + 1}: unknown field")
+
+
+def _check_excl(i: str, cells: list) -> None:
+    for k, c in enumerate(cells):
+        s = c.get("s")
+        if s not in _EXCL_STATUS:
+            raise SystemExit(f"matrix d{i} row {k + 1}: status {s!r}")
+        if set(c) - {"s", "c", "ref"}:
+            raise SystemExit(f"matrix d{i} row {k + 1}: unknown field")
+        if s == "לא נמצא בנספח":
+            if "ref" in c:
+                raise SystemExit(f"matrix d{i} row {k + 1}: a not-found cell has no clause")
+            continue
+        if not c.get("c") or not _PAGE.search(c.get("ref", "")):
+            raise SystemExit(f"matrix d{i} row {k + 1}: clause text and clause + page are required")
 
 
 def apply(data: dict) -> list:
