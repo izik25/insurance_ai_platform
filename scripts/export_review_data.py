@@ -1656,8 +1656,11 @@ def _client_fixes(data: dict) -> dict:
     """The client's exact fix list of 2026-12-29 (scripts/client_fixes_2026_12_29.py), re-applied after every
     recompute so the approved clauses and the "לא נמצא סעיף מקביל בנספח" cells survive an export."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import cancer_core
     import client_fixes_2026_12_29 as cf
-    return cf.apply(data)
+    out = cf.apply(data)
+    out["cancer_core"] = cancer_core.apply(data)  # client 2026-12-29: fixed core rows for cancer, hand-written from each PDF
+    return out
 
 
 def main() -> None:
