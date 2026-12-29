@@ -899,56 +899,8 @@ _EXCL_Q = re.compile(r"exclu|preexisting|congenital|war|excluded_states")
 _LIMIT_Q = re.compile(r"limitation")
 
 
-def _own_tagged(d: dict) -> list[tuple[str, str]]:
-    """The appendix's own profile as (text, tag): "x" an exclusion-like question, "l" its limitations, "c" otherwise; short points
-    first, then answer sentences. Statements only - never "לא מפורט בנספח" / "כפוף לתנאים הכלליים" (topics.usable_own)."""
-    from core.matching.topics import usable_own  # noqa: PLC0415
-    tag = lambda q: "x" if _EXCL_Q.search(q) else "l" if _LIMIT_Q.search(q) else "c"  # noqa: E731
-    out = []
-    for q, sh in (d.get("qs") or {}).items():
-        out += [(p, tag(q)) for p in sh.get("pts") or [] if usable_own(p)]
-    for q, a in (d.get("qa") or {}).items():
-        if a and a[1] and a[0] in ("FOUND", "AMBIGUOUS"):
-            out += [(x.strip(), tag(q)) for x in re.split(r"(?<=[.;])\s+|\n", a[1]) if 6 < len(x.strip()) <= 160 and usable_own(x)]
-    return out
-
-
-def topic_clause(p: str, kind: str, d: dict, body: list[str], own: list[tuple[str, str]]) -> tuple[int, str, str] | None:
-    """(page or 0, the appendix's own wording, source) for a line whose topics (core/matching/topics.py) the appendix holds: its own
-    point / answer sentence ("own-x" exclusions, "own-l" limitations, "own-c" otherwise), else its PDF clause ("cover" / "excl"). An
-    exclusion line looks in exclusions first, a cover line in cover first; a PDF clause that reads garbled is shown as its page only."""
-    from core.matching import topics as T  # noqa: PLC0415
-    need = T.line_need(p)
-    if not need:
-        return None
-    rxs = [r for t, _, r in T.COMPILED if t in need]
-    own_hit = {tag: next((x for x, tg in own if tg == tag and all(r.search(x) for r in rxs)), None) for tag in ("x", "l", "c")}
-    order = (("own", "x"), ("pdf", "excl"), ("own", "l"), ("own", "c")) if kind == "bad" else \
-            (("own", "c"), ("own", "l"), ("pdf", "cover"), ("own", "x"), ("pdf", "excl"))
-    for where, k in order:
-        if where == "own" and own_hit[k]:
-            return 0, own_hit[k][:160], f"own-{k}"
-        if where == "pdf" and (h := T.find_all_in_pages(need, body, exclusion_spans, k)):
-            return h[0], ("" if T.garbled(h[1]) else h[1]), k
-    return None
-
-
-def topic_table(d: dict, body: list[str]) -> dict[str, list]:
-    """Where the appendix holds each topic (core/matching/topics.py), for a row the page builds from a question or a fallback, not
-    from a list line (client, 2026-12-29, A1: Harel 515 "חסר במסמך" on the deductible rows though it says "אין השתתפות עצמית"):
-    {topic: [own point / answer sentence, cover page, cover clause, exclusion page, exclusion clause]} ("" / 0 when none; a garbled
-    clause is "" and only its page shows)."""
-    from core.matching import topics as T  # noqa: PLC0415
-    pts, sents = T.own_texts(d)
-    out: dict[str, list] = {}
-    for t, _, _ in T.TOPICS:
-        own = T.own_point(t, pts) or T.own_point(t, sents)
-        c = T.find_in_pages(t, body, exclusion_spans, "cover")
-        x = T.find_in_pages(t, body, exclusion_spans, "excl")
-        if own or c or x:
-            clean = lambda h: "" if not h or T.garbled(h[1]) else h[1]  # noqa: E731
-            out[t] = [(own or "")[:160], c[0] if c else 0, clean(c), x[0] if x else 0, clean(x)]
-    return out
+# topic_clause / topic_table (d.fc / d.tc) removed 2026-12-29 (client FIX 1): they filled "לא מפורט בנספח" cells with a nearby
+# keyword / page match. Only hand-checked cells (docs/approved_cells_2026-12-29.json -> DATA.approved) quote a clause now.
 
 
 def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
@@ -980,8 +932,7 @@ def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
         deducts = d.get("deducts", True)
         own_segs = {k: _own_segments(d, k) for k in ("good", "bad")}
         pts = lambda e, q: ((e.get("qs") or {}).get(q) or {}).get("pts") or []  # noqa: E731
-        res: dict[str, dict] = {k: {} for k in ("ft", "fm", "fo", "fp", "fn", "fc")}
-        own_tagged = _own_tagged(d)
+        res: dict[str, dict] = {k: {} for k in ("ft", "fm", "fo", "fp", "fn")}
         for group, kind in ((_GOOD_LIST_QS, "good"), (_BAD_LIST_QS, "bad")):
             own = {p for q in group for p in pts(d, q)}
             seen: set[str] = set()
@@ -1001,16 +952,9 @@ def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
                             continue
                         st, pg = line_status(p, kind, q, idx, full, own_segs[kind], surg)
                         res[st].setdefault(q, {})[p] = pg
-                        if st != "ft":
-                            # the line's topic in the appendix's own profile or PDF (client, 2026-12-29, A1): its own point or clause,
-                            # never "לא מפורט בנספח" / "✗ אין" / "חסר במסמך" (d15 §3 consultations, d15 §8.2.5 fertility, d32 §2.2.3)
-                            hit = topic_clause(p, kind, d, body, own_tagged)
-                            if hit:
-                                res["fc"].setdefault(q, {})[p] = list(hit)
         for k, v in res.items():
             if v:
                 d[k] = {q: dict(sorted(m.items())) for q, m in v.items()}
-        d["tc"] = topic_table(d, body)
     _index_lines(data)
 
 
@@ -1019,12 +963,8 @@ def _index_lines(data: dict) -> None:
     Every appendix is looked up against every other's lines - written out in full the page grew from 8 to 15 MB."""
     table: dict[str, int] = {}
     for d in data["docs"]:
-        if "tc" in d:  # {topic: [own, cover page, clause, exclusion page, clause]} -> the strings as indices (-1: none)
-            ix = lambda t: table.setdefault(t, len(table)) if t else -1  # noqa: E731
-            d["tc"] = {t: [ix(v[0]), v[1], ix(v[2]), v[3], ix(v[4])] for t, v in d["tc"].items()}
-        if "fc" in d:  # {q: {line: [page, clause, src]}} -> {q: {line index: [page, clause index, src]}}
-            d["fc"] = {q: {str(table.setdefault(p, len(table))): [v[0], table.setdefault(v[1], len(table)), v[2]]
-                           for p, v in sorted(m.items())} for q, m in d["fc"].items()}
+        d.pop("tc", None)
+        d.pop("fc", None)
         for k in ("ft", "fm", "fo", "fp", "fn"):
             if k not in d:
                 continue
@@ -1712,6 +1652,14 @@ def attach_summary_points(data: dict) -> None:
             o["sp"] = ok[k]
 
 
+def _client_fixes(data: dict) -> dict:
+    """The client's exact fix list of 2026-12-29 (scripts/client_fixes_2026_12_29.py), re-applied after every
+    recompute so the approved clauses and the "לא נמצא סעיף מקביל בנספח" cells survive an export."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import client_fixes_2026_12_29 as cf
+    return cf.apply(data)
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("pages", nargs="+", type=Path)
@@ -1729,6 +1677,7 @@ def main() -> None:
             pdfs = {d["id"]: args.ft_only / Path(d["pdf"]).name for d in data["docs"]}
             print("global guardrails:", apply_text_guardrails(data, pdfs))
             attach_full_text_mentions(data, pdfs)
+            print("client fixes 2026-12-29:", _client_fixes(data))
             changed = sum(b != (d.get("ft"), d.get("fm")) for b, d in zip(before, data["docs"]))
             print(f"{page}: full-text mentions changed in {changed}/{len(data['docs'])} documents")
             if not args.check:
@@ -1743,6 +1692,7 @@ def main() -> None:
             raise SystemExit(f"{page}: no `const DATA = ...;` line")
         old = json.loads(m.group(1))
         new = rebuild(json.loads(m.group(1)))
+        print("client fixes 2026-12-29:", _client_fixes(new))
         changed_docs = [d["id"] for d, o in zip(new["docs"], old["docs"]) if d != o]
         pairs_old = {(o["f"], o["t"]) for o in old["outcomes"]}
         pairs_new = {(o["f"], o["t"]) for o in new["outcomes"]}
