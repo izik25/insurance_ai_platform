@@ -408,6 +408,14 @@ FIXES += [
      "new": "מלנומה ממאירה בעובי פחות מ-0.75 מ\"מ, עם פחות ממיטוזה אחת לממ\"ר וללא אולצרציות"},
 ]
 
+# PROMPT.md Part 3.7 (2026-12-29): "מועד תשלום התגמולים" leaves the critical-illness core; its values must stay in each full
+# profile with their clause. d18 (#14) already reads "... תוך 30 יום ... (סעיף 13)" on p.15 - unchanged. d40 (#36) had the
+# 30-day payment sentence on p.2 with no clause number: it is §7.1ג p.2.
+FIXES += [
+    {"op": "rep", "i": 40, "only": "qa", "old": "או תום תקופת ההמתנה במקרה שבץ מוחי.",
+     "new": "או תום תקופת ההמתנה במקרה שבץ מוחי (סעיף 7.1ג)."},
+]
+
 
 def _load(page: Path):
     html = page.read_text(encoding="utf-8")

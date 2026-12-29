@@ -5,6 +5,9 @@ written by hand from that appendix's own PDF (docs/cancer_core_2026-12-29.json: 
 "מפנה לתנאים הכלליים (...)"). Nothing is generated or matched here: this only copies the file into the page's DATA.core, keyed
 by category, so the page (review.html `coreFor` / `coreTable`) renders the cancer overview and cancer pair cards from it.
 Batch 2 adds docs/ci_core_2026-12-29.json (critical illness, 24 rows) on the same model; each file is one category.
+Batch 3 (PROMPT.md, same day): the critical-illness file also carries "matrix" - the disease matrix (59 canonical rows + any
+extra), one cell per disease per appendix: status (one of the 4 allowed words), group, rate/cap, key condition, exclusion,
+clause + PDF page. It is copied to DATA.core[cat].matrix and shown, collapsed, under the core table. No colours, no ranking.
 
 Usage: python scripts/cancer_core.py [page.html]   (also called at the end of export_review_data.py, both paths)
 """
@@ -19,6 +22,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SRCS = [ROOT / "docs" / "cancer_core_2026-12-29.json", ROOT / "docs" / "ci_core_2026-12-29.json"]
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
 _CITE = re.compile(r"\(((?:[^()]|\([^()]*\))*?)עמ' (\d+)(?:–\d+)?\)")
+_STATUS = ("מכוסה", "מכוסה בתוך הגדרה אחרת", "פיצוי חלקי", "לא נמצא בנספח")
+_PAGE = re.compile(r"עמ' (\d+)(?:–(\d+))?")
 
 
 def load(path: Path) -> dict:
@@ -38,7 +43,38 @@ def load(path: Path) -> dict:
                 raise SystemExit(f"d{i} row {k + 1}: nf cell must start with 'לא נמצא בנספח'")
             if ("n" in c) != ("b" in c) or ("n" in c and not src["rows"][k].get("num")):
                 raise SystemExit(f"d{i} row {k + 1}: n / b only together and only on a numeric row")
+    if "matrix" in src:
+        _check_matrix(src["matrix"], set(src["cells"]))
     return src
+
+
+def _check_matrix(mx: dict, docs: set) -> None:
+    n = len(mx["rows"])
+    if set(mx["cells"]) != docs:
+        raise SystemExit(f"matrix docs {sorted(mx['cells'])} != core docs {sorted(docs)}")
+    for i, cells in mx["cells"].items():
+        if len(cells) != n:
+            raise SystemExit(f"matrix d{i}: {len(cells)} cells, expected {n}")
+        for k, c in enumerate(cells):
+            s = c.get("s")
+            if s not in _STATUS:
+                raise SystemExit(f"matrix d{i} row {k + 1}: status {s!r}")
+            if s == "לא נמצא בנספח":
+                if set(c) != {"s"}:
+                    raise SystemExit(f"matrix d{i} row {k + 1}: a not-found cell shows only its status")
+                continue
+            if not c.get("g") or not c.get("c") or not _PAGE.search(c.get("ref", "")):
+                raise SystemExit(f"matrix d{i} row {k + 1}: group, key condition and clause + page are required")
+            if (s == "מכוסה בתוך הגדרה אחרת") != bool(c.get("w")):
+                raise SystemExit(f"matrix d{i} row {k + 1}: 'w' (containing definition) only and always on in-other")
+            if c.get("w") and not _CITE.search(c["w"]):
+                raise SystemExit(f"matrix d{i} row {k + 1}: containing definition needs its own citation")
+            if s == "פיצוי חלקי" and not c.get("r"):
+                raise SystemExit(f"matrix d{i} row {k + 1}: partial payment needs its rate / cap")
+            if c.get("r") and not _CITE.search(c["r"]):
+                raise SystemExit(f"matrix d{i} row {k + 1}: rate / cap needs its own clause")
+            if set(c) - {"s", "g", "w", "r", "c", "x", "ref"}:
+                raise SystemExit(f"matrix d{i} row {k + 1}: unknown field")
 
 
 def apply(data: dict) -> list:
@@ -54,8 +90,20 @@ def _apply_one(data: dict, src: dict) -> dict:
                     for x in filter(None, n):
                         if pg.get(i) and int(x) > pg[i]:
                             raise SystemExit(f"d{i} row {k + 1}: page {x} > {pg[i]} pages")
-    data.setdefault("core", {})[src["cat"]] = {"rows": src["rows"], "cells": src["cells"]}
-    return {"cat": src["cat"], "docs": len(src["cells"]), "rows": len(src["rows"])}
+    core = {"rows": src["rows"], "cells": src["cells"]}
+    out = {"cat": src["cat"], "docs": len(src["cells"]), "rows": len(src["rows"])}
+    if "matrix" in src:
+        for i, cells in src["matrix"]["cells"].items():
+            for k, c in enumerate(cells):
+                for f in ("ref", "w", "r"):
+                    for a, b in _PAGE.findall(c.get(f, "")):
+                        for x in filter(None, (a, b)):
+                            if pg.get(i) and int(x) > pg[i]:
+                                raise SystemExit(f"matrix d{i} row {k + 1}: page {x} > {pg[i]} pages")
+        core["matrix"] = src["matrix"]
+        out["matrix_rows"] = len(src["matrix"]["rows"])
+    data.setdefault("core", {})[src["cat"]] = core
+    return out
 
 
 def main() -> None:
