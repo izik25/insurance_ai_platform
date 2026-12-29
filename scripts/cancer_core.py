@@ -1,9 +1,10 @@
-"""Core-row comparison for the cancer category (client, 2026-12-29, batch 1).
+"""Core-row comparison for the cancer category (client, 2026-12-29, batch 1) and critical illness (batch 2, same day).
 
 Replaces the free clause-to-clause pair-card alignment for cancer appendices only: a fixed list of 22 core rows, each cell
 written by hand from that appendix's own PDF (docs/cancer_core_2026-12-29.json: value + clause + page; "לא נמצא בנספח";
 "מפנה לתנאים הכלליים (...)"). Nothing is generated or matched here: this only copies the file into the page's DATA.core, keyed
 by category, so the page (review.html `coreFor` / `coreTable`) renders the cancer overview and cancer pair cards from it.
+Batch 2 adds docs/ci_core_2026-12-29.json (critical illness, 24 rows) on the same model; each file is one category.
 
 Usage: python scripts/cancer_core.py [page.html]   (also called at the end of export_review_data.py, both paths)
 """
@@ -15,13 +16,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "docs" / "cancer_core_2026-12-29.json"
+SRCS = [ROOT / "docs" / "cancer_core_2026-12-29.json", ROOT / "docs" / "ci_core_2026-12-29.json"]
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
 _CITE = re.compile(r"\(((?:[^()]|\([^()]*\))*?)עמ' (\d+)(?:–\d+)?\)")
 
 
-def load() -> dict:
-    src = json.loads(SRC.read_text(encoding="utf-8"))
+def load(path: Path) -> dict:
+    src = json.loads(path.read_text(encoding="utf-8"))
     n = len(src["rows"])
     for i, cells in src["cells"].items():
         if len(cells) != n:
@@ -40,8 +41,11 @@ def load() -> dict:
     return src
 
 
-def apply(data: dict) -> dict:
-    src = load()
+def apply(data: dict) -> list:
+    return [_apply_one(data, load(path)) for path in SRCS]
+
+
+def _apply_one(data: dict, src: dict) -> dict:
     pg = {str(d["i"]): d.get("pg") for d in data["docs"]}
     for i, cells in src["cells"].items():
         for k, c in enumerate(cells):
@@ -59,7 +63,7 @@ def main() -> None:
     html = page.read_text(encoding="utf-8")
     m = _DATA_LINE.search(html)
     data = json.loads(m.group(1))
-    print("cancer core:", apply(data))
+    print("core rows:", apply(data))
     blob = json.dumps(data, ensure_ascii=False, separators=(", ", ": "))
     page.write_text(html[: m.start(1)] + blob + html[m.end(1):], encoding="utf-8", newline="")
 

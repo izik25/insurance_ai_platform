@@ -1659,7 +1659,7 @@ def _client_fixes(data: dict) -> dict:
     import cancer_core
     import client_fixes_2026_12_29 as cf
     out = cf.apply(data)
-    out["cancer_core"] = cancer_core.apply(data)  # client 2026-12-29: fixed core rows for cancer, hand-written from each PDF
+    out["core_rows"] = cancer_core.apply(data)  # client 2026-12-29: fixed core rows (cancer, critical illness), hand-written from each PDF
     return out
 
 
