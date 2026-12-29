@@ -157,7 +157,14 @@ $PY scripts/check_pair_consistency.py frontend/public/review.html      # סתי�
 $PY scripts/check_review_regressions.py frontend/public/review.html    # בדיקות הדף בדפדפן (סבב 14, חינם)
 $PY scripts/export_review_data.py frontend/public/review.html --ft-only ../../polydata-review/pdf   # כללי טקסט + סטטוס "נזכר" מול ה-PDF (כ-10 דקות, חינם)
 $PY scripts/qa_all_48.py                                               # שער מערכתי: כל 48 הנספחים, 411 תצוגות (כ-5 דקות, חינם)
+$PY scripts/qa_paircards.py                                            # שער כרטיסי הזוגות A1–A6 (29.12, כ-10 דקות, חינם)
 ```
+- **שער כרטיסי הזוגות (29.12, כלל 22 ב-CLAUDE.md):** `qa_paircards.py` צריך להסתיים ב-`PAIR CARDS PASS`. הוא בודק כל תא בכל 411 התצוגות:
+  A1 "לא מפורט בנספח" / "חסר במסמך" רק כשהנספח לא מחזיק את נושא השורה בפרופיל או ב-PDF (טקסונומיית נושאים `core/matching/topics.py`);
+  A2 "אכשרה (מקרה ראשון)" = תקופת האכשרה הראשונה; A3 אין ירוק על הפחתה; A4 פריטים באותה שורה מאותו נושא; A5 אין טענה שה-PDF לא
+  אומר ("המבטח רשאי לשנות", "ללא חיתום"); A6 העמוד המצוטט מחזיק את מספר הסעיף, הסכום ב-₪ ואת הנוסח. כל המקרים שהלקוח ציין
+  מודפסים בשמם. תיקון נעשה במחולל (export `apply_paircard_layer`, `topic_clause`, `topic_table`; הדף `topicHold`, `topicDisjoint`),
+  לא בכרטיס בודד. לפני התיקון: 5,203 כשלים; אחריו: 0.
 - **שער ראשון לפני פריסה ולפני כל אצווה חדשה (27.12):** `qa_all_48.py` צריך להסתיים ב-`ALL 48 PASS` (0 כשלים, 0 שגיאות JS).
   עשר בדיקות על כל נספח, מול טקסט ה-PDF כפי שהצינור קורא אותו (OCR לעמוד סרוק, מטמון `data/processed/qa_page_text/`):
   1 תנאים כלליים (בלי "אין חריג" מוסק); 2 BCC בלי "אלא אם כן התפשטו"; 3 "נזכר / כלול בנוסח המלא" רק כשכל המילים המבחינות

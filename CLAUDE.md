@@ -211,6 +211,30 @@ prompt rules and the code backstops in step when changing either.
     - #6 d10 disease list (p.2): "ניוון שרירים מסוג ALS" (not the garbled "מסוג כרום": the PDF prints "כרום המוח" for קרום), "יתר לחץ
       דם ריאתי ראשוני", "כוויות קשות", group 1 "לב-ריאות" – `scripts/build_grounding_fixes.py`.
 
+22. **The pair-card layer is fixed once, by construction, for every card (client, 2026-12-29).** Extraction and profiles hold against
+    the PDFs; errors left in the cards came from how two appendices are lined up and how rows are generated. `scripts/qa_paircards.py`
+    renders the 411 views (48 overviews + 363 pair cards) and checks every cell; it must report 0 failures before any deploy:
+    - A1: "לא מפורט בנספח" / "חסר במסמך" / "כפוף לתנאים הכלליים" only when the column's appendix holds none of the line's topics, in its
+      own profile (short points, answer sentences) or its PDF. A topic taxonomy (`core/matching/topics.py` `TOPICS`, shared with the page
+      as `DATA.topics`) names each line's topics; when the appendix holds them, the cell shows its own wording: "בנספח: «...»" (an
+      exclusion clause under a cover row: "בנספח – בחריגים"), its page, or "בנספח – ראה עמוד" when the PDF clause reads garbled or in visual order
+      (`topics.garbled`, `_VISUAL`: d42 "AIDS .ה ... )כולל(", d32 "סעיפי ם") – never "נזכר", which needs the words themselves. Export `topic_clause` → `d.fc` (list lines), `topic_table` → `d.tc` (question rows,
+      fallbacks, a column with no list on the row); page `stOf` "clause", `topicHold`, `holdSpan`, `split` in `alignedList`.
+      #11 d15 §3 consultations, #28 d32 melanoma / breast CIS / paid in addition / in force, #31 d35, #33 d37, Ayalon d7, Clal d11.
+    - A2: "אכשרה (מקרה ראשון)" is the first waiting period (#38 Phoenix 5630 d42: 90 days §5.1, never the 60 months of §5.2).
+      `core/matching/paircard_layer.py` `first_waiting`, `fix_first_waiting_text`, `fix_first_waiting_nums`.
+    - A3: never green on a reduction ("מגיל 70 מסכום הביטוח המופחת", d42 §4.1.2). Page `reductionIn` in `noGreenOnSame`.
+    - A4: items on one line share a topic or topic family (`FAMILIES`: war = hostile acts; early cancer / CIS = local breast / cervix
+      cancer; skin cancers are no family). Page `topicDisjoint` in `itemSim` and in `alignedList` (an item never joins a line through an
+      item of another topic). Menorah prostate surgery is never opposite Phoenix "מקרה ביטוח ראשון".
+    - A5: no claim the column's PDF does not make ("המבטח רשאי לשנות תנאים / דמי ביטוח", "ללא חיתום") in answers, short points, pair
+      sides, points or summaries (#28 d32 renewal §1.7). `paircard_layer.CLAIMS`, `drop_unsupported` (a text with no claim stays as it is:
+      a one-word point is never dropped), export `apply_paircard_layer`, summary claims by the company named nearest before them.
+    - A6: a cited page holds the cell's clause numbers, its ₪ figures (digits next to ₪ / ש"ח, `num_on`) and a piece of each group the
+      cell may show alone (short points, figure chips, answer sentences, the opening statement): `citation_pages`, `piece_pages`
+      (#28 d32 renewal p.2, "תקרות" 10,000 ₪ p.3 §2.5.3.1; Clal 1394 term p.2).
+    - The named cases are listed apart by `known_cases` (a regression shows by name). Unit tests: `tests/core/test_paircard_layer.py`.
+
 Rules 6–8 and the extension of rule 1 are in the "כללי פסיקה (לקוח, 25.12.2026, #4 / #17)" block of both prompts; rules
 9–11 in the "כללי פסיקה (לקוח, 26.12.2026, #21)" block; rules 12–14 in the "כללי פסיקה (לקוח, 27.12.2026, #47)" block.
 Manual DB fixes keep extra cited pages in `raw_response.pages`; the page shows them as additional page links.
@@ -221,7 +245,7 @@ All must pass:
 - `$PY scripts/qa_all_48.py` → `ALL 48 PASS` (0 failures and 0 JS errors on all 48 appendices, 27 checks; about 5 minutes). It is
   the systemic gate of rules 15–21. Also `node --check` on the page's script (extract the `<script>` blocks). Run it after every data or page change, before any deploy and before starting a new batch. `--all`
   prints every failure, `--only 3,7` runs some checks, and `--from-dump` re-checks a saved render. After a page data change,
-  re-run `$PY scripts/export_review_data.py frontend/public/review.html --ft-only ../../polydata-review/pdf` (about 10 minutes, no
+  re-run `$PY scripts/export_review_data.py frontend/public/review.html --ft-only ../../polydata-review/pdf` (about 22 minutes, no
   DB, no OpenAI cost).
 - `$PY scripts/check_review_regressions.py frontend/public/review.html --pdf-dir ../../polydata-review/pdf` → `ALL PASS`.
   Check 15 covers guardrails 1–5 plus the #7 Clal 2670 and #40 Phoenix 9629 items; check 16 covers 6–8, the `gtr`
@@ -230,6 +254,8 @@ All must pass:
   check 14 has the bariatric, security-body, self-harm, recurrent-cancer, after-end and lupus subjects; check 18 covers
   12–14 (no cited TOC page in the PDFs, no green on a restriction, a shared none or the cancellation option) and the #47
   AIG Extra Care items (48 diseases, citations p.10 / p.18, 180-day events rule, the per-company views). `ALL_FAILS=1` prints every failure.
+- `$PY scripts/qa_paircards.py` → `PAIR CARDS PASS` (A1–A6 and the named cases at 0 on all 411 views; about 10 minutes, `--from-dump`
+  re-checks a saved render of `qa_all_48.py --dump` / its own `--dump`). The pair-card gate of rule 22.
 - `$PY scripts/check_pair_consistency.py frontend/public/review.html` → `{} pairs: 0`.
 - `$PY -m pytest -q`.
 

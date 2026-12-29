@@ -895,6 +895,62 @@ def line_status(p: str, kind: str, q: str, idx, full: "_FullText", own: list[str
     return "fn", 1
 
 
+_EXCL_Q = re.compile(r"exclu|preexisting|congenital|war|excluded_states")
+_LIMIT_Q = re.compile(r"limitation")
+
+
+def _own_tagged(d: dict) -> list[tuple[str, str]]:
+    """The appendix's own profile as (text, tag): "x" an exclusion-like question, "l" its limitations, "c" otherwise; short points
+    first, then answer sentences. Statements only - never "לא מפורט בנספח" / "כפוף לתנאים הכלליים" (topics.usable_own)."""
+    from core.matching.topics import usable_own  # noqa: PLC0415
+    tag = lambda q: "x" if _EXCL_Q.search(q) else "l" if _LIMIT_Q.search(q) else "c"  # noqa: E731
+    out = []
+    for q, sh in (d.get("qs") or {}).items():
+        out += [(p, tag(q)) for p in sh.get("pts") or [] if usable_own(p)]
+    for q, a in (d.get("qa") or {}).items():
+        if a and a[1] and a[0] in ("FOUND", "AMBIGUOUS"):
+            out += [(x.strip(), tag(q)) for x in re.split(r"(?<=[.;])\s+|\n", a[1]) if 6 < len(x.strip()) <= 160 and usable_own(x)]
+    return out
+
+
+def topic_clause(p: str, kind: str, d: dict, body: list[str], own: list[tuple[str, str]]) -> tuple[int, str, str] | None:
+    """(page or 0, the appendix's own wording, source) for a line whose topics (core/matching/topics.py) the appendix holds: its own
+    point / answer sentence ("own-x" exclusions, "own-l" limitations, "own-c" otherwise), else its PDF clause ("cover" / "excl"). An
+    exclusion line looks in exclusions first, a cover line in cover first; a PDF clause that reads garbled is shown as its page only."""
+    from core.matching import topics as T  # noqa: PLC0415
+    need = T.line_need(p)
+    if not need:
+        return None
+    rxs = [r for t, _, r in T.COMPILED if t in need]
+    own_hit = {tag: next((x for x, tg in own if tg == tag and all(r.search(x) for r in rxs)), None) for tag in ("x", "l", "c")}
+    order = (("own", "x"), ("pdf", "excl"), ("own", "l"), ("own", "c")) if kind == "bad" else \
+            (("own", "c"), ("own", "l"), ("pdf", "cover"), ("own", "x"), ("pdf", "excl"))
+    for where, k in order:
+        if where == "own" and own_hit[k]:
+            return 0, own_hit[k][:160], f"own-{k}"
+        if where == "pdf" and (h := T.find_all_in_pages(need, body, exclusion_spans, k)):
+            return h[0], ("" if T.garbled(h[1]) else h[1]), k
+    return None
+
+
+def topic_table(d: dict, body: list[str]) -> dict[str, list]:
+    """Where the appendix holds each topic (core/matching/topics.py), for a row the page builds from a question or a fallback, not
+    from a list line (client, 2026-12-29, A1: Harel 515 "חסר במסמך" on the deductible rows though it says "אין השתתפות עצמית"):
+    {topic: [own point / answer sentence, cover page, cover clause, exclusion page, exclusion clause]} ("" / 0 when none; a garbled
+    clause is "" and only its page shows)."""
+    from core.matching import topics as T  # noqa: PLC0415
+    pts, sents = T.own_texts(d)
+    out: dict[str, list] = {}
+    for t, _, _ in T.TOPICS:
+        own = T.own_point(t, pts) or T.own_point(t, sents)
+        c = T.find_in_pages(t, body, exclusion_spans, "cover")
+        x = T.find_in_pages(t, body, exclusion_spans, "excl")
+        if own or c or x:
+            clean = lambda h: "" if not h or T.garbled(h[1]) else h[1]  # noqa: E731
+            out[t] = [(own or "")[:160], c[0] if c else 0, clean(c), x[0] if x else 0, clean(x)]
+    return out
+
+
 def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
     from core.matching.strict_words import WordIndex  # noqa: PLC0415
     from core.pdf_processing.page_text_cache import page_texts  # noqa: PLC0415
@@ -910,7 +966,7 @@ def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
         near[o["f"]].add(o["t"])
         near[o["t"]].add(o["f"])
     for i, d in enumerate(docs):
-        for k in ("ft", "fm", "fo", "fp", "fn"):
+        for k in ("ft", "fm", "fo", "fp", "fn", "fc", "tc"):
             d.pop(k, None)
         path = paths.get(d["id"])
         if not path or not path.exists():
@@ -924,7 +980,8 @@ def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
         deducts = d.get("deducts", True)
         own_segs = {k: _own_segments(d, k) for k in ("good", "bad")}
         pts = lambda e, q: ((e.get("qs") or {}).get(q) or {}).get("pts") or []  # noqa: E731
-        res: dict[str, dict] = {k: {} for k in ("ft", "fm", "fo", "fp", "fn")}
+        res: dict[str, dict] = {k: {} for k in ("ft", "fm", "fo", "fp", "fn", "fc")}
+        own_tagged = _own_tagged(d)
         for group, kind in ((_GOOD_LIST_QS, "good"), (_BAD_LIST_QS, "bad")):
             own = {p for q in group for p in pts(d, q)}
             seen: set[str] = set()
@@ -944,9 +1001,16 @@ def attach_full_text_mentions(data: dict, paths: dict[str, Path]) -> None:
                             continue
                         st, pg = line_status(p, kind, q, idx, full, own_segs[kind], surg)
                         res[st].setdefault(q, {})[p] = pg
+                        if st != "ft":
+                            # the line's topic in the appendix's own profile or PDF (client, 2026-12-29, A1): its own point or clause,
+                            # never "לא מפורט בנספח" / "✗ אין" / "חסר במסמך" (d15 §3 consultations, d15 §8.2.5 fertility, d32 §2.2.3)
+                            hit = topic_clause(p, kind, d, body, own_tagged)
+                            if hit:
+                                res["fc"].setdefault(q, {})[p] = list(hit)
         for k, v in res.items():
             if v:
                 d[k] = {q: dict(sorted(m.items())) for q, m in v.items()}
+        d["tc"] = topic_table(d, body)
     _index_lines(data)
 
 
@@ -955,6 +1019,12 @@ def _index_lines(data: dict) -> None:
     Every appendix is looked up against every other's lines - written out in full the page grew from 8 to 15 MB."""
     table: dict[str, int] = {}
     for d in data["docs"]:
+        if "tc" in d:  # {topic: [own, cover page, clause, exclusion page, clause]} -> the strings as indices (-1: none)
+            ix = lambda t: table.setdefault(t, len(table)) if t else -1  # noqa: E731
+            d["tc"] = {t: [ix(v[0]), v[1], ix(v[2]), v[3], ix(v[4])] for t, v in d["tc"].items()}
+        if "fc" in d:  # {q: {line: [page, clause, src]}} -> {q: {line index: [page, clause index, src]}}
+            d["fc"] = {q: {str(table.setdefault(p, len(table))): [v[0], table.setdefault(v[1], len(table)), v[2]]
+                           for p, v in sorted(m.items())} for q, m in d["fc"].items()}
         for k in ("ft", "fm", "fo", "fp", "fn"):
             if k not in d:
                 continue
@@ -964,6 +1034,10 @@ def _index_lines(data: dict) -> None:
                 out[q] = {str(n): pg for n, pg in sorted(ids.items())} if k in ("ft", "fm") else sorted(ids)
             d[k] = out
     data["lines"] = list(table)
+    from core.matching.topics import FAMILIES, SOFT_TOPICS, topics_js  # noqa: PLC0415
+    data["topics"] = topics_js()
+    data["softTopics"] = sorted(SOFT_TOPICS)
+    data["topicFamilies"] = [sorted(f) for f in FAMILIES]
 
 
 # ---------- global guardrails over the page's texts (client, 2026-12-25: #7 Clal 2670, #40 Phoenix 9629) ----------
@@ -1466,11 +1540,130 @@ def apply_text_guardrails(data: dict, paths: dict[str, Path]) -> dict:
                 o["rs"] = {**o["rs"], "pts": pts1}
                 changed = True
         n["pairs"] += changed
+    n.update(apply_paircard_layer(data))
     for d in docs:
         complete_lists(d, d.get("_text"))
         d.pop("_text", None)
         d.pop("_pages", None)
         d.pop("_surv", None)
+    return n
+
+
+def apply_paircard_layer(data: dict) -> dict:
+    """The pair-card layer by construction (client, 2026-12-29, gate scripts/qa_paircards.py): first-event waiting labels (A2),
+    claims the PDF does not make (A5) and the pages that hold an answer's clause numbers and ₪ figures (A6), on the answers, their
+    short forms, both sides of every pair, its points and its summary. Needs d._text / d._pages (apply_text_guardrails). Idempotent."""
+    from core.matching import paircard_layer as L  # noqa: PLC0415
+    from core.questions.evidence_page import disclosure_pages, toc_pages  # noqa: PLC0415
+    docs = data["docs"]
+    n = {"waiting": 0, "claims": 0, "cites": 0}
+    info = {}
+    for i, d in enumerate(docs):
+        if d.get("_text") is None:
+            continue
+        info[i] = (L.first_waiting(d), L.second_days(d), L.unsupported(d["_text"]))
+    def fix(t, i, point=False):
+        if i not in info or not t:
+            return t
+        first, second, bad = info[i]
+        t1 = L.fix_first_waiting_text(t, first, second)
+        t1 = L.drop_unsupported(t1, bad, point=point)
+        return t1
+    for i, d in enumerate(docs):
+        if i not in info:
+            continue
+        first, second, bad = info[i]
+        pages = d.get("_pages") or []
+        skip = toc_pages(pages) | disclosure_pages(pages)
+        from core.matching.strict_words import WordIndex  # noqa: PLC0415
+        idx = WordIndex(["" if k in toc_pages(pages) else t for k, t in enumerate(pages, 1)], exclusion_spans) if pages else None
+        for q, a in d["qa"].items():
+            if a[1]:
+                new = fix(a[1], i)
+                if new != a[1]:
+                    n["waiting" if L.fix_first_waiting_text(a[1], first, second) != a[1] else "claims"] += 1
+                    a[1] = new
+                    if not new:
+                        a[0] = "NOT_FOUND"
+        for q, sh in list((d.get("qs") or {}).items()):
+            nums = L.fix_first_waiting_nums(sh.get("nums"), first, second)
+            pts = [y for x in sh.get("pts") or [] if (y := fix(x, i, point=True))]
+            if nums != sh.get("nums") or pts != list(sh.get("pts") or []):
+                n["waiting"] += 1
+                d["qs"][q] = {**sh, **({"nums": nums} if nums else {}), "pts": pts}
+                if not nums:
+                    d["qs"][q].pop("nums", None)
+        # the citations after the text and chip fixes: a chip relabeled "אכשרה מקרה שני" is looked up by its final label
+        for q, a in d["qa"].items():
+            if a[1] and len(a) > 3 and isinstance(a[3], int) and pages:
+                extra = list(a[4]) if len(a) > 4 and a[4] else []
+                sh = (d.get("qs") or {}).get(q) or {}
+                money = " ".join(f"{n['v']:,.0f} ₪" for n in sh.get("nums") or [] if n.get("u") == "₪" and isinstance(n.get("v"), (int, float)))
+                add = L.citation_pages(f"{a[1]} {money}", [a[3], *extra], pages, skip)
+                if idx is not None:
+                    # what the cell shows: its short points, its figure chips' labels, its answer sentences
+                    chips = [f"{n['l']}: {n.get('v', '')} {n.get('u', '')}" for n in sh.get("nums") or [] if n.get("l")]
+                    sents = [x for x in re.split(r"(?<=[.;])\s+|\n", a[1]) if len(x) > 8]
+                    # each group the page may show alone (the list row's tail shows only the chips, a short view only the points)
+                    # and its opening statement (a clamped cell shows it first: Clal 1394's term on p.2, its reinstatement on p.4)
+                    # each figure chip on its own (Phoenix 5282 "אכשרה מקרה שני: 180 ימים" is on p.7, its other chips on p.5)
+                    for pieces in (sh.get("pts") or [], chips, sents, sents[:1], *([c] for c in chips)):
+                        add += [x for x in L.piece_pages(pieces, [a[3], *extra, *add], idx, len(pages), skip) if x not in add]
+                if add:
+                    while len(a) < 5:
+                        a.append(None)
+                    a[4] = sorted(set(extra + add))
+                    n["cites"] += 1
+    for o in data["outcomes"]:
+        A, B = o["f"], o["t"]
+        for x in o.get("diffs") or []:
+            for side, sk, i in (("document_a", "as", A), ("document_b", "bs", B)):
+                if i not in info:
+                    continue
+                first, second, _ = info[i]
+                new = fix(x.get(side), i)
+                if new != x.get(side):
+                    x[side] = new
+                    n["waiting"] += 1
+                sh = x.get(sk)
+                if sh:
+                    nums = L.fix_first_waiting_nums(sh.get("nums"), first, second)
+                    pts = [y for p in sh.get("pts") or [] if (y := fix(p, i, point=True))]
+                    if nums != sh.get("nums") or pts != list(sh.get("pts") or []):
+                        x[sk] = {**sh, **({"nums": nums} if nums else {}), "pts": pts}
+        for p in o.get("sp") or []:
+            for side, i in (("a", A), ("b", B)):
+                if p.get(side) and p.get(side) != "=":
+                    new = fix(p[side], i, point=True)
+                    if new != p[side]:
+                        p[side] = new or "—"
+                        n["claims"] += 1
+        # the summary: each claim by the company named nearest before it (both when it names neither)
+        names = {"S": co_name(docs[A]), "O": co_name(docs[B]), "both": _BOTH}
+
+        def sfix(t, point=False):
+            out = []
+            for seg in re.split(r"(?<=[.;\n])", t):
+                for name, rx, _ in L.CLAIMS:
+                    m = rx.search(seg)
+                    if not m:
+                        continue
+                    own = _claim_owner(seg, m.start(), names)
+                    who = [A] if own == "S" else [B] if own == "O" else [A, B]
+                    if any(i in info and any(nm == name for nm, _ in info[i][2]) for i in who):
+                        seg = L.drop_unsupported(seg, [(name, rx)], point=point) or ""
+                out.append(seg)
+            return re.sub(r"\s{2,}", " ", "".join(out)).strip()
+        if o.get("r"):
+            r1 = sfix(o["r"])
+            if r1 != o["r"]:
+                o["r"] = r1
+                n["claims"] += 1
+        if (o.get("rs") or {}).get("pts"):
+            pts1 = [y for x in o["rs"]["pts"] if (y := sfix(x, point=True))]
+            if pts1 != o["rs"]["pts"]:
+                o["rs"] = {**o["rs"], "pts": pts1}
+                n["claims"] += 1
     return n
 
 
