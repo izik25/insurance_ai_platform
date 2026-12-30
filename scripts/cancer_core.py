@@ -11,6 +11,9 @@ clause + PDF page. It is copied to DATA.core[cat].matrix and shown, collapsed, u
 SURGERIES_PROMPT.md (same day) adds docs/surg_core_2026-12-29.json (ניתוחים בישראל, 24 rows, 31 appendices) with an exclusions
 matrix ("kind": "excl", 18 rows): status (מוחרג / מוחרג למעט חריגים / מכוסה כחריג להחרגה / לא נמצא בנספח / מפנה לתנאים הכלליים),
 the clause text verbatim ("c", parts joined by " || ") and clause + page ("ref"). A not-found cell may carry a short note in "c".
+TRANSPLANTS_PROMPT.md (2026-12-30) adds docs/trans_core_2026-12-30.json (השתלות, 29 rows, 12 appendices) with a transplant-type
+matrix ("kind": "transplants", 14 rows): status (מכוסה / מכוסה בתנאים / מוחרג / לא נמצא בנספח; on a disclosure-only appendix
+with "(גילוי נאות בלבד)"), "c" and "ref" as in the exclusions matrix. No colours.
 
 Usage: python scripts/cancer_core.py [page.html]   (also called at the end of export_review_data.py, both paths)
 """
@@ -23,12 +26,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRCS = [ROOT / "docs" / "cancer_core_2026-12-29.json", ROOT / "docs" / "ci_core_2026-12-29.json",
-        ROOT / "docs" / "surg_core_2026-12-29.json"]
+        ROOT / "docs" / "surg_core_2026-12-29.json", ROOT / "docs" / "trans_core_2026-12-30.json"]
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
 _CITE = re.compile(r"\(((?:[^()]|\([^()]*\))*?)עמ' (\d+)(?:–\d+)?\)")
 _STATUS = ("מכוסה", "מכוסה בתוך הגדרה אחרת", "פיצוי חלקי", "לא נמצא בנספח")
 # surgeries exclusions matrix (SURGERIES_PROMPT.md, 2026-12-29): matrix "kind": "excl"
 _EXCL_STATUS = ("מוחרג", "מוחרג למעט חריגים", "מכוסה כחריג להחרגה", "לא נמצא בנספח", "מפנה לתנאים הכלליים")
+# transplants matrix (TRANSPLANTS_PROMPT.md, 2026-12-30): matrix "kind": "transplants"
+_TRANS_STATUS = ("מכוסה", "מכוסה בתנאים", "מוחרג", "לא נמצא בנספח", "מכוסה (גילוי נאות בלבד)", "מכוסה בתנאים (גילוי נאות בלבד)",
+                 "מוחרג (גילוי נאות בלבד)")
 _PAGE = re.compile(r"עמ' (\d+)(?:–(\d+))?")
 
 
@@ -61,8 +67,8 @@ def _check_matrix(mx: dict, docs: set) -> None:
     for i, cells in mx["cells"].items():
         if len(cells) != n:
             raise SystemExit(f"matrix d{i}: {len(cells)} cells, expected {n}")
-        if mx.get("kind") == "excl":
-            _check_excl(i, cells)
+        if mx.get("kind") in ("excl", "transplants"):
+            _check_excl(i, cells, _TRANS_STATUS if mx["kind"] == "transplants" else _EXCL_STATUS)
             continue
         for k, c in enumerate(cells):
             s = c.get("s")
@@ -86,10 +92,10 @@ def _check_matrix(mx: dict, docs: set) -> None:
                 raise SystemExit(f"matrix d{i} row {k + 1}: unknown field")
 
 
-def _check_excl(i: str, cells: list) -> None:
+def _check_excl(i: str, cells: list, allowed: tuple = _EXCL_STATUS) -> None:
     for k, c in enumerate(cells):
         s = c.get("s")
-        if s not in _EXCL_STATUS:
+        if s not in allowed:
             raise SystemExit(f"matrix d{i} row {k + 1}: status {s!r}")
         if set(c) - {"s", "c", "ref"}:
             raise SystemExit(f"matrix d{i} row {k + 1}: unknown field")
