@@ -850,7 +850,7 @@ def check_quote_pages(data: dict, pdf_dir: Path | None) -> list[str]:
     bad = []
     for d in data["docs"]:
         path = pdf_dir / d["pdf"].split("/")[-1]
-        if not path.exists():
+        if not path.exists() or d.get("replacedPdf"):  # old automatic answers of a replaced PDF are hidden (CROSS_FIX_PROMPT.md 2026-12-30)
             continue
         texts = [p.get_text() for p in fitz.open(path)]
         for q, a in d["qa"].items():

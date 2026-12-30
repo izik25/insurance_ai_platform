@@ -184,6 +184,11 @@ def rebuild(data: dict) -> dict:
                 d["tierLabel"] = tags["tier_label"][d["id"]]
             if d["id"] in tags.get("partial", {}):
                 d["partial"] = tags["partial"][d["id"]]
+            # CROSS_FIX_PROMPT.md 2026-12-30: a disclosure-only PDF replaced by the full policy text keeps its id; the page
+            # hides the old automatic profile of it (d.replacedPdf).
+            d.pop("replacedPdf", None)
+            if d["id"] in tags.get("replaced_pdf", {}):
+                d["replacedPdf"] = True
             fp = fps.get(d["id"])
             if fp is None:
                 raise SystemExit(f"no fingerprint for {d['id']}")

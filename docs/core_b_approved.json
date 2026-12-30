@@ -1,0 +1,150 @@
+{
+ "_about": "Approved b (basis) values per core row (0-based row index), CROSS_FIX_PROMPT.md 2026-12-30 rule 9: initialised from the values after the cross fix; a new b goes in here only when no existing basis fits. Checked by scripts/validate_core.py.",
+ "approved": {
+  "health.critical_illness.cancer": {
+   "0": [
+    "monthly12",
+    "sched"
+   ],
+   "1": [
+    "days"
+   ],
+   "3": [
+    "surv-any",
+    "surv-mixed",
+    "surv-same"
+   ],
+   "9": [
+    "age"
+   ],
+   "10": [
+    "50@70",
+    "5pa@65"
+   ]
+  },
+  "health.critical_illness.general": {
+   "0": [
+    "sched",
+    "sched-group",
+    "sched-var"
+   ],
+   "1": [
+    "days"
+   ],
+   "3": [
+    "surv-any",
+    "surv-any-exp",
+    "surv-d26",
+    "surv-d33",
+    "surv-same"
+   ],
+   "11": [
+    "age"
+   ],
+   "12": [
+    "50@70",
+    "5pa@65"
+   ]
+  },
+  "health.surgeries.israel": {
+   "3": [
+    "none",
+    "surg",
+    "surg+alt|no-shaban",
+    "surg+alt|via-insurer",
+    "surg|in-network",
+    "surg|in-network|waived-if-shaban",
+    "surg|no-shaban"
+   ],
+   "11": [
+    "per-surgery:1-before+1-after|in-network-operating-surgeon",
+    "y3|all",
+    "y3|out",
+    "y|1500:all|minus-shaban",
+    "y|1500:out-minus-shaban",
+    "y|1500:out-or-direct",
+    "y|out:site-cap"
+   ],
+   "12": [
+    "days/surgery"
+   ],
+   "16": [
+    "acc-exempt",
+    "no-acc-exception"
+   ],
+   "17": [
+    "d:cesarean",
+    "m:cesarean-abortion",
+    "m:preg-birth"
+   ]
+  },
+  "health.transplants": {
+   "4": [
+    "ils-2000|lifetime",
+    "ils-d2|overall",
+    "ils-modern|out-of-network",
+    "usd-excess|over250k"
+   ],
+   "6": [
+    "ils-modern|out-of-network"
+   ],
+   "7": [
+    "ils-d2|overall",
+    "ils-modern|out-of-network"
+   ],
+   "8": [
+    "ils-2000|lifetime",
+    "ils-modern|out-of-network"
+   ],
+   "9": [
+    "days|pre+post"
+   ],
+   "12": [
+    "ils-2000|day-pair-capped",
+    "ils-d2|day-adult-60+120",
+    "ils-modern|day-adult-unlim"
+   ],
+   "13": [
+    "ils-2000|air",
+    "ils-d2|air-fixed",
+    "ils-modern|air-coord-full"
+   ],
+   "14": [
+    "ils-d2|eval-2exams",
+    "ils-modern|eval"
+   ],
+   "15": [
+    "ils-modern|marrow-search"
+   ],
+   "16": [
+    "ils-modern|related-tx"
+   ],
+   "17": [
+    "ils-2000|followup",
+    "ils-d2|followup-6m",
+    "ils-modern|followup-12m"
+   ],
+   "18": [
+    "ils-2000|expert-il",
+    "ils-d2|expert-il",
+    "ils-modern|expert-il"
+   ],
+   "20": [
+    "ils-d2|cand-lumpsum",
+    "ils-modern|cand-monthly-9m"
+   ],
+   "21": [
+    "ils-2000|recov-24m-incap",
+    "ils-modern|recov-24m"
+   ],
+   "22": [
+    "ils-d2|lumpsum-il+abroad",
+    "ils-modern|lumpsum-abroad"
+   ],
+   "23": [
+    "acc-exempt",
+    "no-acc-exception"
+   ]
+  }
+ }
+}

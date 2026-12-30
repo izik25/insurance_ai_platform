@@ -193,6 +193,10 @@ PAIRS: list[dict] = []  # DATA.outcomes
 
 
 def pdf_of(docs, i: int, pdf_dir: Path) -> Pdf | None:
+    # CROSS_FIX_PROMPT.md 2026-12-30: a doc whose disclosure PDF was replaced by the full text (d.replacedPdf) no longer shows its old
+    # automatic answers (profile / summary hidden); they were extracted from the old PDF, so they are not grounded against the new one.
+    if docs[i].get("replacedPdf"):
+        return None
     if i not in _PDFS:
         path = pdf_dir / Path(docs[i]["pdf"]).name
         _PDFS[i] = Pdf(path) if path.exists() else None
@@ -754,6 +758,13 @@ def check9(r, docs, pdf_dir) -> list[tuple[int, str]]:
     toc = {}
     lines = LINES
     for i, d in enumerate(docs):
+        if d.get("replacedPdf"):  # the full-text PDF is there and d.pg is its page count; its old answers are hidden (see pdf_of)
+            path = pdf_dir / Path(d["pdf"]).name
+            if not path.exists():
+                out.append((i, f"{d['co']} {d['num']}: PDF {d['pdf']} missing"))
+            elif d.get("pg") != Pdf(path).n:
+                out.append((i, f"{d['co']} {d['num']}: d.pg {d.get('pg')} but the PDF has {Pdf(path).n} pages"))
+            continue
         pdf = pdf_of(docs, i, pdf_dir)
         if not pdf:
             out.append((i, f"{d['co']} {d['num']}: PDF {d['pdf']} missing"))

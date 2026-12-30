@@ -1,0 +1,108 @@
+"""Build gate for the core-row tables (DATA.core), CROSS_FIX_PROMPT.md 2026-12-30, rules in docs/core_rules.md.
+
+Fails (SystemExit) when, in any core category:
+  1. a doc's cells are not one per row, or a matrix column is not one per matrix row;
+  2. a page doc of the category has no cells (or cells belong to a doc that is not in the category);
+  3. a cell's b is not in the approved list for its row (docs/core_b_approved.json; a new b is added there by hand only when
+     no existing basis fits - rule 9);
+  4. an ils cell's doc has no key in core.idx, or an idx is neither null nor YYYY-MM;
+  5. an "עמ' N" reference (a range end too) is outside 1..d.pg - in cells and in the matrix (ref / w / r / c).
+Called by scripts/cancer_core.py after every apply (both export paths). Standalone: python scripts/validate_core.py [page.html]
+--init writes the approved list from the current values (done once, 2026-12-30, after the fix).
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+APPROVED = ROOT / "docs" / "core_b_approved.json"
+_DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
+_PAGE = re.compile(r"עמ' (\d+)(?:\s*[–-]\s*(\d+))?")
+_IDX = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
+
+
+def _bs(data: dict) -> dict:
+    out: dict = {}
+    for cat, core in data["core"].items():
+        for cells in core["cells"].values():
+            for k, c in enumerate(cells):
+                if c.get("b") is not None:
+                    out.setdefault(cat, {}).setdefault(str(k), set()).add(c["b"])
+    return {cat: {k: sorted(v) for k, v in sorted(rows.items(), key=lambda x: int(x[0]))} for cat, rows in out.items()}
+
+
+def validate(data: dict) -> list[str]:
+    errs: list[str] = []
+    approved = json.loads(APPROVED.read_text(encoding="utf-8"))["approved"]
+    docs = {str(d["i"]): d for d in data["docs"]}
+    for cat, core in data.get("core", {}).items():
+        n = len(core["rows"])
+        want = {i for i, d in docs.items() if d.get("cat") == cat}
+        have = set(core["cells"])
+        for i in sorted(want - have, key=int):
+            errs.append(f"{cat}: d{i} has no core cells")
+        for i in sorted(have - want, key=int):
+            errs.append(f"{cat}: cells for d{i}, which is not a {cat} doc")
+        idx = core.get("idx", {})
+        for i, v in idx.items():
+            if v is not None and not (isinstance(v, str) and _IDX.fullmatch(v)):
+                errs.append(f"{cat}: idx d{i} = {v!r}, not null / YYYY-MM")
+        ok_b = approved.get(cat, {})
+        for i, cells in core["cells"].items():
+            pg = (docs.get(i) or {}).get("pg")
+            if len(cells) != n:
+                errs.append(f"{cat} d{i}: {len(cells)} cells, {n} rows")
+            for k, c in enumerate(cells):
+                if c.get("b") is not None and c["b"] not in ok_b.get(str(k), []):
+                    errs.append(f"{cat} d{i} row {k + 1}: b {c['b']!r} not in the approved list")
+                if c.get("ils") and i not in idx:
+                    errs.append(f"{cat} d{i} row {k + 1}: ils cell, but d{i} has no key in core.idx")
+                errs += _pages(f"{cat} d{i} row {k + 1}", " ".join(c.get("p", [])), pg)
+        mx = core.get("matrix")
+        if mx:
+            nm = len(mx["rows"])
+            for i, cells in mx["cells"].items():
+                pg = (docs.get(i) or {}).get("pg")
+                if len(cells) != nm:
+                    errs.append(f"{cat} matrix d{i}: {len(cells)} cells, {nm} rows")
+                for k, c in enumerate(cells):
+                    text = " ".join(str(c.get(f, "")) for f in ("ref", "w", "r", "c"))
+                    errs += _pages(f"{cat} matrix d{i} row {k + 1}", text, pg)
+    return errs
+
+
+def _pages(where: str, text: str, pg) -> list[str]:
+    out = []
+    for a, b in _PAGE.findall(text):
+        for x in filter(None, (a, b)):
+            if not pg or not 1 <= int(x) <= pg:
+                out.append(f"{where}: page {x} outside 1..{pg}")
+    return out
+
+
+def check(data: dict) -> None:
+    errs = validate(data)
+    if errs:
+        raise SystemExit("validate_core: " + str(len(errs)) + " error(s)\n  " + "\n  ".join(errs[:60]))
+
+
+def main() -> None:
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    page = Path(args[0]) if args else ROOT / "frontend" / "public" / "review.html"
+    data = json.loads(_DATA_LINE.search(page.read_text(encoding="utf-8")).group(1))
+    if "--init" in sys.argv:
+        APPROVED.write_text(json.dumps({
+            "_about": "Approved b (basis) values per core row (0-based row index), CROSS_FIX_PROMPT.md 2026-12-30 rule 9: initialised from"
+                      " the values after the cross fix; a new b goes in here only when no existing basis fits. Checked by"
+                      " scripts/validate_core.py.",
+            "approved": _bs(data)}, ensure_ascii=False, indent=1), encoding="utf-8")
+        print("approved list written:", APPROVED)
+    check(data)
+    print("validate_core: OK", {cat: len(c["cells"]) for cat, c in data["core"].items()})
+
+
+if __name__ == "__main__":
+    main()

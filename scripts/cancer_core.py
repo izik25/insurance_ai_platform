@@ -16,6 +16,10 @@ matrix ("kind": "transplants", 14 rows): status (מכוסה / מכוסה בתנ�
 with "(גילוי נאות בלבד)"), "c" and "ref" as in the exclusions matrix. No colours.
 MORTGAGE_PROMPT.md (2026-12-30) adds docs/mort_core_2026-12-30.json (ביטוח חיים למשכנתא, 31 text rows, 16 appendices): no
 numeric rows, no n/b, no matrix; the page shows CORE_NOTE_MORT (no green) for this category.
+CROSS_FIX_PROMPT.md (2026-12-30): a source may carry "idx" (doc -> publication month YYYY-MM of its base index, or null), copied to
+DATA.core[cat].idx; a cell may carry "ils": true (its n is a fixed ILS sum). A summary-only paragraph cites
+"(מופיע בתמצית/גילוי נאות בלבד, עמ' N — לא בגוף הנספח)". Docs whose PDF was replaced by the full text (review_doc_tags.json
+"replaced_pdf") get their name / pg / replacedPdf here too, and every apply ends with scripts/validate_core.py (fails the build).
 
 Usage: python scripts/cancer_core.py [page.html]   (also called at the end of export_review_data.py, both paths)
 """
@@ -31,7 +35,7 @@ SRCS = [ROOT / "docs" / "cancer_core_2026-12-29.json", ROOT / "docs" / "ci_core_
         ROOT / "docs" / "surg_core_2026-12-29.json", ROOT / "docs" / "trans_core_2026-12-30.json",
         ROOT / "docs" / "mort_core_2026-12-30.json"]
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
-_CITE = re.compile(r"\(((?:[^()]|\([^()]*\))*?)עמ' (\d+)(?:–\d+)?\)")
+_CITE = re.compile(r"\(((?:[^()]|\([^()]*\))*?)עמ' (\d+)(?:–\d+)?(?: — [^()]*)?\)")
 _STATUS = ("מכוסה", "מכוסה בתוך הגדרה אחרת", "פיצוי חלקי", "לא נמצא בנספח")
 # surgeries exclusions matrix (SURGERIES_PROMPT.md, 2026-12-29): matrix "kind": "excl"
 _EXCL_STATUS = ("מוחרג", "מוחרג למעט חריגים", "מכוסה כחריג להחרגה", "לא נמצא בנספח", "מפנה לתנאים הכלליים")
@@ -58,6 +62,8 @@ def load(path: Path) -> dict:
                 raise SystemExit(f"d{i} row {k + 1}: nf cell must start with 'לא נמצא בנספח'")
             if ("n" in c) != ("b" in c) or ("n" in c and not src["rows"][k].get("num")):
                 raise SystemExit(f"d{i} row {k + 1}: n / b only together and only on a numeric row")
+            if c.get("ils") and "n" not in c:
+                raise SystemExit(f"d{i} row {k + 1}: ils only on a cell with n")
     if "matrix" in src:
         _check_matrix(src["matrix"], set(src["cells"]))
     return src
@@ -111,7 +117,23 @@ def _check_excl(i: str, cells: list, allowed: tuple = _EXCL_STATUS) -> None:
 
 
 def apply(data: dict) -> list:
-    return [_apply_one(data, load(path)) for path in SRCS]
+    _replaced(data)
+    out = [_apply_one(data, load(path)) for path in SRCS]
+    from validate_core import check  # noqa: PLC0415 - same scripts/ folder
+    check(data)
+    return out
+
+
+def _replaced(data: dict) -> None:
+    """Docs whose disclosure-only PDF was replaced by the full policy text (CROSS_FIX_PROMPT.md 2026-12-30): name / pg from
+    docs/review_doc_tags.json "replaced_pdf", d.replacedPdf, no d.partial - the same values export_review_data.rebuild sets."""
+    tags = json.loads((ROOT / "docs" / "review_doc_tags.json").read_text(encoding="utf-8"))
+    rep = tags.get("replaced_pdf", {})
+    for d in data["docs"]:
+        if d["id"] in rep:
+            d["name"], d["pg"], d["replacedPdf"] = rep[d["id"]]["name"], rep[d["id"]]["pg"], True
+            if d["id"] not in tags.get("partial", {}):
+                d.pop("partial", None)
 
 
 def _apply_one(data: dict, src: dict) -> dict:
@@ -124,6 +146,8 @@ def _apply_one(data: dict, src: dict) -> dict:
                         if pg.get(i) and int(x) > pg[i]:
                             raise SystemExit(f"d{i} row {k + 1}: page {x} > {pg[i]} pages")
     core = {"rows": src["rows"], "cells": src["cells"]}
+    if "idx" in src:
+        core["idx"] = src["idx"]
     out = {"cat": src["cat"], "docs": len(src["cells"]), "rows": len(src["rows"])}
     if "matrix" in src:
         for i, cells in src["matrix"]["cells"].items():

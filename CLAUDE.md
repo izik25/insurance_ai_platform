@@ -239,6 +239,15 @@ Rules 6–8 and the extension of rule 1 are in the "כללי פסיקה (לקו�
 9–11 in the "כללי פסיקה (לקוח, 26.12.2026, #21)" block; rules 12–14 in the "כללי פסיקה (לקוח, 27.12.2026, #47)" block.
 Manual DB fixes keep extra cited pages in `raw_response.pages`; the page shows them as additional page links.
 
+## Core-row tables (DATA.core)
+
+The 9 rules for the hand-written core rows and matrices (client, CROSS_FIX_PROMPT.md 2026-12-30) are in `docs/core_rules.md`:
+one fix checked across all docs, full text only (summary-only = `d.partial`), every cell from its own PDF with clause + page,
+uniform policy only when stated, track-transfer direction, age limits, the "הצמדה ומדד בסיס" row with `core.idx` / `ils`,
+summary-only notices, new b values only through `docs/core_b_approved.json`. `scripts/validate_core.py` enforces the
+structural part and runs at the end of every `scripts/cancer_core.py` apply (a failure stops the build). Tests:
+`tests/scripts/test_validate_core.py`, `node tests/js/core_cmp.test.mjs`.
+
 ## Before deploying the review page (and before every new batch)
 
 All must pass:
@@ -257,6 +266,7 @@ All must pass:
 - `$PY scripts/qa_paircards.py` → `PAIR CARDS PASS` (A1–A6 and the named cases at 0 on all 411 views; about 10 minutes, `--from-dump`
   re-checks a saved render of `qa_all_48.py --dump` / its own `--dump`). The pair-card gate of rule 22.
 - `$PY scripts/check_pair_consistency.py frontend/public/review.html` → `{} pairs: 0`.
+- `$PY scripts/validate_core.py` → `validate_core: OK` and `node tests/js/core_cmp.test.mjs` (docs/core_rules.md).
 - `$PY -m pytest -q`.
 
 Then push all three repos together: this repo (branch `review-page`), `polydata-review` (main) and the parent `POLY DATA` (main).
