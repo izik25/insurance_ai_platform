@@ -54,3 +54,38 @@ def test_each_rule_fails(data, break_it, needle):
     break_it(bad)
     errs = validate_core.validate(bad)
     assert any(needle in e for e in errs), errs
+
+
+# GT_PROMPT.md (2026-12-30): DATA.gt and the cells' g
+@pytest.fixture
+def gt_data(data, tmp_path, monkeypatch):
+    (tmp_path / "pdf" / "gt").mkdir(parents=True)
+    (tmp_path / "pdf" / "gt" / "f1.pdf").write_bytes(b"%PDF-1.4")
+    monkeypatch.setattr(validate_core, "SITE", tmp_path)
+    d = copy.deepcopy(data)
+    d["gt"] = {"files": {"f1": {"title": "t", "edition": "", "pdf": "pdf/gt/f1.pdf", "pg": 5,
+                                "t": {"renewal": ["\"q\" (§5 עמ' 4–5)"]}}},
+               "docs": {"1": {"gt": "f1"}, "2": {"missing": "לא אותרו"}}}
+    d["core"][CAT]["cells"]["1"][0] = {"p": [], "g": ["renewal"]}
+    return d
+
+
+def test_gt_clean_passes(gt_data):
+    assert validate_core.validate(gt_data) == []
+
+
+@pytest.mark.parametrize(("break_it", "needle"), [
+    (lambda d: d["core"][CAT]["cells"]["2"].__setitem__(0, {"p": ["x (§1 עמ' 2)"], "g": ["renewal"]}), "has no gt"),
+    (lambda d: d["gt"]["docs"]["1"].update(gt="nope"), "not in DATA.gt.files"),
+    (lambda d: d["core"][CAT]["cells"]["1"][0].update(g=["indexation"]), "missing or empty"),
+    (lambda d: d["gt"]["files"]["f1"]["t"].update(renewal=[]), "missing or empty"),
+    (lambda d: d["core"][CAT]["cells"]["1"][0].pop("g"), "empty p and no g"),
+    (lambda d: d["core"][CAT]["cells"]["1"][0].update(k="nf"), "g together with k"),
+    (lambda d: d["gt"]["files"]["f1"]["t"]["renewal"].append("\"r\" (§6 עמ' 6)"), "page 6 outside 1..5"),
+    (lambda d: d["gt"]["files"]["f1"].update(pdf="pdf/gt/none.pdf"), "missing in"),
+])
+def test_each_gt_rule_fails(gt_data, break_it, needle):
+    bad = copy.deepcopy(gt_data)
+    break_it(bad)
+    errs = validate_core.validate(bad)
+    assert any(needle in e for e in errs), errs

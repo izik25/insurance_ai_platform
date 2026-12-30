@@ -6,7 +6,10 @@ Fails (SystemExit) when, in any core category:
   3. a cell's b is not in the approved list for its row (docs/core_b_approved.json; a new b is added there by hand only when
      no existing basis fits - rule 9);
   4. an ils cell's doc has no key in core.idx, or an idx is neither null nor YYYY-MM;
-  5. an "עמ' N" reference (a range end too) is outside 1..d.pg - in cells and in the matrix (ref / w / r / c).
+  5. an "עמ' N" reference (a range end too) is outside 1..d.pg - in cells and in the matrix (ref / w / r / c);
+  6. (GT_PROMPT.md 2026-12-30, DATA.gt) a cell has g but its doc has no gt, a doc's gt is not in DATA.gt.files, or a g topic is
+     missing or empty in that file's t; a cell has an empty p and no g, or g together with k "nf" / "gt"; an "עמ' N" in a General
+     Terms quote is outside 1..pg of its file; or a General Terms PDF is missing in the site output (SITE / its pdf path).
 Called by scripts/cancer_core.py after every apply (both export paths). Standalone: python scripts/validate_core.py [page.html]
 --init writes the approved list from the current values (done once, 2026-12-30, after the fix).
 """
@@ -22,6 +25,7 @@ APPROVED = ROOT / "docs" / "core_b_approved.json"
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
 _PAGE = re.compile(r"עמ' (\d+)(?:\s*[–-]\s*(\d+))?")
 _IDX = re.compile(r"\d{4}-(0[1-9]|1[0-2])")
+SITE = ROOT.parent.parent / "polydata-review"  # the deployed site folder: index.html, pdf/dN.pdf, pdf/gt/<id>.pdf
 
 
 def _bs(data: dict) -> dict:
@@ -38,6 +42,8 @@ def validate(data: dict) -> list[str]:
     errs: list[str] = []
     approved = json.loads(APPROVED.read_text(encoding="utf-8"))["approved"]
     docs = {str(d["i"]): d for d in data["docs"]}
+    gt = data.get("gt") or {"files": {}, "docs": {}}
+    errs += _gt_files(gt)
     for cat, core in data.get("core", {}).items():
         n = len(core["rows"])
         want = {i for i, d in docs.items() if d.get("cat") == cat}
@@ -61,6 +67,7 @@ def validate(data: dict) -> list[str]:
                 if c.get("ils") and i not in idx:
                     errs.append(f"{cat} d{i} row {k + 1}: ils cell, but d{i} has no key in core.idx")
                 errs += _pages(f"{cat} d{i} row {k + 1}", " ".join(c.get("p", [])), pg)
+                errs += _gt_cell(f"{cat} d{i} row {k + 1}", c, gt, i)
         mx = core.get("matrix")
         if mx:
             nm = len(mx["rows"])
@@ -72,6 +79,40 @@ def validate(data: dict) -> list[str]:
                     text = " ".join(str(c.get(f, "")) for f in ("ref", "w", "r", "c"))
                     errs += _pages(f"{cat} matrix d{i} row {k + 1}", text, pg)
     return errs
+
+
+def _gt_files(gt: dict) -> list[str]:
+    out = []
+    for gid, f in gt["files"].items():
+        for topic, quotes in f.get("t", {}).items():
+            for q in quotes:
+                out += _pages(f"gt {gid} {topic}", q, f.get("pg"))
+        if not (SITE / f.get("pdf", "")).is_file():
+            out.append(f"gt {gid}: PDF {f.get('pdf')} missing in {SITE}")
+    for i, d in gt["docs"].items():
+        if "gt" in d and d["gt"] not in gt["files"]:
+            out.append(f"gt docs d{i}: {d['gt']!r} is not in DATA.gt.files")
+    return out
+
+
+def _gt_cell(where: str, c: dict, gt: dict, i: str) -> list[str]:
+    g = c.get("g")
+    if not any(x.strip() for x in c.get("p", [])) and not g:
+        return [f"{where}: empty p and no g"]
+    if not g:
+        return []
+    out = []
+    if c.get("k") in ("nf", "gt"):
+        out.append(f"{where}: g together with k {c['k']!r}")
+    fid = (gt["docs"].get(i) or {}).get("gt")
+    f = gt["files"].get(fid) if fid else None
+    if not fid:
+        out.append(f"{where}: g, but d{i} has no gt in DATA.gt.docs")
+    elif f is None:
+        out.append(f"{where}: gt {fid!r} is not in DATA.gt.files")
+    else:
+        out += [f"{where}: topic {t!r} missing or empty in gt {fid}" for t in g if not f.get("t", {}).get(t)]
+    return out
 
 
 def _pages(where: str, text: str, pg) -> list[str]:

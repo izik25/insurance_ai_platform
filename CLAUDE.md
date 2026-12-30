@@ -247,6 +247,9 @@ uniform policy only when stated, track-transfer direction, age limits, the "הצ
 summary-only notices, new b values only through `docs/core_b_approved.json`. `scripts/validate_core.py` enforces the
 structural part and runs at the end of every `scripts/cancer_core.py` apply (a failure stops the build). Tests:
 `tests/scripts/test_validate_core.py`, `node tests/js/core_cmp.test.mjs`.
+General Terms (client, GT_PROMPT.md 2026-12-30, rules 10–15 of `docs/core_rules.md`): `docs/gt_2026-12-30.json` → `DATA.gt`
+(12 files served at `polydata-review/pdf/gt/<id>.pdf`, which appendix each applies to, `note` / `missing`); a cell's `g` lists the
+topics whose quotes the page shows under "מתוך התנאים הכלליים" (`gtBlock`, `gtHead`). `p` stays the appendix's own text only.
 
 ## Before deploying the review page (and before every new batch)
 

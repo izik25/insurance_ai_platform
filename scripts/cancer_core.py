@@ -20,6 +20,9 @@ CROSS_FIX_PROMPT.md (2026-12-30): a source may carry "idx" (doc -> publication m
 DATA.core[cat].idx; a cell may carry "ils": true (its n is a fixed ILS sum). A summary-only paragraph cites
 "(מופיע בתמצית/גילוי נאות בלבד, עמ' N — לא בגוף הנספח)". Docs whose PDF was replaced by the full text (review_doc_tags.json
 "replaced_pdf") get their name / pg / replacedPdf here too, and every apply ends with scripts/validate_core.py (fails the build).
+GT_PROMPT.md (2026-12-30): docs/gt_2026-12-30.json (the General Terms files and which appendix they apply to) is copied to
+DATA.gt = {files: {id: {title, edition, pdf, pg, t}}, docs: {d.i: {gt | note | missing}}}; a cell's "g" (topics of t) carries the
+General Terms quotes the page shows under "מתוך התנאים הכלליים" (its p stays the appendix's own text, possibly empty).
 
 Usage: python scripts/cancer_core.py [page.html]   (also called at the end of export_review_data.py, both paths)
 """
@@ -34,6 +37,8 @@ ROOT = Path(__file__).resolve().parent.parent
 SRCS = [ROOT / "docs" / "cancer_core_2026-12-29.json", ROOT / "docs" / "ci_core_2026-12-29.json",
         ROOT / "docs" / "surg_core_2026-12-29.json", ROOT / "docs" / "trans_core_2026-12-30.json",
         ROOT / "docs" / "mort_core_2026-12-30.json"]
+GT_SRC = ROOT / "docs" / "gt_2026-12-30.json"
+_GT_FIELDS = ("title", "edition", "pdf", "pg", "t")
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
 _CITE = re.compile(r"\(((?:[^()]|\([^()]*\))*?)עמ' (\d+)(?:–\d+)?(?: — [^()]*)?\)")
 _STATUS = ("מכוסה", "מכוסה בתוך הגדרה אחרת", "פיצוי חלקי", "לא נמצא בנספח")
@@ -54,7 +59,7 @@ def load(path: Path) -> dict:
         for k, c in enumerate(cells):
             text = " ".join(c["p"])
             kind = c.get("k", "val")
-            if kind == "val" and not _CITE.search(text):
+            if kind == "val" and not c.get("g") and not _CITE.search(text):
                 raise SystemExit(f"d{i} row {k + 1}: a value with no clause / page citation")
             if kind == "gt" and not text.startswith("מפנה לתנאים הכלליים"):
                 raise SystemExit(f"d{i} row {k + 1}: gt cell must start with 'מפנה לתנאים הכלליים'")
@@ -119,9 +124,16 @@ def _check_excl(i: str, cells: list, allowed: tuple = _EXCL_STATUS) -> None:
 def apply(data: dict) -> list:
     _replaced(data)
     out = [_apply_one(data, load(path)) for path in SRCS]
+    _gt(data)
     from validate_core import check  # noqa: PLC0415 - same scripts/ folder
     check(data)
     return out
+
+
+def _gt(data: dict) -> None:
+    """DATA.gt from docs/gt_2026-12-30.json (GT_PROMPT.md): files with title / edition / pdf / pg / t only, and docs as given."""
+    src = json.loads(GT_SRC.read_text(encoding="utf-8"))
+    data["gt"] = {"files": {k: {f: v[f] for f in _GT_FIELDS} for k, v in src["gt"].items()}, "docs": src["docs"]}
 
 
 def _replaced(data: dict) -> None:
