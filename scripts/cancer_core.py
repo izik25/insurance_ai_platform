@@ -14,6 +14,8 @@ the clause text verbatim ("c", parts joined by " || ") and clause + page ("ref")
 TRANSPLANTS_PROMPT.md (2026-12-30) adds docs/trans_core_2026-12-30.json (השתלות, 29 rows, 12 appendices) with a transplant-type
 matrix ("kind": "transplants", 14 rows): status (מכוסה / מכוסה בתנאים / מוחרג / לא נמצא בנספח; on a disclosure-only appendix
 with "(גילוי נאות בלבד)"), "c" and "ref" as in the exclusions matrix. No colours.
+MORTGAGE_PROMPT.md (2026-12-30) adds docs/mort_core_2026-12-30.json (ביטוח חיים למשכנתא, 31 text rows, 16 appendices): no
+numeric rows, no n/b, no matrix; the page shows CORE_NOTE_MORT (no green) for this category.
 
 Usage: python scripts/cancer_core.py [page.html]   (also called at the end of export_review_data.py, both paths)
 """
@@ -26,7 +28,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRCS = [ROOT / "docs" / "cancer_core_2026-12-29.json", ROOT / "docs" / "ci_core_2026-12-29.json",
-        ROOT / "docs" / "surg_core_2026-12-29.json", ROOT / "docs" / "trans_core_2026-12-30.json"]
+        ROOT / "docs" / "surg_core_2026-12-29.json", ROOT / "docs" / "trans_core_2026-12-30.json",
+        ROOT / "docs" / "mort_core_2026-12-30.json"]
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
 _CITE = re.compile(r"\(((?:[^()]|\([^()]*\))*?)עמ' (\d+)(?:–\d+)?\)")
 _STATUS = ("מכוסה", "מכוסה בתוך הגדרה אחרת", "פיצוי חלקי", "לא נמצא בנספח")
