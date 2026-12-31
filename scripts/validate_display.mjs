@@ -141,11 +141,15 @@ const IN_PAGE = String(() => {
   const docOf = i => docs.find(d => d.i === i);
   const offered = d => Object.keys(COS).filter(id => id !== d.coId && findOutcome(d, id));
   const visible = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden";
-  const mainTable = () => document.querySelector("#compare .core-panel table.core-cmp:not(.core-mx)");
+  // TOP_PROMPT.md 2026-12-31: the full table now sits in the collapsed "פירוט מלא" (opened by openFull before these checks); the head of
+  // the comparison (topTable) and "הבדלים נוספים" are checked by scripts/validate_top.mjs
+  const mainTable = () => document.querySelector("#compare details.full-detail > .fd-body > .core-scroll > table.core-cmp");
+  const topTable = () => document.querySelector("#compare .core-panel table.core-cmp");
+  const openFull = async () => { const fd = document.querySelector("#compare details.full-detail"); if (fd) { fd.open = true; await frames(2); } };
   // default render of every core-cmp table on the page (main, matrices, pair cards)
   function checkDefault(tag) {
     const bad = [];
-    document.querySelectorAll("#compare .core-main-rows, #compare .mx-main-rows, #compare .core-profile-rows").forEach(tb => {
+    document.querySelectorAll("#compare .core-main-rows, #compare .mx-main-rows, #compare .core-profile-rows, #compare .key-rows, #compare .diff-rows").forEach(tb => {
       if (tb.querySelector(".cp, .gt-block, .mr, .src-inline-row")) bad.push(`${tag}: source content in ${tb.className} before any tap`);
     });
     document.querySelectorAll("#compare table.core-cmp").forEach(t => {
@@ -175,19 +179,19 @@ const IN_PAGE = String(() => {
     });
     return bad;
   }
-  window.__vd = { frames, norm, NF, docOf, offered, visible, mainTable, checkDefault };
+  window.__vd = { frames, norm, NF, docOf, offered, visible, mainTable, topTable, openFull, checkDefault };
 });
 
 // one doc, one width: default render, columns, taps, row button, phone layout and floating heads, matrices, PDF links
 async function checkDoc(pg, i, width, pdfLinks) {
   const mob = width <= 600, tag = `d${i} @${width}`;
   const r = await pg.ev(`(async () => {
-    const { frames, norm, NF, docOf, offered, visible, mainTable, checkDefault } = window.__vd;
+    const { frames, norm, NF, docOf, offered, visible, mainTable, topTable, openFull, checkDefault } = window.__vd;
     const out = { bad: [], info: {} }, bad = out.bad, T = ${JSON.stringify(tag)}, mob = ${mob};
     const d = docOf(${i}); if (!d) return { bad: [T + ": no such doc"] };
     const core = coreFor(d); if (!core) return { bad: [T + ": no core rows"] };
     const cos = offered(d);
-    showCompare(d, cos); await frames(3);
+    showCompare(d, cos); await frames(3); await openFull();
     bad.push(...checkDefault(T + " all"));
     const t = mainTable(), ctx = t._ctx;
     out.info.cols = ctx.ds.length - 1; out.info.offered = cos.length;
@@ -198,7 +202,7 @@ async function checkDoc(pg, i, width, pdfLinks) {
     if (noRes.length && !miss) bad.push(T + ": missing line absent"); if (!noRes.length && miss) bad.push(T + ": missing line with nobody missing");
     if (ctx.ds.slice(1).some(x => !x)) bad.push(T + ": null column");
     // the very same with every company of the site chosen, the own one too
-    showCompare(d, Object.keys(COS)); await frames(2);
+    showCompare(d, Object.keys(COS)); await frames(2); await openFull();
     bad.push(...checkDefault(T + " every-co"));
     { const t2 = mainTable(), m2 = t2.querySelector(".core-missing"), want = Object.keys(COS).filter(c => c !== d.coId && !findOutcome(d, c)).map(c => COS[c]);
       const got = m2 ? m2.textContent.replace(/^אין מוצר מקביל: /, "").split(", ") : [];
@@ -206,14 +210,17 @@ async function checkDoc(pg, i, width, pdfLinks) {
       if (t2._ctx.ds.slice(1).some(x => x.coId === d.coId)) bad.push(T + ": own company got a column");
       if (m2 && getComputedStyle(m2.querySelector(".cm-t")).color !== getComputedStyle(document.body).getPropertyValue("--muted") && getComputedStyle(m2.querySelector(".cm-t")).color === getComputedStyle(t2.querySelector("td.core-tap")).color) bad.push(T + ": missing line not muted"); }
     showCompare(d, cos); await frames(3);
+    const TT = topTable();  // the head of the comparison, before "פירוט מלא" opens
+    if (mob && (!TT || TT.tHead.getBoundingClientRect().top > innerHeight - 60)) bad.push(T + ": head of the comparison below the first screen");
+    await openFull();
     const T2 = mainTable(), C2 = T2._ctx;
-    // legend, docs-meta, matrix closed, pairwise closed
-    const panel = T2.closest(".core-panel");
+    // legend (head of the comparison), docs-meta and matrix (in "פירוט מלא"), pairwise closed
+    const panel = document.querySelector("#compare .core-panel"), full = T2.closest(".fd-body");
     if (!panel.querySelector(".core-hint") || norm(panel.querySelector(".core-hint > span").textContent) !== "לחיצה על תא פותחת את הציטוט המלא, הסעיף, העמוד והתנאים הכלליים.") bad.push(T + ": hint line");
     const lg = panel.querySelector("details.core-legend"); if (!lg || lg.open || lg.querySelector("summary").textContent !== "מקרא" || !lg.querySelector("p.muted").textContent.length) bad.push(T + ": legend");
-    if (!panel.querySelector("details.docs-meta") || panel.querySelector("details.docs-meta").open) bad.push(T + ": docs-meta");
+    if (!full.querySelector("details.docs-meta") || full.querySelector("details.docs-meta").open) bad.push(T + ": docs-meta");
     const pw = document.querySelector("#compare details.pairwise-box"); if (!pw || pw.open || !/^השוואה זוגית וסימוני QA לפי חברה \\(\\d+\\)$/.test(pw.querySelector("summary").textContent)) bad.push(T + ": pairwise box");
-    const mxb = panel.querySelector("details.mx-box");
+    const mxb = full.querySelector("details.mx-box");
     if (core.matrix) {
       if (!mxb || mxb.open) bad.push(T + ": matrix must be present and closed");
       const name = core.matrix.kind === "excl" ? "מטריצת חריגים" : core.matrix.kind === "transplants" ? "מטריצת סוגי השתלה" : "מטריצת מחלות";
@@ -233,8 +240,7 @@ async function checkDoc(pg, i, width, pdfLinks) {
     const sc = T2.closest(".core-scroll");
     if (!mob && cos.length >= 8 && sc.scrollWidth > sc.clientWidth + 1) bad.push(T + ": all columns do not fit at 1440 (" + sc.scrollWidth + " > " + sc.clientWidth + ")");
     if (!mob) { const st = getComputedStyle(T2.tHead.rows[0].cells[1]); if (st.position !== "sticky") bad.push(T + ": desktop thead not sticky"); if (getComputedStyle(sc).maxHeight === "none") bad.push(T + ": desktop scroller without max-height"); }
-    // above the fold on a phone
-    if (mob && T2.tHead.getBoundingClientRect().top > innerHeight - 60) bad.push(T + ": table head below the first screen (" + Math.round(T2.tHead.getBoundingClientRect().top) + ")");
+    // above the fold on a phone: the head of the comparison (TOP_PROMPT.md 2026-12-31), checked above before "פירוט מלא" opened
     // row heads: icon / button by width, short names on a phone
     const rows = [...T2.tBodies].find(b => b.classList.contains("core-main-rows")).rows;
     [...rows].forEach((tr, r) => {
@@ -300,8 +306,8 @@ async function checkDoc(pg, i, width, pdfLinks) {
 async function checkPhoneScroll(pg, i) {
   const T = `d${i} @412`;
   const r = await pg.ev(`(async () => {
-    const { frames, docOf, offered, mainTable } = window.__vd, bad = [], T = ${JSON.stringify(T)}, info = {};
-    const d = docOf(${i}); showCompare(d, offered(d)); await frames(3);
+    const { frames, docOf, offered, mainTable, openFull } = window.__vd, bad = [], T = ${JSON.stringify(T)}, info = {};
+    const d = docOf(${i}); showCompare(d, offered(d)); await frames(3); await openFull();
     const t = mainTable(), sc = t.closest(".core-scroll");
     if (sc.scrollHeight > sc.clientHeight + 1) bad.push(T + ": inner vertical scroll (" + sc.scrollHeight + " > " + sc.clientHeight + ")");
     const cs = getComputedStyle(sc); if (cs.maxHeight !== "none" || cs.overflowX !== "auto") bad.push(T + ": scroller " + cs.maxHeight + " / " + cs.overflowX);
@@ -320,9 +326,11 @@ async function checkPhoneScroll(pg, i) {
       if (cells) { const c = [...cells.cells].map(x => x.getBoundingClientRect()); const o2 = c.map((x, k) => Math.abs(x.left - a[k].left)).filter(x => x > 1); if (o2.length) bad.push(tag + ": float not over the body cells " + o2.map(Math.round)); }
     };
     if ([...document.querySelectorAll("body > .core-float-head")].some(x => !x.hidden)) bad.push(T + ": floating heads at the start");
-    const mxb = t.closest(".core-panel").querySelector("details.mx-box");
-    if (document.documentElement.scrollHeight < 1500 + innerHeight && mxb) { mxb.open = true; await frames(2); }
-    scrollTo(0, 1500); await frames(3);
+    const mxb = t.closest(".fd-body").querySelector("details.mx-box");
+    // 1500px into the table as before; the full table now starts under the head of the comparison (TOP_PROMPT.md 2026-12-31)
+    const y1500 = Math.round(scrollY + t.getBoundingClientRect().top) + 1200;
+    if (document.documentElement.scrollHeight < y1500 + innerHeight && mxb) { mxb.open = true; await frames(2); }
+    scrollTo(0, y1500); await frames(3);
     info.docH = document.documentElement.scrollHeight;
     const inMain = t.getBoundingClientRect().bottom > 60;
     const src = inMain ? t : mxb.querySelector("table.core-cmp");
@@ -374,9 +382,9 @@ async function checkPhoneScroll(pg, i) {
 async function checkMatrix(pg, i, width) {
   const T = `d${i} matrix @${width}`, mob = width <= 600;
   const r = await pg.ev(`(async () => {
-    const { frames, docOf, offered } = window.__vd, bad = [], T = ${JSON.stringify(T)}, mob = ${mob}, links = [];
-    const d = docOf(${i}); showCompare(d, offered(d)); await frames(2);
-    const mxb = document.querySelector("#compare .core-panel details.mx-box");
+    const { frames, docOf, offered, openFull } = window.__vd, bad = [], T = ${JSON.stringify(T)}, mob = ${mob}, links = [];
+    const d = docOf(${i}); showCompare(d, offered(d)); await frames(2); await openFull();
+    const mxb = document.querySelector("#compare details.full-detail details.mx-box");
     if (!mxb) return { bad: [T + ": no matrix"], links };
     if (mxb.open) bad.push(T + ": open at the start");
     mxb.open = true; await frames(2);

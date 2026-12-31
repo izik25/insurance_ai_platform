@@ -263,6 +263,17 @@ table.core-cmp { table-layout: fixed; width: 100%; min-width: calc(138px + var(-
 /* PROFILE_PROMPT.md 2026-12-31: the "תנאי הפוליסה" section head of tbody.core-profile-rows, its text sticky on the start side */
 .core-cmp tr.profile-sec > th { background: var(--ink); color: var(--surface); text-align: start; padding: 6px 8px; font-family: var(--font-head); font-weight: 500; font-size: .92rem; min-width: 0; }
 .core-cmp tr.profile-sec .ps-t { position: sticky; inset-inline-start: 8px; display: inline-block; }
+/* TOP_PROMPT.md 2026-12-31: the "פרמטרים מרכזיים" section head (as "תנאי הפוליסה"), its group heads, the closing line of the
+   differences; the two collapsed sections under the head of the comparison share one look */
+.core-cmp tr.key-sec > th { background: var(--ink); color: var(--surface); text-align: start; padding: 6px 8px; font-family: var(--font-head); font-weight: 500; font-size: .92rem; min-width: 0; }
+.core-cmp tr.key-sec .ks-t, .core-cmp tr.key-group .kg-t, .core-cmp tr.same-row .sr-t { position: sticky; inset-inline-start: 8px; display: inline-block; }
+.core-cmp tr.key-group > th { background: var(--sunk); color: var(--muted); text-align: start; padding: 4px 8px; font-size: .8rem; font-weight: 600; min-width: 0; }
+.core-cmp tr.same-row > td { background: var(--bg); color: var(--muted); text-align: start; padding: 6px 8px; font-size: .84rem; min-width: 0; }
+details.more-diffs, details.full-detail { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: clip; }
+details.more-diffs > summary, details.full-detail > summary { cursor: pointer; background: var(--ink); color: var(--surface); text-align: start; padding: 7px 10px; font-family: var(--font-head); font-weight: 500; font-size: .95rem; }
+details.more-diffs > .md-body, details.full-detail > .fd-body { display: grid; gap: 8px; padding: 8px; }
+details.full-detail > .fd-body > .pairwise-box { margin-top: 4px; }
+.profile-single { font-size: .78rem; margin-inline-start: 6px; white-space: nowrap; }
 .core-cmp td.src-inline-td { min-width: 0; background: var(--bg); padding: 10px 12px; cursor: auto; }
 .row-all-icon { display: none; border: 0; background: none; padding: 0; margin: 0; font: inherit; font-size: 12px; line-height: 1; color: var(--accent); cursor: pointer; vertical-align: baseline; }
 .row-all-btn { display: block; border: 0; background: none; padding: 0; margin: 3px 0 0; font-size: .72rem; font-weight: 600; color: var(--accent); cursor: pointer; text-align: start; }
@@ -292,6 +303,7 @@ body.sheet-open { overflow: hidden; }
 .core-float-head { position: fixed; top: 0; z-index: 800; overflow: hidden; background: var(--surface); box-shadow: 0 2px 6px rgb(0 0 0 / .18); pointer-events: none; }
 .core-float-head .cfh-scroll { overflow: hidden; }
 @media (max-width: 600px) {
+  details.more-diffs > .md-body, details.full-detail > .fd-body { padding: 6px 2px; }
   .wrap:has(> #view-compare:not([hidden]) .core-cmp) { padding-top: 10px; gap: 10px; padding-left: max(6px, env(safe-area-inset-left, 0px)); padding-right: max(6px, env(safe-area-inset-right, 0px)); }
   .sel-compact { padding: 8px 10px; }
   .sel-compact h2 { font-size: .98rem; }
@@ -1374,7 +1386,7 @@ function renderList() {
   shown.forEach(d => {
     const b = el("button", { type: "button", class: "btn", text: "השווה נספח" });
     b.addEventListener("click", () => openDialog(d));
-    t.append(el("tr", {}, el("td", { class: "num", style: "font-weight:500", text: `#${d.no}` }), el("td", { text: d.co }), el("td", { class: d.num ? "num" : "muted", text: d.num || "אין מספר נספח" }), el("td", { class: "name" }, d.name, d.partial ? " " : null, partialChip(d)), el("td", { class: "cat-col muted", text: d.catHe }), el("td", { style: "white-space:nowrap" }, b, markBadge(d))));
+    t.append(el("tr", {}, el("td", { class: "num", style: "font-weight:500", text: `#${d.no}` }), el("td", { text: d.co }), el("td", { class: d.num ? "num" : "muted", text: d.num || "אין מספר נספח" }), el("td", { class: "name" }, d.name, d.partial ? " " : null, partialChip(d)), el("td", { class: "cat-col muted", text: d.catHe }), el("td", { style: "white-space:nowrap" }, b, markBadge(d), d.replacedPdf ? null : el("a", { class: "profile-single", href: `#profile-${d.i}`, text: "פרופיל הנספח (נספח בודד)" }))));
   });
   if (!shown.length) t.append(el("tr", {}, el("td", { colspan: "6", class: "muted", text: "אין נספחים שמתאימים לסינון." })));
 }
@@ -1465,12 +1477,15 @@ const rerender = () => { if (LAST && !document.getElementById("view-compare").hi
 function showCompare(doc, companies, how = {}) {
   LAST = [doc, companies];
   const y = scrollY;
+  /* TOP_PROMPT.md 2026-12-31: a new appendix opens with both sections closed; a re-render of the same view (QA / client mode) keeps them */
+  const keepOpen = how.keep ? [...document.querySelectorAll("#compare > details.more-diffs[open], #compare > details.full-detail[open]")].map(x => x.className) : [];
   const box = document.getElementById("compare"); box.replaceChildren();
   marks.length = 0;
   closeSheet(); clearFloats();
   const core = coreFor(doc);
   if (core) {  /* a category with core rows (DATA.core): the comparison-first view, DISPLAY_PROMPT.md 2026-12-31 */
     showCoreCompare(doc, companies, core, box);
+    keepOpen.forEach(c => { const x = box.querySelector(`:scope > details.${c}`); if (x) x.open = true; });
     document.getElementById("view-list").hidden = true; document.getElementById("view-compare").hidden = false;
     window.scrollTo({ top: how.keep ? y : 0 });
     requestAnimationFrame(updateFloats);
@@ -1636,9 +1651,9 @@ function coreSrc(d, c) {
 }
 const srcLinks = d => { const xs = [...gtHead(d), profileLink(d)].filter(Boolean); return xs.length ? el("div", { class: "src-links" }, ...xs) : null; };
 /* the row head: number, the phone's icon button, the name (short on a phone), the desktop's text button */
-function rowHeadCell(r, label, sec = "") {
+function rowHeadCell(r, label, sec = "", num = true) {
   const short = shortRowName(label), sa = sec ? { "data-sec": sec } : {};
-  const th = el("th", { scope: "row" }, el("span", { class: "rn", text: `${r + 1}.` }), " ",
+  const th = el("th", { scope: "row" }, num ? el("span", { class: "rn", text: `${r + 1}.` }) : null, num ? " " : null,
     el("button", { type: "button", class: "row-all-icon", "aria-label": "הצג ציטוטים לכל השורה", title: "הצג ציטוטים לכל השורה", "aria-expanded": "false", "data-row": String(r), ...sa, text: "⤢" }), " ");
   if (short !== label) th.append(el("span", { class: "rl-full", text: label }), el("span", { class: "rl-short", text: short }));
   else th.append(el("span", { class: "rl", text: label }));
@@ -1672,50 +1687,57 @@ function profileSrc(d, c) {
 }
 const profileLinks = d => { const a = profileLink(d); return a ? el("div", { class: "src-links" }, a) : null; };
 /* the profile tbody of one table, and the tap context of its cells (data-sec="p"); null when the category has no profile rows */
+const profileCellOf = (d, r) => { const P = d && PROFILE[d.cat], cs = P && P.cells[String(d.i)]; return cs ? cs[r] || null : null; };
+const profileCtx = ds => { const P = PROFILE[ds[0].cat]; return { ds, label: r => P.rows[r].l, cell: profileCellOf, src: profileSrc, links: profileLinks }; };
+/* one policy-terms row: label (row.l in the full table), with or without its number */
+function profileRowTr(ds, r, label, num = true) {
+  const tr = el("tr", {}, rowHeadCell(r, label, "p", num));
+  ds.forEach((d, k) => {
+    const c = profileCellOf(d, r);
+    if (!d || !c) { tr.append(el("td", { class: "muted core-empty" + (k ? "" : " sel-col"), text: "—" })); return; }
+    const nf = c.src === "nf" || CORE_NF_S.includes(c.s);  /* never adv, never "בסיס שונה" */
+    tr.append(tapCell(k, r, [nf ? "nf" : ""], c.s, "p"));
+  });
+  return tr;
+}
 function profileRows(ds) {
   const P = ds[0] && PROFILE[ds[0].cat];
   if (!P) return null;
-  const cell = (d, r) => { const cs = d && P.cells[String(d.i)]; return cs ? cs[r] || null : null; };
   const body = el("tbody", { class: "core-profile-rows" },
     el("tr", { class: "profile-sec" }, el("th", { scope: "rowgroup", colspan: String(ds.length + 1) }, el("span", { class: "ps-t", text: "תנאי הפוליסה" }))));
-  P.rows.forEach((row, r) => {
-    const tr = el("tr", {}, rowHeadCell(r, row.l, "p"));
-    ds.forEach((d, k) => {
-      const c = cell(d, r);
-      if (!d || !c) { tr.append(el("td", { class: "muted core-empty" + (k ? "" : " sel-col"), text: "—" })); return; }
-      const nf = c.src === "nf" || CORE_NF_S.includes(c.s);  /* never adv, never "בסיס שונה" */
-      tr.append(tapCell(k, r, [nf ? "nf" : ""], c.s, "p"));
-    });
-    body.append(tr);
-  });
-  return { body, ctx: { ds, label: r => P.rows[r].l, cell, src: profileSrc, links: profileLinks } };
+  P.rows.forEach((row, r) => body.append(profileRowTr(ds, r, row.l)));
+  return { body, ctx: profileCtx(ds) };
 }
+/* one core row: the cells, their green (coreCmp against the selected column), grey and basis notes; label = row.l in the full table */
+function coreRowTr(core, ds, r, label, num = true) {
+  const row = core.rows[r];
+  const cells = ds.map(d => d ? coreCellOf(d, r) : null);
+  const res = ds.map((d, k) => k && cells[0] && cells[k] ? coreCmp(row, cells[0], cells[k], core.idx?.[ds[0].i] ?? null, core.idx?.[d.i] ?? null) : null);
+  const others = res.slice(1).filter(x => x != null && x !== "basis" && x !== "idx");
+  const selWins = others.length > 0 && others.every(x => x === "a");
+  const tr = el("tr", {}, rowHeadCell(r, label, "", num));
+  ds.forEach((d, k) => {
+    const c = cells[k];
+    if (!d || !c) { tr.append(el("td", { class: "muted core-empty" + (k ? "" : " sel-col"), text: "—" })); return; }
+    const nfS = CORE_NF_S.includes(c.s);  /* hard rule: these two short values are grey and never green */
+    const adv = !nfS && (k ? res[k] === "b" : selWins);
+    const nf = nfS || (c.k === "nf" || c.k === "gt") && !(c.g && c.g.length);
+    const td = tapCell(k, r, [adv ? "adv" : "", nf ? "nf" : ""], c.s);
+    if (k && res[k] === "basis") td.append(el("span", { class: "basis", text: "בסיס שונה" }));
+    if (k && res[k] === "idx") td.append(el("span", { class: "basis", text: "מדד בסיס שונה או לא ידוע" }));
+    tr.append(td);
+  });
+  return tr;
+}
+const missingBody = (ds, missing) => el("tbody", { class: "core-missing" }, el("tr", {}, el("td", { colspan: String(ds.length + 1) }, el("span", { class: "cm-t", text: `אין מוצר מקביל: ${missing.join(", ")}` }))));
 /* The table: rows = the category's core rows, columns = the selected appendix and the parallels found (ds, never null). missing: the
    names of the chosen companies with no parallel (one grey line, no column). */
 function coreTable(core, ds, heads, missing = []) {
   const t = el("table", { class: "grid core core-cmp" });
   cmpHead(t, "פרמטר", heads);
-  if (missing.length) t.append(el("tbody", { class: "core-missing" }, el("tr", {}, el("td", { colspan: String(ds.length + 1) }, el("span", { class: "cm-t", text: `אין מוצר מקביל: ${missing.join(", ")}` })))));
+  if (missing.length) t.append(missingBody(ds, missing));
   const body = el("tbody", { class: "core-main-rows" });
-  core.rows.forEach((row, r) => {
-    const cells = ds.map(d => d ? coreCellOf(d, r) : null);
-    const res = ds.map((d, k) => k && cells[0] && cells[k] ? coreCmp(row, cells[0], cells[k], core.idx?.[ds[0].i] ?? null, core.idx?.[d.i] ?? null) : null);
-    const others = res.slice(1).filter(x => x != null && x !== "basis" && x !== "idx");
-    const selWins = others.length > 0 && others.every(x => x === "a");
-    const tr = el("tr", {}, rowHeadCell(r, row.l));
-    ds.forEach((d, k) => {
-      const c = cells[k];
-      if (!d || !c) { tr.append(el("td", { class: "muted core-empty" + (k ? "" : " sel-col"), text: "—" })); return; }
-      const nfS = CORE_NF_S.includes(c.s);  /* hard rule: these two short values are grey and never green */
-      const adv = !nfS && (k ? res[k] === "b" : selWins);
-      const nf = nfS || (c.k === "nf" || c.k === "gt") && !(c.g && c.g.length);
-      const td = tapCell(k, r, [adv ? "adv" : "", nf ? "nf" : ""], c.s);
-      if (k && res[k] === "basis") td.append(el("span", { class: "basis", text: "בסיס שונה" }));
-      if (k && res[k] === "idx") td.append(el("span", { class: "basis", text: "מדד בסיס שונה או לא ידוע" }));
-      tr.append(td);
-    });
-    body.append(tr);
-  });
+  core.rows.forEach((row, r) => body.append(coreRowTr(core, ds, r, row.l)));
   t.append(body);
   /* === EXTENSION POINT: COMPARATIVE PROFILE ROWS ===
      Future comparative profile rows (claim procedure, cancellation, limitation, disclosure, etc.)
@@ -1728,6 +1750,133 @@ function coreTable(core, ds, heads, missing = []) {
   wireTaps(t, { ds, label: r => core.rows[r].l, cell: (d, r) => coreCellOf(d, r), src: coreSrc, sec: pr ? { p: pr.ctx } : {} });
   return t;
 }
+/* ---------- head of the comparison (client, TOP_PROMPT.md 2026-12-31) ----------
+   "טבלת סיכום: הנספח שבחרת מול כל החברות" shows only "פרמטרים מרכזיים": the rows below, per category, each one verified row of the
+   full table (c = DATA.core[cat].rows[i], p = DATA.profile[cat].rows[i]) named exactly as that row (name) and shown with its label l.
+   Under it "הבדלים נוספים בין הנספחים (N)" (collapsed): every other core / policy-terms row whose short values s differ between the
+   columns shown (trim, exact), core rows with a green cell first, then the other core rows, then the policy-terms rows, each in its
+   order; then "זהה בכל הנספחים: N פרמטרים". Then "פירוט מלא" (collapsed): the full table, its links, the matrix and the pair cards,
+   unchanged. Every cell is the full table's own cell (same s, classes and tap). A row whose name no longer matches is not shown and
+   scripts/validate_top.mjs fails; no other row is guessed. A new category has no entry here until the product owner approves one. */
+const TOP_GROUP_PAY = "תגמול", TOP_GROUP_TERMS = "השתתפות, תקופות וחריגים";
+const TOP_ROWS = {
+  "health.critical_illness.cancer": [
+    { g: TOP_GROUP_PAY, l: "סוג תגמול", r: "p0", name: "סוג התגמול" },
+    { g: TOP_GROUP_PAY, l: "סכום ביטוח", r: "c0", name: "סכום ביטוח למקרה ראשון" },
+    { g: TOP_GROUP_PAY, l: "סרטן מוקדם / CIS – מצבים מכוסים, % / תקרה", r: "c4", name: "סרטן מוקדם / CIS – מצבים מכוסים, % / תקרה" },
+    { g: TOP_GROUP_TERMS, l: "השתתפות עצמית", r: "c20", name: "השתתפות עצמית" },
+    { g: TOP_GROUP_TERMS, l: "תקופת אכשרה", r: "c1", name: "תקופת אכשרה למקרה ראשון" },
+    { g: TOP_GROUP_TERMS, l: "תקופת הישרדות", r: "c3", name: "תקופת הישרדות וסיבת המוות" },
+    { g: TOP_GROUP_TERMS, l: "מלחמה / טרור", r: "c17", name: "מלחמה / טרור" },
+    { g: TOP_GROUP_TERMS, l: "מצב רפואי קודם", r: "c16", name: "מצב רפואי קודם" },
+    { g: TOP_GROUP_TERMS, l: "חריגים כלליים נוספים", r: "c23", name: "חריגים כלליים נוספים" },
+  ],
+  "health.critical_illness.general": [
+    { g: TOP_GROUP_PAY, l: "סוג תגמול", r: "p0", name: "סוג התגמול" },
+    { g: TOP_GROUP_PAY, l: "סכום ביטוח", r: "c0", name: "סכום ביטוח למקרה ראשון ושיעור לפי קבוצה" },
+    { g: TOP_GROUP_PAY, l: "פיצוי חלקי / מחלות בדרגה מוקדמת — מצבים, % ותקרה", r: "c5", name: "פיצוי חלקי / מחלות בדרגה מוקדמת — מצבים, % ותקרה" },
+    { g: TOP_GROUP_TERMS, l: "תקופת אכשרה", r: "c1", name: "תקופת אכשרה (כללית / לסרטן / חריגים כגון תאונה)" },
+    { g: TOP_GROUP_TERMS, l: "תקופת הישרדות", r: "c3", name: "תקופת הישרדות, סיבת המוות ותשלום בפטירה" },
+    { g: TOP_GROUP_TERMS, l: "מצב רפואי קודם", r: "c15", name: "מצב רפואי קודם (אבחנה מתועדת לפני הצטרפות / תהליך בירור / חריג גילוי / משך)" },
+    { g: TOP_GROUP_TERMS, l: "מלחמה / טרור / מהומות", r: "c16", name: "מלחמה / טרור / מהומות (כולל תנאי השתתפות פעילה)" },
+    { g: TOP_GROUP_TERMS, l: "חריגים כלליים נוספים", r: "c21", name: "חריגים כלליים נוספים" },
+  ],
+  "health.surgeries.israel": [
+    { g: null, l: "סוג הכיסוי", r: "c0", name: "סוג הכיסוי (מהשקל הראשון / משלים שב\"ן / עם השתתפות עצמית)" },
+    { g: TOP_GROUP_PAY, l: "סוג תגמול", r: "p0", name: "סוג התגמול" },
+    { g: TOP_GROUP_PAY, l: "ניתוח אצל נותן שירות בהסדר", r: "c5", name: "ניתוח אצל נותן שירות בהסדר" },
+    { g: TOP_GROUP_PAY, l: "שכר מנתח ושכר רופא מרדים", r: "c7", name: "שכר מנתח ושכר רופא מרדים" },
+    { g: TOP_GROUP_TERMS, l: "השתתפות עצמית", r: "c3", name: "השתתפות עצמית – סכום ועל אילו כיסויים חלה" },
+    { g: TOP_GROUP_TERMS, l: "תקופת אכשרה", r: "c16", name: "תקופת אכשרה וחריג תאונה" },
+    { g: TOP_GROUP_TERMS, l: "מלחמה, איבה ושירות ביטחוני", r: "c20", name: "מלחמה, איבה ושירות ביטחוני" },
+    { g: TOP_GROUP_TERMS, l: "חריגים ייחודיים ותחולת חריגי התנאים הכלליים", r: "c21", name: "חריגים ייחודיים ותחולת חריגי התנאים הכלליים" },
+  ],
+  "health.transplants": [
+    { g: null, l: "גיאוגרפיה ומסגרת הכיסוי", r: "c0", name: "גיאוגרפיה ומסגרת הכיסוי (חו\"ל / ישראל / טיפולים מיוחדים)" },
+    { g: TOP_GROUP_PAY, l: "סוג תגמול", r: "p0", name: "סוג התגמול" },
+    { g: TOP_GROUP_PAY, l: "תקרת שיפוי — השתלה", r: "c4", name: "תקרת שיפוי — השתלה (איבר מאדם / מח עצם מתורם / לב מלאכותי)" },
+    { g: TOP_GROUP_TERMS, l: "תקופת אכשרה", r: "c23", name: "תקופת אכשרה וחריג תאונה" },
+    { g: TOP_GROUP_TERMS, l: "מצב רפואי קודם", r: "c28", name: "מצב רפואי קודם" },
+  ],
+  "life.mortgage_life": [
+    { g: TOP_GROUP_PAY, l: "סוג תגמול", r: "p0", name: "סוג התגמול" },
+    { g: TOP_GROUP_PAY, l: "חישוב סכום הביטוח ומעקב אחר יתרת ההלוואה", r: "c5", name: "חישוב סכום הביטוח ומעקב אחר יתרת ההלוואה" },
+    { g: TOP_GROUP_PAY, l: "תקרה סטטוטורית ושיעור כיסוי", r: "c6", name: "תקרה סטטוטורית ושיעור כיסוי" },
+    { g: TOP_GROUP_TERMS, l: "תקופת אכשרה", r: "c4", name: "תקופת אכשרה (ומקרה ביטוח במהלכה)" },
+    { g: TOP_GROUP_TERMS, l: "חריג התאבדות", r: "c14", name: "חריג התאבדות" },
+  ],
+};
+/* the mapping of one category, resolved against its verified rows: [{g, l, sec: "" (core) | "p" (policy terms), r, ok}] */
+function topRowsOf(cat) {
+  const core = CORE[cat], P = PROFILE[cat];
+  return (TOP_ROWS[cat] || []).map(m => {
+    const sec = m.r[0] === "p" ? "p" : "", r = Number(m.r.slice(1)), rows = sec ? P && P.rows : core && core.rows;
+    return { ...m, sec, r, ok: !!(rows && rows[r] && rows[r].l === m.name) };
+  });
+}
+const topTableBase = (ds, heads) => { const t = el("table", { class: "grid core core-cmp" }); cmpHead(t, "פרמטר", heads); return t; };
+const topCtx = (core, ds) => ({ ds, label: r => core.rows[r].l, cell: (d, r) => coreCellOf(d, r), src: coreSrc, sec: PROFILE[ds[0].cat] ? { p: profileCtx(ds) } : {} });
+/* "פרמטרים מרכזיים": the section head, the group heads (a group with no row shown is not shown), the rows without a number */
+function topTable(core, ds, heads, missing = []) {
+  const t = topTableBase(ds, heads), n = String(ds.length + 1);
+  if (missing.length) t.append(missingBody(ds, missing));
+  const body = el("tbody", { class: "key-rows" }, el("tr", { class: "key-sec" }, el("th", { scope: "rowgroup", colspan: n }, el("span", { class: "ks-t", text: "פרמטרים מרכזיים" }))));
+  let group;
+  topRowsOf(ds[0].cat).filter(m => m.ok).forEach(m => {
+    if (m.g && m.g !== group) body.append(el("tr", { class: "key-group" }, el("th", { scope: "rowgroup", colspan: n }, el("span", { class: "kg-t", text: m.g }))));
+    group = m.g;
+    const tr = m.sec ? profileRowTr(ds, m.r, m.l, false) : coreRowTr(core, ds, m.r, m.l, false);
+    tr.dataset.top = `${m.sec || "c"}${m.r}`;
+    body.append(tr);
+  });
+  t.append(body);
+  wireTaps(t, topCtx(core, ds));
+  return t;
+}
+/* the rows that differ: s of the columns shown, trimmed, not all equal (a missing cell counts as its own value) */
+const sTrim = c => c ? String(c.s).trim() : null;
+function topDiffs(core, ds) {
+  const top = new Set(topRowsOf(ds[0].cat).filter(m => m.ok).map(m => `${m.sec || "c"}${m.r}`));
+  const P = PROFILE[ds[0].cat], out = { core: [], prof: [], same: 0 };
+  const differ = vals => ds.length > 1 && vals.some(v => v !== vals[0]);
+  core.rows.forEach((row, r) => { if (top.has(`c${r}`)) return; if (differ(ds.map(d => sTrim(coreCellOf(d, r))))) out.core.push(r); else out.same++; });
+  (P ? P.rows : []).forEach((row, r) => { if (top.has(`p${r}`)) return; if (differ(ds.map(d => sTrim(profileCellOf(d, r))))) out.prof.push(r); else out.same++; });
+  return out;
+}
+/* "הבדלים נוספים בין הנספחים (N)", collapsed: core rows with a green cell, the other core rows, the policy-terms rows; then the count of the same */
+function moreDiffs(core, ds, heads) {
+  const dif = topDiffs(core, ds), n = String(ds.length + 1);
+  const rows = dif.core.map(r => coreRowTr(core, ds, r, core.rows[r].l, false));
+  const ordered = [...rows.filter(tr => tr.querySelector("td.adv")), ...rows.filter(tr => !tr.querySelector("td.adv")),
+    ...dif.prof.map(r => profileRowTr(ds, r, PROFILE[ds[0].cat].rows[r].l, false))];
+  const N = ordered.length, same = `זהה בכל הנספחים: ${dif.same} פרמטרים`;
+  const body = el("div", { class: "md-body" });
+  if (N) {
+    const t = topTableBase(ds, heads);
+    t.append(el("tbody", { class: "diff-rows" }, ...ordered,
+      el("tr", { class: "same-row" }, el("td", { colspan: n }, el("span", { class: "sr-t", text: same })))));
+    wireTaps(t, topCtx(core, ds));
+    body.append(coreScroll(t));
+  } else body.append(el("p", { class: "muted md-none", text: "לא נמצאו הבדלים מהותיים" }), el("p", { class: "muted md-same", text: same }));
+  return el("details", { class: "more-diffs" }, el("summary", { text: `הבדלים נוספים בין הנספחים (${N})` }), body);
+}
+/* a profile link inside the compare view opens "פירוט מלא" at the full table's "תנאי הפוליסה" (never the single-appendix page) */
+function openFullProfile() {
+  const fd = document.querySelector("#compare details.full-detail");
+  if (!fd) return false;
+  fd.open = true;
+  const sec = fd.querySelector(":scope > .fd-body > .core-scroll > table.core-cmp tr.profile-sec");
+  if (sec) sec.scrollIntoView({ block: "center" });
+  requestAnimationFrame(updateFloats);
+  return true;
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest("a.profile-link");
+  if (!a || document.getElementById("view-compare").hidden || !document.querySelector("#compare details.full-detail")) return;
+  e.preventDefault();
+  closeSheet();
+  openFullProfile();
+}, true);
 /* Matrices (disease: PROMPT.md part 4; surgeries exclusions "excl"; transplant types "transplants"): DATA.core[cat].matrix = {rows,
    cells: {doc id: [one cell per row]}}, each cell copied from that appendix's own PDF. A cell shows its status s only; a tap builds the
    rest in the order it always had. No colour, no ranking; a not-found status is grey. "||" separates paragraphs of one field. */
@@ -1904,13 +2053,16 @@ function coreCompare(doc, results, core, box) {
   const ds = [doc, ...shown.map(r => r.res.cand)];
   const heads = () => [coreHeadCompact(doc, true), ...shown.map(r => coreHeadCompact(r.res.cand, false, r.res))];
   const legend = el("details", { class: "core-legend" }, el("summary", { text: "מקרא" }), el("p", { class: "muted", text: noteText }));
-  const panel = el("article", { class: "panel core-panel" }, el("h2", { text: "פרמטרים מרכזיים" }),
+  /* TOP_PROMPT.md 2026-12-31: the head shows only "פרמטרים מרכזיים"; the differences and the full detail below it, both collapsed */
+  const panel = el("article", { class: "panel core-panel" }, el("h2", { text: "טבלת סיכום: הנספח שבחרת מול כל החברות" }),
     el("div", { class: "core-hint" }, el("span", { class: "muted", text: CORE_HINT }), legend),
-    coreScroll(coreTable(core, ds, heads(), missing)), docsMeta(ds));
-  const mx = matrixBox(core, ds, heads()); if (mx) panel.append(mx);
+    coreScroll(topTable(core, ds, heads(), missing)));
+  const full = el("div", { class: "fd-body" }, coreScroll(coreTable(core, ds, heads(), missing)), docsMeta(ds));
+  const mx = matrixBox(core, ds, heads()); if (mx) full.append(mx);
   const pw = el("details", { class: "pairwise-box" }, el("summary", { text: `השוואה זוגית וסימוני QA לפי חברה (${order.length})` }));
   order.forEach(({ coId, res }) => pw.append(coreCard(doc, coId, res, core)));
-  box.append(panel, pw);
+  full.append(pw);
+  box.append(panel, moreDiffs(core, ds, heads()), el("details", { class: "full-detail" }, el("summary", { text: "פירוט מלא" }), full));
 }
 function showCoreCompare(doc, companies, core, box) {
   const vt = viewerToggle([doc], "הצג את הנספח");

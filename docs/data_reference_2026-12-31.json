@@ -1,0 +1,7 @@
+{
+  "note": "TOP_PROMPT.md 2026-12-31: DATA of the review page (the JSON after \"const DATA = \" in frontend/public/review.html) before the head-of-comparison change, byte for byte = the live build (polydata-review.vercel.app, platform d42589c, deployed 2026-12-31 08:25 UTC). scripts/validate_top.mjs checks the built page against it; when an appendix is added, the existing data is compared with this build and only then is this reference renewed.",
+  "source_ref": "d42589c",
+  "sha256": "d19ea7816e259997dd301bd96612fc8df0168e3db4c1ec876bca8b3f231b6150",
+  "bytes": 12268152,
+  "docs": 78
+}

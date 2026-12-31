@@ -249,7 +249,9 @@ async function checkDoc(pg, i, width) {
     const { frames, norm, docOf, offered, checkTable, checkBox } = window.__vp, mob = ${width} <= 600, bad = [], links = [], info = {};
     const T = "d${i} @${width}";
     const d = docOf(${i}); location.hash = ""; await frames(1); showCompare(d, offered(d)); await frames(3);
-    const t = document.querySelector("#compare .core-panel table.core-cmp:not(.core-mx)");
+    // TOP_PROMPT.md 2026-12-31: the full table is in the collapsed "פירוט מלא"
+    const fd = document.querySelector("#compare details.full-detail"); if (fd) { fd.open = true; await frames(2); }
+    const t = document.querySelector("#compare details.full-detail > .fd-body > .core-scroll > table.core-cmp");
     if (!t) return { bad: [T + ": no core table"], links, info };
     bad.push(...checkTable(t, T, mob));
     const ctx = t._ctx.sec.p, P = DATA.profile[d.cat], pb = t.querySelector(":scope > tbody.core-profile-rows");

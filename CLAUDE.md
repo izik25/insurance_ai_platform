@@ -276,7 +276,28 @@ All must pass:
 - `node scripts/validate_profile.mjs` → `PROFILE VALIDATION OK` (client, PROFILE_PROMPT.md 2026-12-31: `DATA.profile` equals
   `profile_data.json` byte for byte (625 cells), the rest of DATA unchanged against the previous build, the "תנאי הפוליסה" rows checked
   in headless Chrome at 412px / 1440px; rules 19–21 of `docs/core_rules.md`).
+- `node scripts/validate_top.mjs` → `TOP VALIDATION OK` (client, TOP_PROMPT.md 2026-12-31: DATA byte for byte the reference
+  `docs/data_reference_2026-12-31.json`, the build of `d42589c` and the live build; the head of the comparison checked on every doc at
+  412px / 1440px; rules 22–26 of `docs/core_rules.md`).
 - `$PY -m pytest -q`.
+
+## Head of the comparison (client, TOP_PROMPT.md 2026-12-31)
+
+- The compare view of a core category is: compact head → "טבלת סיכום: הנספח שבחרת מול כל החברות" with "פרמטרים מרכזיים" only →
+  `details.more-diffs` "הבדלים נוספים בין הנספחים (N)" (closed) → `details.full-detail` "פירוט מלא" (closed: the full table, links,
+  matrix, pair cards, unchanged). No data change of any kind for this view: not `DATA.core` / `profile` / `gt` / `outcomes` / `docs`
+  (never the QA fields of `DATA.docs`, not even a quote or a page list), and never an `s` written, shortened or filled from `d.qa` or
+  outcomes text.
+- The mapping is one definition per category: `TOP_ROWS` in `frontend/public/review.html` (`c<i>` core row, `p<i>` policy-terms row,
+  `name` = the verified full row name, `l` = the label shown). `scripts/validate_top.mjs` holds an independent copy of the client's
+  mapping and fails on any name that does not match; no row is guessed. A new category gets no entry without the product owner's
+  approval.
+- Differences: every other core / policy-terms row whose trimmed `s` differ between the columns shown (exact). Core rows with a green
+  cell first, then other core rows, then policy-terms rows; last "זהה בכל הנספחים: N פרמטרים". Recomputed on every company change.
+- "לפרופיל המלא" inside the compare view opens "פירוט מלא" at "תנאי הפוליסה" (no hash change); `#profile-N` stays the single-appendix
+  page, linked from the list as "פרופיל הנספח (נספח בודד)".
+- A new appendix: add its client data, build, run `node scripts/validate_top.mjs --allow-new-docs --prev-ref <previous build>` (existing
+  data must equal the previous build field by field) and the other gates.
 
 The two "no other change" checks ([2] of `validate_display.mjs` / `validate_profile.mjs`) ignore only the answer fields listed in
 `docs/data_changes_2026-12-31.json` (the 2026-12-31 gate fixes: the quote of the cited page, one extra page; `GATE_FIXES_2026_12_31` in
