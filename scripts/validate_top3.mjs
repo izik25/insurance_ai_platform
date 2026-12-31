@@ -1,20 +1,23 @@
-// TOP3 gate (client, TOP3_PROMPT.md 2026-12-31 §6), updated by FIX_MORTGAGE_PROMPT.md 2026-12-31 §5 (state after both; check [3]). Must exit 0 before the build goes to the client's external review gate; no deploy
+// TOP3 gate (client, TOP3_PROMPT.md 2026-12-31 §6), updated by FIX_MORTGAGE_PROMPT.md 2026-12-31 §5 and FIX_CROSS_PROMPT.md 2026-12-31 §5 (state after all three; check [3]). Must exit 0 before the build goes to the client's external review gate; no deploy
 // before that gate approves.
 //
 //   node scripts/validate_top3.mjs [built.html] [--pdf-dir DIR] [--chrome EXE] [--pairs-width W]
 //
-// 0. Files: data/green_top.json sha256 b477073c… (TOP3 ef0d8304… + FIX_MORTGAGE patch), data/data_changes_ref.json sha256 c373e8a3… and
-//    data/data_changes_mortgage.json sha256 2dc571af… (as extracted from the prompts); DATA sha256(JSON.stringify(DATA)+";") = 63287abb…;
-//    the 20 + 11 changes hold their "after" values in DATA;
+// 0. Files: data/green_top.json sha256 0d0e090c… (TOP3 ef0d8304… + FIX_MORTGAGE + FIX_CROSS patches), data/data_changes_ref.json sha256
+//    c373e8a3…, data/data_changes_mortgage.json sha256 2dc571af… and data/data_changes_x.json sha256 b86025d3… (as extracted from the
+//    prompts); DATA sha256(JSON.stringify(DATA)+";") = ff5ab23c…; the 20 + 11 + 2 changes hold their "after" values in DATA;
 //    the page's GREEN_TOP = {version, data_sha256, pairs} of green_top.json, apart from DATA.
 // 1. Headless Chrome, every doc of DATA.docs (78, d.ref included) at 412px and 1440px, all companies chosen:
 //    0 JS errors (exceptions and console.error); the columns = partner_set of green_top.json; the green cells of "פרמטרים מרכזיים"
-//    = entries exactly (277: cancer 82, CI 44, surgeries 94, transplants 51, mortgage 6), each with data-why = the entry's reason,
+//    = entries exactly (326: cancer 116, CI 51, surgeries 94, transplants 59, mortgage 6), each with data-why = the entry's reason,
 //    no green nf cell; #selected-card: label, title, cat-pill, name and one button "שנה חברות להשוואה" (opens the chooser),
 //    0 <a>, 0 <details>; the bar's #change hidden; one .top-legend (12×12 square #e6f6ec / #2f855a, the exact text) outside any
 //    <details>; in #compare exactly one <details> outside details.all-compare: itself, closed, summary.all-compare-btn
 //    "הצג את כל ההשוואה"; a tap on a green cell shows .src-why "✓ עדיף למבוטח: …" first, then PDF links.
-// 3. FIX_MORTGAGE §5: every mortgage doc shows the 11 head rows (tbody.key-rows); the 7 sub-route docs (SUBTYPES of the page) show
+// 3. FIX_MORTGAGE §5 / FIX_CROSS §5: every doc shows its category's head rows (tbody.key-rows: cancer 13, CI 11, surgeries 14,
+//    transplants 10, mortgage 11); the SUBTYPES list is read from FIX_CROSS_PROMPT.md §3.1 itself (11 entries): each tagged doc shows its
+//    label as .sub-pill in the card and its column heads, .subtype-note only when the entry has a note (15 docs; the 27 plain surgery
+//    tiers pill only). Before FIX_CROSS: the 7 sub-route docs (SUBTYPES of the page) show
 //    .sub-pill "מוגבלות מקצרת חיים" in #selected-card right after .cat-pill and in every thead th of their columns (head, differences,
 //    full table), one .subtype-note under .top-legend outside any <details> with the exact text; no other doc / column has them;
 //    a sub-route doc's columns are all of its sub-route and a plain doc's columns none (subtype matching); "תיקון 19" nowhere in the
@@ -38,15 +41,28 @@ const PAGE = path.resolve(positional[0] || path.join(ROOT, "frontend", "public",
 const PDF_DIR = path.resolve(opt("--pdf-dir", path.join(ROOT, "..", "..", "polydata-review", "pdf")));
 const CHROME = opt("--chrome", ["C:/Program Files/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(p => fs.existsSync(p)));
 const PAIRS_W = Number(opt("--pairs-width", "1440"));
-const SHA_GREEN = "b477073cd9737c71ad91d7fe801c9351c634626742fce1c388428c5ee3a079cb";
+const SHA_GREEN = "0d0e090c484dace86873de347cdbc106dbf877506560d73fa4ddd790fea38039";
+const SHA_X = "b86025d3f8be6affe7aa96925dabfaf9eeeef12906eb0a46860620bf9dbc87f2";
 const SHA_MORT = "2dc571af9c1d93db0d2f75cea0e04211a77a2026c668a044d063e39c5726916a";
-const SUB_DOCS = [9, 14, 44, 73, 74, 76, 77], SUB_LABEL = "מוגבלות מקצרת חיים";
-const SUB_NOTE = "מסלול ייעודי: ביטוח חיים למשכנתא לאדם עם מוגבלות מקצרת חיים — מושווה למסלולים מקבילים בלבד.";
-const MORT_ROWS = ["c0", "p0", "c5", "c6", "c7", "c8", "c10", "c4", "c14", "c19", "c20"];
-const TOTAL_GREEN = 277;
+const SUB_DOCS = [9, 14, 44, 73, 74, 76, 77];  // the mortgage sub-route: the only one that limits the parallels
+// FIX_CROSS_PROMPT.md §3.1: the SUBTYPES list as the client wrote it (read from the prompt, not from the page)
+const SUBTYPES_WANT = (() => {
+  const p = fs.readFileSync(path.join(ROOT, "FIX_CROSS_PROMPT.md"), "utf8").replace(/\r\n/g, "\n");
+  const m = p.match(/```js\nconst SUBTYPES = (\[[\s\S]*?\n\]);\n```/);
+  return m ? JSON.parse(m[1]) : null;
+})();
+const subOf = d => (SUBTYPES_WANT || []).find(s => s.cat === d.cat && s.docs.includes(d.i)) || null;
+const KEY_ROWS = {  // FIX_MORTGAGE §3.1 + FIX_CROSS §3.2
+  "health.critical_illness.cancer": ["p0", "c0", "c4", "c13", "c6", "c10", "c20", "c1", "c3", "c17", "c16", "c9", "c23"],
+  "health.critical_illness.general": ["p0", "c0", "c5", "c7", "c12", "c1", "c3", "c15", "c16", "c11", "c21"],
+  "health.surgeries.israel": ["c0", "p0", "c5", "c6", "c7", "c9", "c10", "c11", "c12", "c3", "c16", "c19", "c20", "c21"],
+  "health.transplants": ["c0", "p0", "c4", "c5", "c8", "c22", "c21", "c12", "c23", "c28"],
+  "life.mortgage_life": ["c0", "p0", "c5", "c6", "c7", "c8", "c10", "c4", "c14", "c19", "c20"],
+};
+const TOTAL_GREEN = 326;
 const SHA_CHANGES = "c373e8a361fb8c4577262ae84f653add17677a18cd747da50112ef59e418e2c6";
-const SHA_DATA = "63287abbbe058791e41309d4e0c47c2005d8b0a8170357ab616a323a4f1d0bcb";
-const WANT_COUNTS = { "health.critical_illness.cancer": 82, "health.critical_illness.general": 44, "health.surgeries.israel": 94, "health.transplants": 51, "life.mortgage_life": 6 };
+const SHA_DATA = "ff5ab23cef2d0e8d30a450c575c5c8ffad48f714cb936d6f306e1e76b6d1f934";
+const WANT_COUNTS = { "health.critical_illness.cancer": 116, "health.surgeries.israel": 94, "health.transplants": 59, "health.critical_illness.general": 51, "life.mortgage_life": 6 };
 const LEGEND = "ירוק = עדיף למבוטח (לחיצה מציגה למה)";
 
 const errors = [];
@@ -67,7 +83,11 @@ if (sha(greenRaw) !== SHA_GREEN) fail("data/green_top.json sha256 " + sha(greenR
 if (sha(changesRaw) !== SHA_CHANGES) fail("data/data_changes_ref.json sha256 " + sha(changesRaw));
 const mortRaw = fs.readFileSync(path.join(ROOT, "data", "data_changes_mortgage.json"), "utf8");
 if (sha(mortRaw) !== SHA_MORT) fail("data/data_changes_mortgage.json sha256 " + sha(mortRaw));
-const G = JSON.parse(greenRaw), CH = JSON.parse(changesRaw), MCH = JSON.parse(mortRaw);
+const xRaw = fs.readFileSync(path.join(ROOT, "data", "data_changes_x.json"), "utf8");
+if (sha(xRaw) !== SHA_X) fail("data/data_changes_x.json sha256 " + sha(xRaw));
+const G = JSON.parse(greenRaw), CH = JSON.parse(changesRaw), MCH = JSON.parse(mortRaw), XCH = JSON.parse(xRaw);
+if (XCH.changes.length !== 2 || XCH.total_changes !== 2) fail("data_changes_x.json: " + XCH.changes.length + " changes");
+if (!SUBTYPES_WANT || SUBTYPES_WANT.length !== 11) fail("FIX_CROSS_PROMPT.md §3.1 SUBTYPES not read");
 if (MCH.changes.length !== 11 || MCH.total_changes !== 11) fail("data_changes_mortgage.json: " + MCH.changes.length + " changes");
 const html = fs.readFileSync(PAGE, "utf8");
 const dm = html.match(/^const DATA = (\{.*\});[ \t]*$/m), gm = html.match(/^const GREEN_TOP = (\{.*\});[ \t]*$/m);
@@ -75,7 +95,7 @@ if (!dm) { fail("no DATA line in " + PAGE); finish(); }
 const DATA = JSON.parse(dm[1]);
 const dSha = sha(JSON.stringify(DATA) + ";");
 if (dSha !== SHA_DATA) fail("DATA sha256 " + dSha + " want " + SHA_DATA);
-for (const ch of [...CH.changes, ...MCH.changes]) {
+for (const ch of [...CH.changes, ...MCH.changes, ...XCH.changes]) {
   const c = DATA.core[ch.cat].cells[String(ch.docIdx)][ch.rowIdx];
   for (const [f, v] of Object.entries(ch.after)) if (v === null ? f in c : JSON.stringify(c[f]) !== JSON.stringify(v)) fail(`change ${ch.doc} ${ch.row} ${f}: ${JSON.stringify(c[f])}`);
 }
@@ -90,7 +110,7 @@ if (G.entries.length !== TOTAL_GREEN || G.total_green_cells !== TOTAL_GREEN) fai
 if (JSON.stringify(G.counts_by_cat) !== JSON.stringify(Object.fromEntries(Object.keys(G.counts_by_cat).map(c => [c, WANT_COUNTS[c]])))) fail("green_top.json counts_by_cat " + JSON.stringify(G.counts_by_cat));
 const MORT_JSON = JSON.stringify([DATA.core["life.mortgage_life"], DATA.profile && DATA.profile["life.mortgage_life"], DATA.docs.filter(d => d.cat === "life.mortgage_life")]);
 if (MORT_JSON.includes("תיקון 19")) fail("'תיקון 19' in the mortgage data");
-console.log(`[0] green_top.json ${G.version}: ${G.entries.length} entries, ${Object.keys(G.pairs).length} pairs; DATA sha256 ${dSha.slice(0, 12)}…; ${CH.changes.length} + ${MCH.changes.length} changes present; 'תיקון 19' in mortgage data: ${MORT_JSON.includes("תיקון 19") ? "yes" : "no"}`);
+console.log(`[0] green_top.json ${G.version}: ${G.entries.length} entries, ${Object.keys(G.pairs).length} pairs; DATA sha256 ${dSha.slice(0, 12)}…; ${CH.changes.length} + ${MCH.changes.length} + ${XCH.changes.length} changes present; 'תיקון 19' in mortgage data: ${MORT_JSON.includes("תיקון 19") ? "yes" : "no"}`);
 if (errors.length) finish();
 
 // the expectation: nf cells from DATA, the default greens from entries, a subset's greens from pairs
@@ -285,7 +305,7 @@ const IN_PAGE = String(() => {
 const excAll = {};
 const ONLY = opt("--docs", null), ids = DATA.docs.map(d => d.i).filter(i => !ONLY || ONLY.split(",").map(Number).includes(i));
 const t0 = Date.now(), progress = m => { if (argv.includes("--progress")) console.log(`  … ${m} (${Math.round((Date.now() - t0) / 1000)}s)`); };
-const counts = {}, mortDocs = {}, subDocs = {}, subCols = {};
+const counts = {}, mortDocs = {}, subDocs = {}, subCols = {}, keyDocs = {}, noteDocs = {}, pillOnly = {};
 let refDocs = 0, tapsN = 0;
 // ---------------------------------------------------------------- 1. every doc, default sets, both widths
 for (const w of [412, 1440]) {
@@ -301,22 +321,22 @@ for (const w of [412, 1440]) {
     const want = setOf.get(i);
     if (want && JSON.stringify(r.ds) !== JSON.stringify(want)) fail(`d${i} @${w}: columns ${r.ds} want partner_set ${want}`);
     r.nfGreen.forEach(x => fail(`d${i} @${w}: green nf cell ${x}`));
-    if (r.cat === "life.mortgage_life") {
-      mortDocs[w] = (mortDocs[w] || 0) + 1;
-      if (JSON.stringify(r.keys) !== JSON.stringify(MORT_ROWS)) fail(`d${i} @${w}: key rows ${r.keys} want ${MORT_ROWS}`);
-    }
+    if (r.cat === "life.mortgage_life") mortDocs[w] = (mortDocs[w] || 0) + 1;
+    if (JSON.stringify(r.keys) !== JSON.stringify(KEY_ROWS[r.cat])) fail(`d${i} @${w}: key rows ${r.keys} want ${KEY_ROWS[r.cat]}`);
+    else { keyDocs[w] = keyDocs[w] || {}; keyDocs[w][r.cat] = (keyDocs[w][r.cat] || 0) + 1; }
     if (r.sub) {
-      const isSub = SUB_DOCS.includes(i);
+      const isSub = SUB_DOCS.includes(i), st = subOf(DATA.docs.find(x => x.i === i));
       if (isSub) subDocs[w] = (subDocs[w] || 0) + 1;
-      if (JSON.stringify(r.sub.card) !== JSON.stringify(isSub ? [SUB_LABEL] : []) || (isSub && !r.sub.afterCat)) fail(`d${i} @${w}: card .sub-pill ${JSON.stringify(r.sub.card)} after .cat-pill ${r.sub.afterCat}`);
+      if (st && st.note) noteDocs[w] = (noteDocs[w] || 0) + 1; else if (st) pillOnly[w] = (pillOnly[w] || 0) + 1;
+      if (JSON.stringify(r.sub.card) !== JSON.stringify(st ? [st.label] : []) || (st && !r.sub.afterCat)) fail(`d${i} @${w}: card .sub-pill ${JSON.stringify(r.sub.card)} after .cat-pill ${r.sub.afterCat}`);
       const nt = r.sub.notes;
-      if (isSub ? !(nt.length === 1 && nt[0].t === SUB_NOTE && !nt[0].inDet && nt[0].afterLegend && nt[0].shown) : nt.length) fail(`d${i} @${w}: .subtype-note ${JSON.stringify(nt)}`);
+      if (st && st.note ? !(nt.length === 1 && nt[0].t === st.note && !nt[0].inDet && nt[0].afterLegend && nt[0].shown) : nt.length) fail(`d${i} @${w}: .subtype-note ${JSON.stringify(nt)}`);
       for (const cols of r.sub.heads) for (const [c, pills] of cols) {
-        const want = SUB_DOCS.includes(c) && DATA.docs.find(x => x.i === c).cat === "life.mortgage_life" ? [SUB_LABEL] : [];
+        const sc = subOf(DATA.docs.find(x => x.i === c)), want = sc ? [sc.label] : [];
         if (JSON.stringify(pills) !== JSON.stringify(want)) fail(`d${i} @${w}: column d${c} head .sub-pill ${JSON.stringify(pills)}`);
         if (r.cat === "life.mortgage_life" && SUB_DOCS.includes(c) !== isSub) fail(`d${i} @${w}: column d${c} is of another sub-route (subtype matching)`);
       }
-      if (isSub) subCols[w] = (subCols[w] || 0) + r.sub.heads.reduce((n, cols) => n + cols.length, 0);
+      subCols[w] = (subCols[w] || 0) + r.sub.heads.reduce((n, cols) => n + cols.filter(([, pills]) => pills && pills.length).length, 0);
       if (r.sub.tiqun && r.cat === "life.mortgage_life") fail(`d${i} @${w}: 'תיקון 19' in the view`);
     }
     for (const [k, why] of Object.entries(r.green)) {
@@ -331,7 +351,9 @@ for (const w of [412, 1440]) {
   if (!ONLY) for (const [c, n] of Object.entries(WANT_COUNTS)) if ((counts[w][c] || 0) !== n) fail(`@${w}: ${c} ${counts[w][c] || 0} green, want ${n}`);
   if (!ONLY && total !== TOTAL_GREEN) fail(`@${w}: ${total} green cells, want ${TOTAL_GREEN}`);
   if (!ONLY && (mortDocs[w] !== 16 || subDocs[w] !== 7)) fail(`@${w}: ${mortDocs[w]} mortgage docs / ${subDocs[w]} sub-route docs rendered, want 16 / 7`);
-  console.log(`[3] @${w}: ${mortDocs[w] || 0} mortgage docs with 11 key rows; ${subDocs[w] || 0} sub-route docs: card .sub-pill, .subtype-note, .sub-pill on ${subCols[w] || 0} column heads`);
+  if (!ONLY && (noteDocs[w] !== 15 || pillOnly[w] !== 27)) fail(`@${w}: ${noteDocs[w]} docs with .subtype-note / ${pillOnly[w]} pill only, want 15 / 27`);
+  if (!ONLY) for (const c of Object.keys(KEY_ROWS)) if ((keyDocs[w] && keyDocs[w][c] || 0) !== DATA.docs.filter(d => d.cat === c).length) fail(`@${w}: ${c} key rows right on ${keyDocs[w] && keyDocs[w][c] || 0} docs`);
+  console.log(`[3] @${w}: key rows right on ${Object.entries(keyDocs[w] || {}).map(([c, n]) => c.split(".").pop() + " " + n + "×" + KEY_ROWS[c].length).join(", ")}; ${mortDocs[w] || 0} mortgage docs, ${subDocs[w] || 0} of its sub-route; tagged docs: ${noteDocs[w] || 0} pill + note, ${pillOnly[w] || 0} pill only; .sub-pill on ${subCols[w] || 0} column heads`);
   console.log(`[1] @${w}: ${ids.length} docs (${refDocs} d.ref), ${total} green (${Object.entries(counts[w]).map(([c, n]) => c.split(".").pop() + " " + n).join(", ")}), JS errors ${pg.exc.length}`);
   excAll[w] = pg.exc; await pg.close();
 }

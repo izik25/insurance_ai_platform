@@ -1,0 +1,439 @@
+{
+  "version": "top3-cross-2026-12-31",
+  "base_green_sha256": "b477073cd9737c71ad91d7fe801c9351c634626742fce1c388428c5ee3a079cb",
+  "data_sha256": "ff5ab23cef2d0e8d30a450c575c5c8ffad48f714cb936d6f306e1e76b6d1f934",
+  "added_pairs": {
+    "health.critical_illness.cancer|c6|7|0": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|0|7": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|7|11": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|11|7": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|7|17": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|17|7": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|7|22": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|22|7": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|27|0": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|0|27": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|27|11": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|11|27": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|27|17": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|17|27": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|27|22": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|22|27": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|32|0": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|0|32": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|32|11": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|11|32": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|32|17": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|17|32": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|32|22": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|22|32": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|37|0": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|0|37": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|37|11": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|11|37": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|37|17": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|17|37": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|37|22": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|22|37": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|42|0": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|0|42": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|42|11": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|11|42": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|42|17": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|17|42": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|42|22": {
+      "w": "a",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c6|22|42": {
+      "w": "b",
+      "r": "מכסה גם מקרה סרטן נוסף/חוזר (לעומת מקרה אחד בלבד)"
+    },
+    "health.critical_illness.cancer|c9|11|0": {
+      "w": "a",
+      "r": "כיסוי עד גיל 85 (גיל סיום גבוה יותר)"
+    },
+    "health.critical_illness.cancer|c9|0|11": {
+      "w": "b",
+      "r": "כיסוי עד גיל 85 (גיל סיום גבוה יותר)"
+    },
+    "health.critical_illness.cancer|c9|11|7": {
+      "w": "a",
+      "r": "כיסוי עד גיל 85 (גיל סיום גבוה יותר)"
+    },
+    "health.critical_illness.cancer|c9|7|11": {
+      "w": "b",
+      "r": "כיסוי עד גיל 85 (גיל סיום גבוה יותר)"
+    },
+    "health.critical_illness.cancer|c9|11|22": {
+      "w": "a",
+      "r": "כיסוי עד גיל 85 (גיל סיום גבוה יותר)"
+    },
+    "health.critical_illness.cancer|c9|22|11": {
+      "w": "b",
+      "r": "כיסוי עד גיל 85 (גיל סיום גבוה יותר)"
+    },
+    "health.critical_illness.cancer|c9|11|42": {
+      "w": "a",
+      "r": "כיסוי עד גיל 85 (גיל סיום גבוה יותר)"
+    },
+    "health.critical_illness.cancer|c9|42|11": {
+      "w": "b",
+      "r": "כיסוי עד גיל 85 (גיל סיום גבוה יותר)"
+    },
+    "health.critical_illness.cancer|c9|7|0": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 67"
+    },
+    "health.critical_illness.cancer|c9|0|7": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 67"
+    },
+    "health.critical_illness.cancer|c9|7|22": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.cancer|c9|22|7": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.cancer|c9|17|0": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 67"
+    },
+    "health.critical_illness.cancer|c9|0|17": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 67"
+    },
+    "health.critical_illness.cancer|c9|17|22": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.cancer|c9|22|17": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.cancer|c9|27|0": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 67"
+    },
+    "health.critical_illness.cancer|c9|0|27": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 67"
+    },
+    "health.critical_illness.cancer|c9|27|22": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.cancer|c9|22|27": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.cancer|c9|32|0": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 67"
+    },
+    "health.critical_illness.cancer|c9|0|32": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 67"
+    },
+    "health.critical_illness.cancer|c9|32|22": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.cancer|c9|22|32": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.cancer|c9|42|0": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 67"
+    },
+    "health.critical_illness.cancer|c9|0|42": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 67"
+    },
+    "health.critical_illness.cancer|c9|42|22": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.cancer|c9|22|42": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|3|40": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|40|3": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|8|40": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|40|8": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|10|40": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|40|10": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|18|40": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|40|18": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|23|40": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|40|23": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|26|40": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|40|26": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|33|40": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|40|33": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|38|40": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|40|38": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|75|40": {
+      "w": "a",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.critical_illness.general|c11|40|75": {
+      "w": "b",
+      "r": "כיסוי עד גיל 75 לעומת גיל 65"
+    },
+    "health.transplants|c5|2|43": {
+      "w": "a",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|43|2": {
+      "w": "b",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|6|43": {
+      "w": "a",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|43|6": {
+      "w": "b",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|12|43": {
+      "w": "a",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|43|12": {
+      "w": "b",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|16|43": {
+      "w": "a",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|43|16": {
+      "w": "b",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|21|43": {
+      "w": "a",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|43|21": {
+      "w": "b",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|28|43": {
+      "w": "a",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|43|28": {
+      "w": "b",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|36|43": {
+      "w": "a",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|43|36": {
+      "w": "b",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|67|43": {
+      "w": "a",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|43|67": {
+      "w": "b",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|68|43": {
+      "w": "a",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|43|68": {
+      "w": "b",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|69|43": {
+      "w": "a",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    },
+    "health.transplants|c5|43|69": {
+      "w": "b",
+      "r": "תקרה לכל מקרה ביטוח לעומת תקרה מצטברת לכל התקופה"
+    }
+  },
+  "expected_total_green_cells": 326,
+  "expected_counts_by_cat": {
+    "health.critical_illness.cancer": 116,
+    "health.surgeries.israel": 94,
+    "health.transplants": 59,
+    "health.critical_illness.general": 51,
+    "life.mortgage_life": 6
+  }
+}

@@ -308,6 +308,14 @@ All must pass:
 Code: `SUBTYPES` / `subtypeOf` / `subPill` in `frontend/public/review.html` (hand-tagged doc list per category, label, note); gate `node scripts/validate_top3.mjs` [3].
 The mortgage head list is 11 rows (`docs/CATEGORIES.md`). DATA fixes: `docs/core_fix_mortgage_2026-12-31.json` (from `data/data_changes_mortgage.json`).
 
+### בדיקות קבלה חובה לנספח חדש / שינוי נתונים (client, FIX_CROSS_PROMPT.md 2026-12-31)
+
+1. **תת-מסלול (Subtype)**: כל נספח חדש בעל מאפיין מבחין שעלול להיחתך ב-412px (שקל ראשון / משלים שב"ן / השתתפות עצמית / אוכלוסייה ייעודית / פיצוי מול שיפוי / ללא טיפולים מיוחדים) חייב להיות משויך ב-`SUBTYPES` עם `.sub-pill`, ואם הוא מושווה מול מסלולים אחרים — גם עם `.subtype-note`.
+2. **אימות `s` מול `p[0]` ו-PDF**: אסור שתקציר `s` ישמיט תנאי מהותי או כיסוי שמופיע ב-`p[0]` (כגון עמלת פירעון מוקדם, השתתפות עצמית, ניכוי או תקרה), ואסור ש-`s` יטען עובדה שאינה מופיעה ב-PDF (כגון "ללא ערכי פדיון" או מספר תיקון חוק).
+3. **שורות מרכזיות וירוקים**: כל שורה שנוספת ל-`TOP_ROWS` חייבת לעבור בדיקת `GREEN_RULES.md` (0 ירוק על `nf`, 0 ירוק בטרייד-אוף, נימוק עד 60 תווים).
+
+Code: `SUBTYPES` in `frontend/public/review.html` now holds 11 entries (mortgage sub-route + surgery tiers / special routes + d22 + d2 / d30 / d43); `.subtype-note` only when the entry has a `note`. Only the mortgage sub-route limits the parallels; the others are tags. Head rows: cancer 13, CI 11, surgeries 14, transplants 10, mortgage 11 (`docs/CATEGORIES.md`). DATA fixes: `docs/core_fix_cross_2026-12-31.json` (from `data/data_changes_x.json`, DATA sha256 ff5ab23c…); green `data/green_top.json` sha256 0d0e090c… (326; cancer c9: no green between d11 and d17 / d27 / d32 — age-end vs age-reduction trade-off). Gate `node scripts/validate_top3.mjs`. `GREEN_RULES.md` (rule 3) is not a file in this repo: the green rules are `docs/CATEGORIES.md` "ירוק בראש ההשוואה (TOP3)" and CLAUDE.md section 4.
+
 ## Head of the comparison (client, TOP_PROMPT.md 2026-12-31; structure replaced by section 4, TOP2_PROMPT.md)
 
 - The compare view of a core category is: compact head → "טבלת סיכום: הנספח שבחרת מול כל החברות" with "פרמטרים מרכזיים" only →

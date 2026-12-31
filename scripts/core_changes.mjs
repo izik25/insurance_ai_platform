@@ -6,15 +6,16 @@
 //   core_fix_all_<date>.json    {patch: [{cat, id, ci, s?, k: null?, n?, b?}], before: [{fields: {s, k?, n?, b?}, keys: [...]}]}
 //   core_fix_ref_<date>.json    the same patch format, plus ils (TOP3_PROMPT.md 2026-12-31: 20 reference-appendix cells, d45 / d48–d77)
 //   core_fix_mortgage_<date>.json  the same patch format (FIX_MORTGAGE_PROMPT.md 2026-12-31: 11 life.mortgage_life cells, s only)
+//   core_fix_cross_<date>.json     the same patch format (FIX_CROSS_PROMPT.md 2026-12-31: 2 life.mortgage_life cells, s only)
 // revertApproved(data) puts every approved cell back to its state before the change (newest first, the key order too) after checking
 // that it now holds exactly the approved new state; with them put back, DATA must equal the previous build byte for byte.
 import fs from "node:fs";
 import path from "node:path";
 
-const KIND = f => (f.startsWith("core_s_changes_") ? 0 : f.startsWith("core_fix_all_") ? 1 : f.startsWith("core_fix_ref_") ? 2 : 3);
+const KIND = f => (f.startsWith("core_s_changes_") ? 0 : f.startsWith("core_fix_all_") ? 1 : f.startsWith("core_fix_ref_") ? 2 : f.startsWith("core_fix_mortgage_") ? 3 : 4);
 export function approvedFiles(root) {
   return fs.readdirSync(path.join(root, "docs"))
-    .filter(f => /^core_(s_changes|fix_all|fix_ref|fix_mortgage)_\d{4}-\d{2}-\d{2}\.json$/.test(f))
+    .filter(f => /^core_(s_changes|fix_all|fix_ref|fix_mortgage|fix_cross)_\d{4}-\d{2}-\d{2}\.json$/.test(f))
     .sort((a, b) => a.slice(-15).localeCompare(b.slice(-15)) || KIND(a) - KIND(b));
 }
 

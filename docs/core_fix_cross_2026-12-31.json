@@ -1,0 +1,40 @@
+{
+ "note": "FIX_CROSS_PROMPT.md §1 (client, 2026-12-31): 2 life.mortgage_life cells (major) verified against the PDFs — d77 Menorah 319 c7 adds the early-repayment fee (PDF §1.1 / p[0]); d19 Direct 62/03 c20 drops \"ללא פדיון\" (not in the PDF). Applied exactly as given in data/data_changes_x.json (sha256 b86025d3…) by scripts/apply_core_s_changes.py --patch; every after field is s only. before = each cell state and key order before the patch (for the validators).",
+ "source": "data/data_changes_x.json",
+ "before_sha256_stringify": "63287abbbe058791e41309d4e0c47c2005d8b0a8170357ab616a323a4f1d0bcb",
+ "after_sha256_stringify_client": "ff5ab23cef2d0e8d30a450c575c5c8ffad48f714cb936d6f306e1e76b6d1f934",
+ "patch": [
+  {
+   "cat": "life.mortgage_life",
+   "id": 77,
+   "ci": 7,
+   "s": "כולל פיגורים עד 12 חודשים ועמלת פירעון מוקדם"
+  },
+  {
+   "cat": "life.mortgage_life",
+   "id": 19,
+   "ci": 20,
+   "s": "פרמיה משתנה מדי שנה; תוספת פיגור"
+  }
+ ],
+ "before": [
+  {
+   "fields": {
+    "s": "יתרת ההלוואה כוללת פיגורים עד 12 חודשים"
+   },
+   "keys": [
+    "p",
+    "s"
+   ]
+  },
+  {
+   "fields": {
+    "s": "פרמיה משתנה מדי שנה; תוספת פיגור; ללא פדיון"
+   },
+   "keys": [
+    "p",
+    "s"
+   ]
+  }
+ ]
+}
