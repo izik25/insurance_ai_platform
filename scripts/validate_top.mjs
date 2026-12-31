@@ -1,22 +1,29 @@
-// Head-of-comparison gate (client, TOP_PROMPT.md 2026-12-31). Must exit 0 before any deploy.
+// Head-of-comparison gate (client, TOP_PROMPT.md 2026-12-31, updated by TOP2_PROMPT.md 2026-12-31). Must exit 0 before any deploy.
 //
 //   node scripts/validate_top.mjs [built.html] [--prev-ref REF] [--pdf-dir DIR] [--chrome EXE] [--offline] [--allow-new-docs] [--data-only]
 //
-// 1. Data: DATA is byte for byte the reference (docs/data_reference_2026-12-31.json sha256), the build of git REF (default d42589c)
-//    and the live build (https://polydata-review.vercel.app; --offline skips the live one). --allow-new-docs (an appendix added): the
-//    existing data must still equal the reference build field by field (docs, core / profile cells and rows, gt, outcomes); only new
-//    appendices may be added. The head mapping (TOP below, the client's §3) resolves on the verified row names of DATA.
+// 1. Data: DATA is byte for byte the reference (docs/data_reference_2026-12-31.json sha256), the build of git REF (default 9bfc6b1, the
+//    build live before TOP2_PROMPT.md) and the live build (https://polydata-review.vercel.app; --offline skips it), DATA.docs and its QA
+//    fields included. --allow-new-docs (an appendix added): the existing data must still equal the build of REF field by field (docs,
+//    core / profile cells and rows, gt, outcomes); only new appendices may be added. The head mapping (TOP below, the client's TOP2 §2)
+//    resolves on the verified row names of DATA, and the page's TOP_ROWS is that mapping entry for entry.
 // 2. DOM in headless Chrome, every doc of DATA.docs at 412px and 1440px, all companies chosen: the head of the comparison right after the
-//    compact head holds only "פרמטרים מרכזיים" (mapping, labels, source rows, order; every cell = the full table's cell in text and
-//    classes); then details.more-diffs and details.full-detail, both closed; the differences computed here from s (trim, exact) equal
-//    the section's rows in order, none of the head; N in the summary; "זהה בכל הנספחים: N פרמטרים" inside the section; columns as in
-//    the full table; opening / closing the section shows / hides its table (and its floating heads on a phone); a tap on a head cell
-//    and a difference cell opens the same source as the full table's cell; no quote before a tap, no green on policy-terms rows or
-//    nf cells; "לפרופיל המלא ולסעיפי הנספח" opens "פירוט מלא" at "תנאי הפוליסה" (no single-appendix page, no hash change);
-//    "#profile-N" still opens the single-appendix page, the list links it as "פרופיל הנספח (נספח בודד)"; no JS errors.
-// 3. One doc per category with fewer companies chosen: the differences are computed again.
-// 4. The mapping and the rules are kept in the source (frontend/public/review.html TOP_ROWS) and in CLAUDE.md.
-// 5. Reference counts with all companies (differences / same): d10 25/2, d31 17/12, d2 32/0, d4 28/1, d0 23/1.
+//    compact head ("טבלת סיכום: הנספח שבחרת מול כל החברות", only "פרמטרים מרכזיים": keys, labels, order; every cell = the full
+//    table's cell in text and classes); under it exactly one collapsed element of the compare view, "הצג את כל ההשוואה", closed (no
+//    more-diffs, no "פירוט מלא"); a full-width, centred, ~40px button, the same text when open; inside it in order the differences
+//    table (its section head row "הבדלים נוספים בין הנספחים (N)" in the look of "פרמטרים מרכזיים"), the full table with "תנאי
+//    הפוליסה", docs-meta, the matrix where the category has one, the pair cards; the difference rows = the set computed here from s
+//    (trim, exact), in order, none of the head, N right, "זהה בכל הנספחים: N פרמטרים" last; columns and "אין מוצר מקביל" as in the
+//    full table; open shows / close hides it all with its floating heads; a tap on a head cell and a difference cell opens the same
+//    source as the full table's cell; no quote before a tap, no green on policy-terms rows or nf cells; "לפרופיל המלא ולסעיפי הנספח"
+//    (compact head and source card) opens it at "תנאי הפוליסה" (no single-appendix page, no hash change); a re-render keeps it open,
+//    a new entry starts closed; the list's "פרופיל הנספח (נספח בודד)" and #profile-N open the single-appendix page; at 412px the
+//    head starts on the first screen and the floating heads stay at the top over the columns, also after a horizontal scroll (head
+//    table, differences, full table); no JS errors.
+// 3. One doc per category with two companies chosen: the differences and counts are computed again.
+// 4. CLAUDE.md section 4 holds the three paragraphs of TOP2 §4 word for word; docs/CATEGORIES.md "ראש ההשוואה — פרמטרים מרכזיים" holds
+//    the lists of TOP2 §2 (the same as TOP) and its closing paragraph word for word; the page holds TOP_ROWS / topDiffs / diffTable.
+// 5. Reference counts with all companies (differences / same): d0 21/1, d10 24/2, d31 15/10, d2 28/0, d4 28/1.
 import fs from "node:fs";
 import crypto from "node:crypto";
 import http from "node:http";
@@ -31,56 +38,82 @@ const opt = (name, dflt) => { const k = argv.indexOf(name); return k >= 0 ? argv
 const flags = new Set(argv.filter(a => a.startsWith("--")));
 const positional = argv.filter((a, k) => !a.startsWith("--") && !(k && ["--prev-ref", "--pdf-dir", "--chrome"].includes(argv[k - 1])));
 const PAGE = path.resolve(positional[0] || path.join(ROOT, "frontend", "public", "review.html"));
-const PREV_REF = opt("--prev-ref", "d42589c");
+const PREV_REF = opt("--prev-ref", "9bfc6b1");
 const LIVE = "https://polydata-review.vercel.app/";
 const PDF_DIR = path.resolve(opt("--pdf-dir", path.join(ROOT, "..", "..", "polydata-review", "pdf")));
 const CHROME = opt("--chrome", ["C:/Program Files/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(p => fs.existsSync(p)));
 
-// the client's mapping (TOP_PROMPT.md §3): group, label shown, source row, its verified name
+// the client's mapping (TOP2_PROMPT.md §2, replacing TOP_PROMPT.md §3): group, label shown, source row, its verified name
 const PAY = "תגמול", TERMS = "השתתפות, תקופות וחריגים";
 const TOP = {
-  "health.critical_illness.cancer": [
-    [PAY, "סוג תגמול", "p0", "סוג התגמול"], [PAY, "סכום ביטוח", "c0", "סכום ביטוח למקרה ראשון"],
+  "health.critical_illness.cancer": [ // סרטן, 11
+    [PAY, "סוג תגמול", "p0", "סוג התגמול"],
+    [PAY, "סכום ביטוח", "c0", "סכום ביטוח למקרה ראשון"],
     [PAY, "סרטן מוקדם / CIS – מצבים מכוסים, % / תקרה", "c4", "סרטן מוקדם / CIS – מצבים מכוסים, % / תקרה"],
-    [TERMS, "השתתפות עצמית", "c20", "השתתפות עצמית"], [TERMS, "תקופת אכשרה", "c1", "תקופת אכשרה למקרה ראשון"],
-    [TERMS, "תקופת הישרדות", "c3", "תקופת הישרדות וסיבת המוות"], [TERMS, "מלחמה / טרור", "c17", "מלחמה / טרור"],
-    [TERMS, "מצב רפואי קודם", "c16", "מצב רפואי קודם"], [TERMS, "חריגים כלליים נוספים", "c23", "חריגים כלליים נוספים"],
+    [PAY, "ניתוח ערמונית / פיצוי בגין ניתוח", "c13", "ניתוח ערמונית / פיצוי בגין ניתוח"],
+    [PAY, "הפחתת סכום ביטוח לפי גיל", "c10", "הפחתת סכום ביטוח לפי גיל"],
+    [TERMS, "השתתפות עצמית", "c20", "השתתפות עצמית"],
+    [TERMS, "תקופת אכשרה", "c1", "תקופת אכשרה למקרה ראשון"],
+    [TERMS, "תקופת הישרדות", "c3", "תקופת הישרדות וסיבת המוות"],
+    [TERMS, "מלחמה / טרור", "c17", "מלחמה / טרור"],
+    [TERMS, "מצב רפואי קודם", "c16", "מצב רפואי קודם"],
+    [TERMS, "חריגים כלליים נוספים", "c23", "חריגים כלליים נוספים"],
   ],
-  "health.critical_illness.general": [
-    [PAY, "סוג תגמול", "p0", "סוג התגמול"], [PAY, "סכום ביטוח", "c0", "סכום ביטוח למקרה ראשון ושיעור לפי קבוצה"],
+  "health.critical_illness.general": [ // מחלות קשות, 9
+    [PAY, "סוג תגמול", "p0", "סוג התגמול"],
+    [PAY, "סכום ביטוח", "c0", "סכום ביטוח למקרה ראשון ושיעור לפי קבוצה"],
     [PAY, "פיצוי חלקי / מחלות בדרגה מוקדמת — מצבים, % ותקרה", "c5", "פיצוי חלקי / מחלות בדרגה מוקדמת — מצבים, % ותקרה"],
+    [PAY, "הפחתת סכום ביטוח לפי גיל", "c12", "הפחתת סכום ביטוח לפי גיל"],
     [TERMS, "תקופת אכשרה", "c1", "תקופת אכשרה (כללית / לסרטן / חריגים כגון תאונה)"],
     [TERMS, "תקופת הישרדות", "c3", "תקופת הישרדות, סיבת המוות ותשלום בפטירה"],
     [TERMS, "מצב רפואי קודם", "c15", "מצב רפואי קודם (אבחנה מתועדת לפני הצטרפות / תהליך בירור / חריג גילוי / משך)"],
     [TERMS, "מלחמה / טרור / מהומות", "c16", "מלחמה / טרור / מהומות (כולל תנאי השתתפות פעילה)"],
     [TERMS, "חריגים כלליים נוספים", "c21", "חריגים כלליים נוספים"],
   ],
-  "health.surgeries.israel": [
+  "health.surgeries.israel": [ // ניתוחים, 12
     [null, "סוג הכיסוי", "c0", "סוג הכיסוי (מהשקל הראשון / משלים שב\"ן / עם השתתפות עצמית)"],
-    [PAY, "סוג תגמול", "p0", "סוג התגמול"], [PAY, "ניתוח אצל נותן שירות בהסדר", "c5", "ניתוח אצל נותן שירות בהסדר"],
+    [PAY, "סוג תגמול", "p0", "סוג התגמול"],
+    [PAY, "ניתוח אצל נותן שירות בהסדר", "c5", "ניתוח אצל נותן שירות בהסדר"],
+    [PAY, "ניתוח אצל נותן שירות שלא בהסדר", "c6", "ניתוח אצל נותן שירות שלא בהסדר"],
     [PAY, "שכר מנתח ושכר רופא מרדים", "c7", "שכר מנתח ושכר רופא מרדים"],
-    [TERMS, "השתתפות עצמית", "c3", "השתתפות עצמית – סכום ועל אילו כיסויים חלה"], [TERMS, "תקופת אכשרה", "c16", "תקופת אכשרה וחריג תאונה"],
+    [PAY, "שתל / אביזר – כיסוי, תקרה ואביזר שאינו בכיסוי השב\"ן", "c9", "שתל / אביזר – כיסוי, תקרה ואביזר שאינו בכיסוי השב\"ן"],
+    [PAY, "התייעצויות – מספר ותקרה", "c11", "התייעצויות – מספר ותקרה"],
+    [PAY, "ימי אשפוז מרביים", "c12", "ימי אשפוז מרביים"],
+    [TERMS, "השתתפות עצמית", "c3", "השתתפות עצמית – סכום ועל אילו כיסויים חלה"],
+    [TERMS, "תקופת אכשרה", "c16", "תקופת אכשרה וחריג תאונה"],
     [TERMS, "מלחמה, איבה ושירות ביטחוני", "c20", "מלחמה, איבה ושירות ביטחוני"],
     [TERMS, "חריגים ייחודיים ותחולת חריגי התנאים הכלליים", "c21", "חריגים ייחודיים ותחולת חריגי התנאים הכלליים"],
   ],
-  "health.transplants": [
+  "health.transplants": [ // השתלות, 9
     [null, "גיאוגרפיה ומסגרת הכיסוי", "c0", "גיאוגרפיה ומסגרת הכיסוי (חו\"ל / ישראל / טיפולים מיוחדים)"],
-    [PAY, "סוג תגמול", "p0", "סוג התגמול"], [PAY, "תקרת שיפוי — השתלה", "c4", "תקרת שיפוי — השתלה (איבר מאדם / מח עצם מתורם / לב מלאכותי)"],
-    [TERMS, "תקופת אכשרה", "c23", "תקופת אכשרה וחריג תאונה"], [TERMS, "מצב רפואי קודם", "c28", "מצב רפואי קודם"],
+    [PAY, "סוג תגמול", "p0", "סוג התגמול"],
+    [PAY, "תקרת שיפוי — השתלה", "c4", "תקרת שיפוי — השתלה (איבר מאדם / מח עצם מתורם / לב מלאכותי)"],
+    [PAY, "תקרת שיפוי — טיפול מיוחד מחוץ לישראל", "c8", "תקרת שיפוי — טיפול מיוחד מחוץ לישראל (שלא בהסכם ובהסכם)"],
+    [PAY, "פיצוי חד-פעמי להשתלה ללא השתתפות המבטח", "c22", "פיצוי חד-פעמי להשתלה ללא השתתפות המבטח"],
+    [PAY, "גמלת החלמה חודשית לאחר השתלה בחו\"ל", "c21", "גמלת החלמה חודשית לאחר השתלה בחו\"ל"],
+    [PAY, "הוצאות שהייה בחו\"ל (תקרה יומית ומגבלת ימים)", "c12", "הוצאות שהייה בחו\"ל (תקרה יומית ומגבלת ימים)"],
+    [TERMS, "תקופת אכשרה", "c23", "תקופת אכשרה וחריג תאונה"],
+    [TERMS, "מצב רפואי קודם", "c28", "מצב רפואי קודם"],
   ],
-  "life.mortgage_life": [
-    [PAY, "סוג תגמול", "p0", "סוג התגמול"], [PAY, "חישוב סכום הביטוח ומעקב אחר יתרת ההלוואה", "c5", "חישוב סכום הביטוח ומעקב אחר יתרת ההלוואה"],
+  "life.mortgage_life": [ // חיים למשכנתא, 5
+    [PAY, "סוג תגמול", "p0", "סוג התגמול"],
+    [PAY, "חישוב סכום הביטוח ומעקב אחר יתרת ההלוואה", "c5", "חישוב סכום הביטוח ומעקב אחר יתרת ההלוואה"],
     [PAY, "תקרה סטטוטורית ושיעור כיסוי", "c6", "תקרה סטטוטורית ושיעור כיסוי"],
-    [TERMS, "תקופת אכשרה", "c4", "תקופת אכשרה (ומקרה ביטוח במהלכה)"], [TERMS, "חריג התאבדות", "c14", "חריג התאבדות"],
+    [TERMS, "תקופת אכשרה", "c4", "תקופת אכשרה (ומקרה ביטוח במהלכה)"],
+    [TERMS, "חריג התאבדות", "c14", "חריג התאבדות"],
   ],
 };
-const REF_COUNTS = { 10: [25, 2], 31: [17, 12], 2: [32, 0], 4: [28, 1], 0: [23, 1] };
+const CAT_HE = {"health.critical_illness.cancer": "סרטן", "health.critical_illness.general": "מחלות קשות", "health.surgeries.israel": "ניתוחים", "health.transplants": "השתלות", "life.mortgage_life": "חיים למשכנתא"};
+// TOP2_PROMPT.md §4: the three paragraphs of CLAUDE.md section 4 and the closing paragraph of docs/CATEGORIES.md, word for word
+const CLAUDE_4 = ["1. **ראש ההשוואה**: מיד בפתיחה, מתחת לכותרת הקומפקטית, מופיעה `טבלת סיכום: הנספח שבחרת מול כל החברות` ובה `פרמטרים מרכזיים` בלבד. הרשימה, לפי `docs/CATEGORIES.md`, פותחת בסוג התגמול ובכל הסכומים העיקריים (סכומי ביטוח, תקרות, סכומים ליום, השתתפות עצמית כשרלוונטי), ואחריהם תקופות וחריגים. הנספח הנבחר בעמודה הראשונה, ושאר החברות לצידו. מוצגים ערכים קצרים ומספרים, בלי ציטוטים.", "2. **כל השאר תחת כפתור אחד, `הצג את כל ההשוואה`**, סגור כברירת מחדל: `הבדלים נוספים בין הנספחים (N)` (עם `זהה בכל הנספחים: N פרמטרים`), טבלת הליבה המלאה, `תנאי הפוליסה`, המטריצות וההשוואה הזוגית. אין שני מקטעים מקופלים נפרדים.", "3. **הכל השוואתי**: כל טבלה, כולל המטריצות ושורות הפרופיל, מציגה את כל החברות זו לצד זו באותן עמודות. הקישור `לפרופיל המלא ולסעיפי הנספח` בתצוגת ההשוואה פותח את `הצג את כל ההשוואה` בשורות `תנאי הפוליסה`, ולא עמוד של נספח בודד. עמוד הנספח הבודד נגיש מרשימת הנספחים בקישור `פרופיל הנספח (נספח בודד)`."];
+const CATEGORIES_P = "מתחת לראש ההשוואה כפתור אחד, `הצג את כל ההשוואה`, סגור כברירת מחדל. בתוכו, ראשון, `הבדלים נוספים בין הנספחים (N)`: כל שורות הליבה והפרופיל שאינן בראש ההשוואה ושערכי ה-`s` שלהן בעמודות המוצגות אינם זהים אחרי trim. הסדר: שורות ליבה עם יתרון (`adv`), שאר שורות הליבה השונות לפי סדרן, שורות הפרופיל השונות לפי סדרן. בסוף: `זהה בכל הנספחים: N פרמטרים`. אחריו הטבלה המלאה, `תנאי הפוליסה`, המטריצות וההשוואה הזוגית.";
+const REF_COUNTS = { 0: [21, 1], 10: [24, 2], 31: [15, 10], 2: [28, 0], 4: [28, 1] };  // TOP2_PROMPT.md §6.5
 
 const errors = [];
 const fail = m => errors.push(m);
 const dataText = html => { const m = html.indexOf("const DATA = "); if (m < 0) throw new Error("DATA not found"); return html.slice(m + 13, html.indexOf("\n", m)).replace(/;\s*$/, ""); };
 const sha = t => crypto.createHash("sha256").update(t, "utf8").digest("hex");
-let server = null;
+let server = null, DOCS_N = 0;
 
 // ---------------------------------------------------------------- 1. data
 const html = fs.readFileSync(PAGE, "utf8");
@@ -128,12 +161,30 @@ for (const [cat, rows] of Object.entries(TOP)) {
   }
 }
 for (const cat of Object.keys(DATA.core || {})) if (!TOP[cat]) fail(`category ${cat} has core rows but no approved head mapping`);
-// 4. kept in the source and in the standing instructions
+// 4. kept in the source and in the standing instructions (TOP2_PROMPT.md §4)
 {
+  const n0 = errors.length;
   const src = fs.readFileSync(path.join(ROOT, "frontend", "public", "review.html"), "utf8"), cl = fs.readFileSync(path.join(ROOT, "CLAUDE.md"), "utf8");
-  if (!/const TOP_ROWS = \{/.test(src) || !/function topDiffs\(/.test(src) || !/function moreDiffs\(/.test(src)) fail("TOP_ROWS / topDiffs / moreDiffs missing from frontend/public/review.html");
-  if (!/validate_top\.mjs/.test(cl) || !/TOP_PROMPT\.md/.test(cl)) fail("CLAUDE.md does not hold the TOP_PROMPT.md rules / validate_top.mjs");
-  console.log(`[4] mapping in review.html (TOP_ROWS), rules in CLAUDE.md: ${errors.length ? "see failures" : "present"}`);
+  if (!/const TOP_ROWS = \{/.test(src) || !/function topDiffs\(/.test(src) || !/function diffTable\(/.test(src)) fail("TOP_ROWS / topDiffs / diffTable missing from frontend/public/review.html");
+  const s4 = cl.match(/^## 4\. תצוגה[^\n]*\n([\s\S]*?)(?=^## )/m);
+  if (!s4) fail("CLAUDE.md has no section '## 4. תצוגה'");
+  else CLAUDE_4.forEach((p, k) => { if (!s4[1].includes(p)) fail(`CLAUDE.md section 4: paragraph ${k + 1} is not word for word TOP2_PROMPT.md §4`); });
+  if (/details\.more-diffs|details\.full-detail/.test(cl)) fail("CLAUDE.md still describes details.more-diffs / details.full-detail");
+  if (!/validate_top\.mjs/.test(cl)) fail("CLAUDE.md does not name scripts/validate_top.mjs");
+  const cf = path.join(ROOT, "docs", "CATEGORIES.md"), ct = fs.existsSync(cf) ? fs.readFileSync(cf, "utf8") : null;
+  const sec = ct && ct.match(/^## ראש ההשוואה — פרמטרים מרכזיים\n([\s\S]*?)(?=^## |(?![\s\S]))/m);
+  if (!sec) fail("docs/CATEGORIES.md has no section 'ראש ההשוואה — פרמטרים מרכזיים'");
+  else {
+    if (!sec[1].includes(CATEGORIES_P)) fail("docs/CATEGORIES.md: the paragraph under the head is not word for word TOP2_PROMPT.md §4");
+    for (const [cat, rows] of Object.entries(TOP)) {
+      const h = sec[1].match(new RegExp("^### " + CAT_HE[cat] + " \\(`" + cat.replace(/\./g, "\\.") + "`\\)[^\\n]*\\n([\\s\\S]*?)(?=^### |(?![\\s\\S]))", "m"));
+      if (!h) { fail(`docs/CATEGORIES.md: no list for ${cat}`); continue; }
+      const got = h[1].split("\n").filter(x => /^\| /.test(x) && !/^\| קבוצה /.test(x)).map(x => x.slice(2, -2).split(" | "));
+      const want = rows.map(([g, l, r, n]) => [g || "—", l, r, n]);
+      if (JSON.stringify(got) !== JSON.stringify(want)) fail(`docs/CATEGORIES.md: the list of ${cat} differs from TOP2_PROMPT.md §2`);
+    }
+  }
+  console.log(`[4] mapping in review.html (TOP_ROWS), CLAUDE.md section 4, docs/CATEGORIES.md: ${errors.length === n0 ? "present, word for word" : "see failures"}`);
 }
 if (flags.has("--data-only") || errors.length) finish();
 
@@ -190,7 +241,7 @@ const IN_PAGE = String(() => {
   const offered = d => Object.keys(COS).filter(id => id !== d.coId && findOutcome(d, id));
   const labelOf = th => { const x = th.querySelector(".rl, .rl-full"); return x ? x.textContent : null; };
   const rowKey = tr => { const b = tr.cells[0].querySelector(".row-all-btn"); return b ? (b.dataset.sec ? "p" : "c") + b.dataset.row : null; };
-  const full = () => document.querySelector("#compare details.full-detail > .fd-body > .core-scroll > table.core-cmp");
+  const full = () => document.querySelector("#compare > details.all-compare > .ac-body > .core-scroll > table.core-cmp.full-cmp");
   const fullRow = (t, key) => key[0] === "p" ? t.querySelector("tbody.core-profile-rows").rows[Number(key.slice(1)) + 1] : t.querySelector("tbody.core-main-rows").rows[Number(key.slice(1))];
   const heads = t => [...t.tHead.rows[0].cells].map(c => norm(c.textContent));
   const sOf = (d, key) => { const c = key[0] === "p" ? profileCellOf(d, Number(key.slice(1))) : coreCellOf(d, Number(key.slice(1))); return c ? String(c.s).trim() : null; };
@@ -213,42 +264,75 @@ const IN_PAGE = String(() => {
     await frames(1);
     return sig;
   }
-  window.__vt = { frames, norm, NF, docOf, offered, labelOf, rowKey, full, fullRow, heads, expectDiffs, tapSig };
+  // phone: scrolled into table x, its floating heads are visible at the top of the screen, each head over its column, also after a
+  // horizontal scroll of the table (null when aligned, else the failure)
+  async function floatAligned(x, T) {
+    const sc = x.closest(".core-scroll");
+    const check = async (what) => {
+      await frames(3); updateFloats(); await frames(1);
+      const f = [...document.querySelectorAll("body > .core-float-head")].find(z => !z.hidden);
+      if (!f || f._src !== x) return T + ": no floating heads over " + what;
+      const fr = f.getBoundingClientRect();
+      if (Math.abs(fr.top) > 1) return T + ": floating heads not at the top of the screen (" + Math.round(fr.top) + "px) " + what;
+      const a = [...f.querySelectorAll("thead th")].map(c => c.getBoundingClientRect()), b = [...x.tHead.rows[0].cells].map(c => c.getBoundingClientRect());
+      if (a.length !== b.length || a.some((r, k) => Math.abs(r.left - b[k].left) > 1.5 || Math.abs(r.width - b[k].width) > 1.5)) return T + ": floating heads not over the columns " + what;
+      return null;
+    };
+    scrollTo(0, Math.round(scrollY + x.getBoundingClientRect().top) + Math.min(240, x.offsetHeight / 2)); 
+    let m = await check("(" + (x.classList.contains("full-cmp") ? "full table" : x.querySelector("tbody.key-rows") ? "head table" : "differences") + ")");
+    if (m) return m;
+    if (sc.scrollWidth > sc.clientWidth + 2) { sc.scrollLeft = -Math.round((sc.scrollWidth - sc.clientWidth) / 2); sc.dispatchEvent(new Event("scroll")); m = await check("after a horizontal scroll"); sc.scrollLeft = 0; sc.dispatchEvent(new Event("scroll")); }
+    return m;
+  }
+  window.__vt = { frames, norm, NF, docOf, offered, labelOf, rowKey, full, fullRow, heads, expectDiffs, tapSig, floatAligned };
 });
 
 async function checkDoc(pg, i, width, subset = null) {
   const mob = width <= 600;
   return pg.ev(`(async () => {
-    const { frames, norm, NF, docOf, offered, labelOf, rowKey, full, fullRow, heads, expectDiffs, tapSig } = window.__vt;
+    const { frames, norm, NF, docOf, offered, labelOf, rowKey, full, fullRow, heads, expectDiffs, tapSig, floatAligned } = window.__vt;
     const bad = [], mob = ${mob}, d = docOf(${i}), T = "d${i} @${width}" + (${JSON.stringify(subset)} ? " (subset)" : ""), info = {};
     if (!d) return { bad: [T + ": no doc"], info };
     location.hash = ""; await frames(1);
     const all = offered(d), cos = ${JSON.stringify(subset)} ? all.slice(0, ${subset || 0}) : all;
     showCompare(d, cos); await frames(3);
     const box = document.getElementById("compare"), sel = box.querySelector(":scope > article.sel-compact");
-    const head = sel && sel.nextElementSibling, md = head && head.nextElementSibling, fd = md && md.nextElementSibling;
+    const head = sel && sel.nextElementSibling, ac = head && head.nextElementSibling;
     if (!head || !head.matches("article.core-panel") || norm(head.querySelector("h2").textContent) !== "טבלת סיכום: הנספח שבחרת מול כל החברות") return { bad: [T + ": no head of the comparison right after the compact head"], info };
-    if (!md || !md.matches("details.more-diffs") || md.open) bad.push(T + ": details.more-diffs missing or open");
-    if (!fd || !fd.matches("details.full-detail") || fd.open || norm(fd.querySelector(":scope > summary").textContent) !== "פירוט מלא") bad.push(T + ": details.full-detail missing or open");
+    // exactly one collapsed element at the level of the compare view: "הצג את כל ההשוואה", closed; no more-diffs / "פירוט מלא"
+    const tops = [...box.querySelectorAll(":scope > details")];
+    if (tops.length !== 1 || tops[0] !== ac || !ac.matches("details.all-compare")) bad.push(T + ": " + tops.length + " collapsed sections at the compare level (want only details.all-compare right after the head)");
+    if (!ac || !ac.matches("details")) return { bad, info };
+    const summ = ac.querySelector(":scope > summary");
+    if (ac.open) bad.push(T + ": 'הצג את כל ההשוואה' open by default");
+    if (!summ || norm(summ.textContent) !== "הצג את כל ההשוואה") bad.push(T + ": button text " + JSON.stringify(summ && norm(summ.textContent)));
+    if (box.querySelector("details.more-diffs, details.full-detail") || [...box.querySelectorAll("summary")].some(x => norm(x.textContent) === "פירוט מלא")) bad.push(T + ": a separate more-diffs / 'פירוט מלא' section is still there");
     const tt = [...head.querySelectorAll("table.core-cmp")];
     if (tt.length !== 1) return { bad: [...bad, T + ": " + tt.length + " tables in the head"], info };
     const t = tt[0], ft = full(), ds = t._ctx.ds;
-    if (!ft) return { bad: [...bad, T + ": no full table"], info };
+    if (!ft) return { bad: [...bad, T + ": no full table inside 'הצג את כל ההשוואה'"], info };
+    // inside the open area, in order: the differences table, the full table (with "תנאי הפוליסה"), docs-meta, the matrix, the pair cards
+    const body = ac.querySelector(":scope > .ac-body"), kids = body ? [...body.children] : [];
+    const dt = kids[0] && kids[0].querySelector(":scope > table.core-cmp");
+    const order = kids.map(k => k.matches(".core-scroll") ? (k.querySelector(":scope > table.full-cmp") ? "full" : k.querySelector("tbody.diff-rows") ? "diff" : "?") : k.matches(".docs-meta") ? "meta" : k.matches("details.mx-box") ? "matrix" : k.matches("details.pairwise-box") ? "pairs" : k.tagName);
+    const wantOrder = ["diff", "full", "meta", ...(DATA.core[d.cat].matrix ? ["matrix"] : []), "pairs"];
+    if (JSON.stringify(order) !== JSON.stringify(wantOrder)) bad.push(T + ": open area holds " + JSON.stringify(order) + " want " + JSON.stringify(wantOrder));
+    if (DATA.profile[d.cat] && !ft.querySelector("tbody.core-profile-rows tr.profile-sec")) bad.push(T + ": no 'תנאי הפוליסה' in the full table");
     const bodies = [...t.tBodies].map(b => b.className);
     if (bodies.filter(c => c !== "core-missing").join() !== "key-rows") bad.push(T + ": head bodies " + bodies);
     const kr = t.querySelector("tbody.key-rows");
+    const secOk = (th, span) => th.colSpan === ds.length + 1 && getComputedStyle(th).textAlign === "start" && getComputedStyle(span).position === "sticky";
     if (!kr.rows[0].matches("tr.key-sec") || norm(kr.rows[0].textContent) !== "פרמטרים מרכזיים") bad.push(T + ": no 'פרמטרים מרכזיים' section head");
-    else { const th = kr.rows[0].cells[0], st = getComputedStyle(th); if (th.colSpan !== ds.length + 1 || st.textAlign !== "start" || getComputedStyle(th.querySelector(".ks-t")).position !== "sticky") bad.push(T + ": section head layout"); }
-    // columns: the same heads and order in the head, the differences and the full table
+    else if (!secOk(kr.rows[0].cells[0], kr.rows[0].querySelector(".ks-t"))) bad.push(T + ": section head layout");
+    // columns: the same heads and order in the head, the differences and the full table; the same "אין מוצר מקביל" line
     if (JSON.stringify(heads(t)) !== JSON.stringify(heads(ft))) bad.push(T + ": head columns differ from the full table");
     if (JSON.stringify(ft._ctx.ds.map(x => x.i)) !== JSON.stringify(ds.map(x => x.i))) bad.push(T + ": column docs differ from the full table");
     const miss = t.querySelector("tbody.core-missing"), fmiss = ft.querySelector("tbody.core-missing");
     if (!!miss !== !!fmiss || (miss && miss.textContent !== fmiss.textContent)) bad.push(T + ": 'אין מוצר מקביל' line differs from the full table");
-    // the rows: groups, labels, source rows, order; every cell = the full table's
+    // the head rows: groups, labels, source rows, order; every cell = the full table's
     const want = window.__TOP[d.cat], got = [];
-    let group;
     for (const tr of [...kr.rows].slice(1)) {
-      if (tr.matches("tr.key-group")) { group = norm(tr.textContent); got.push(["G", group]); continue; }
+      if (tr.matches("tr.key-group")) { got.push(["G", norm(tr.textContent)]); continue; }
       got.push([labelOf(tr.cells[0]), rowKey(tr)]);
       if (tr.cells[0].querySelector(".rn")) bad.push(T + ": row number in the head");
       const fr = fullRow(ft, rowKey(tr));
@@ -262,86 +346,103 @@ async function checkDoc(pg, i, width, subset = null) {
     const exp = []; let g2;
     for (const [g, l, src] of want) { if (g && g !== g2) exp.push(["G", g]); g2 = g; exp.push([l, (src[0] === "p" ? "p" : "c") + src.slice(1)]); }
     if (JSON.stringify(got) !== JSON.stringify(exp)) bad.push(T + ": head rows " + JSON.stringify(got) + " want " + JSON.stringify(exp));
-    // the differences
+    // the differences: computed here, the section head row "הבדלים נוספים בין הנספחים (N)" in the look of "פרמטרים מרכזיים"
     const ex = expectDiffs(d, ds, ft);
-    const sum = norm(md.querySelector(":scope > summary").textContent), mN = sum.match(/^הבדלים נוספים בין הנספחים \\((\\d+)\\)$/);
-    const dt = md.querySelector("table.core-cmp"), drows = dt ? [...dt.querySelector("tbody.diff-rows").rows].filter(tr => !tr.matches("tr.same-row")) : [];
-    const dk = drows.map(rowKey);
+    if (!dt) return { bad: [...bad, T + ": no differences table first in the open area"], info };
+    const db = dt.querySelector("tbody.diff-rows"), dsec = db.rows[0];
+    const drows = [...db.rows].filter(tr => !tr.matches("tr.diff-sec, tr.same-row, tr.diff-none")), dk = drows.map(rowKey);
     info.diffs = dk.length; info.same = ex.same; info.cols = ds.length;
-    if (!mN || Number(mN[1]) !== dk.length) bad.push(T + ": summary '" + sum + "' for " + dk.length + " rows");
+    const mN = dsec && norm(dsec.textContent).match(/^הבדלים נוספים בין הנספחים \\((\\d+)\\)$/);
+    if (!dsec.matches("tr.diff-sec") || !mN || Number(mN[1]) !== ex.rows.length || Number(mN[1]) !== dk.length) bad.push(T + ": section head '" + (dsec && norm(dsec.textContent)) + "' for " + dk.length + " rows (computed " + ex.rows.length + ")");
+    else {
+      const th = dsec.cells[0], kth = kr.rows[0].cells[0];
+      if (!secOk(th, dsec.querySelector(".ds-t")) || getComputedStyle(th).backgroundColor !== getComputedStyle(kth).backgroundColor || getComputedStyle(th).color !== getComputedStyle(kth).color) bad.push(T + ": differences section head not in the look of 'פרמטרים מרכזיים'");
+    }
     if (JSON.stringify(dk) !== JSON.stringify(ex.rows)) bad.push(T + ": difference rows " + JSON.stringify(dk) + " want " + JSON.stringify(ex.rows));
     const topKeys = new Set(want.map(m => (m[2][0] === "p" ? "p" : "c") + m[2].slice(1)));
     if (dk.some(k => topKeys.has(k))) bad.push(T + ": a head row among the differences");
-    const sameTxt = "זהה בכל הנספחים: " + ex.same + " פרמטרים";
-    const sameEl = md.querySelector("tr.same-row, p.md-same");
-    if (!sameEl || norm(sameEl.textContent) !== sameTxt) bad.push(T + ": same line " + JSON.stringify(sameEl && norm(sameEl.textContent)) + " want " + JSON.stringify(sameTxt));
-    if (!dk.length && !md.querySelector("p.md-none")) bad.push(T + ": no 'לא נמצאו הבדלים מהותיים'");
-    if (dt) {
-      if (JSON.stringify(heads(dt)) !== JSON.stringify(heads(ft))) bad.push(T + ": difference columns differ from the full table");
-      drows.forEach(tr => {
-        const k = rowKey(tr), fr = fullRow(ft, k), row = k[0] === "p" ? DATA.profile[d.cat].rows[+k.slice(1)] : DATA.core[d.cat].rows[+k.slice(1)];
-        if (labelOf(tr.cells[0]) !== row.l || tr.cells[0].querySelector(".rn")) bad.push(T + " " + k + ": difference label");
-        for (let c = 1; c < tr.cells.length; c++) { const a = tr.cells[c], b = fr.cells[c]; if (a.className !== b.className || a.textContent !== b.textContent) bad.push(T + " " + k + " col " + c + ": difference cell differs from the full table"); }
-      });
-    }
+    const sameTxt = "זהה בכל הנספחים: " + ex.same + " פרמטרים", last = db.rows[db.rows.length - 1];
+    if (!last.matches("tr.same-row") || norm(last.textContent) !== sameTxt) bad.push(T + ": same line " + JSON.stringify(norm(last.textContent)) + " want " + JSON.stringify(sameTxt));
+    if (!dk.length && !db.querySelector("tr.diff-none")) bad.push(T + ": no 'לא נמצאו הבדלים מהותיים'");
+    if (JSON.stringify(heads(dt)) !== JSON.stringify(heads(ft))) bad.push(T + ": difference columns differ from the full table");
+    drows.forEach(tr => {
+      const k = rowKey(tr), fr = fullRow(ft, k), row = k[0] === "p" ? DATA.profile[d.cat].rows[+k.slice(1)] : DATA.core[d.cat].rows[+k.slice(1)];
+      if (labelOf(tr.cells[0]) !== row.l || tr.cells[0].querySelector(".rn")) bad.push(T + " " + k + ": difference label");
+      for (let c = 1; c < tr.cells.length; c++) { const a = tr.cells[c], b = fr.cells[c]; if (a.className !== b.className || a.textContent !== b.textContent) bad.push(T + " " + k + " col " + c + ": difference cell differs from the full table"); }
+    });
     // no source before a tap; no green on policy-terms rows or grey cells
-    for (const tb of [kr, ...(dt ? [dt.querySelector("tbody.diff-rows")] : [])]) {
+    for (const tb of [kr, db]) {
       if (tb.querySelector(".cp, .gt-block, .src-inline-row, td a")) bad.push(T + ": quote / link in " + tb.className + " before a tap");
       if (tb.querySelector("td.adv.nf, td.adv[data-sec=p]")) bad.push(T + ": green on a policy-terms row or a grey cell");
       tb.querySelectorAll("td.core-tap").forEach(td => { if (NF.includes(td.querySelector(".cs").textContent) && !td.classList.contains("nf")) bad.push(T + ": not-found cell not grey"); });
     }
-    // open / close the differences: the table shows / hides, with its floating heads on a phone
-    if (dt) {
-      if (dt.checkVisibility()) bad.push(T + ": difference table visible while closed");
-      md.open = true; await frames(2);
-      if (!dt.checkVisibility()) bad.push(T + ": difference table hidden while open");
-      if (mob) {
-        scrollTo(0, Math.round(scrollY + dt.getBoundingClientRect().top) + 80); await frames(3);
-        const f = [...document.querySelectorAll("body > .core-float-head")].find(x => !x.hidden);
-        if (!f || f._src !== dt) bad.push(T + ": no floating heads over the open difference table");
-      }
-      // a tap in the differences opens the cell's own source
-      const dtd = dt.querySelector("tbody.diff-rows td.core-tap");
-      if (dtd) {
-        const k = rowKey(dtd.closest("tr")), a = await tapSig(dt, dtd, mob);
-        fd.open = true; await frames(2);
-        const b = await tapSig(ft, fullRow(ft, k).cells[+dtd.dataset.k + 1], mob);
-        fd.open = false; await frames(1);
-        if (!a || a !== b) bad.push(T + ": difference tap source differs from the full table's (" + k + ")");
-      }
-      md.open = false; await frames(2);
-      if (dt.checkVisibility()) bad.push(T + ": difference table visible after closing");
-      if (mob && [...document.querySelectorAll("body > .core-float-head")].some(x => !x.hidden && x._src === dt)) bad.push(T + ": floating heads of the closed difference table");
-      scrollTo(0, 0); await frames(2);
+    // the button: full width, centred, about 40px, no marker; the same text when open
+    const sr = summ.getBoundingClientRect(), ar = ac.getBoundingClientRect(), ss = getComputedStyle(summ);
+    if (sr.height < 38 || sr.height > 48 || Math.abs(sr.width - ar.width) > 1 || ss.textAlign !== "center" || ss.justifyContent !== "center" || ss.display === "list-item") bad.push(T + ": button layout (" + Math.round(sr.height) + "px, " + ss.display + ", " + ss.textAlign + ")");
+    // closed: nothing inside it shows; open: all shows; closed again: hidden, with its floating heads
+    const insideVis = () => [dt, ft].map(x => x.checkVisibility());
+    if (insideVis().some(Boolean)) bad.push(T + ": a table of the closed area is visible");
+    ac.open = true; await frames(2);
+    if (!insideVis().every(Boolean)) bad.push(T + ": the open area does not show its tables");
+    if (norm(summ.textContent) !== "הצג את כל ההשוואה") bad.push(T + ": button text changes when open");
+    if (mob && !${JSON.stringify(subset)}) for (const x of [dt, ft]) { const m = await floatAligned(x, T); if (m) bad.push(m); }
+    // a tap in the differences opens the cell's own source
+    const dtd = db.querySelector("td.core-tap");
+    if (dtd) {
+      const k = rowKey(dtd.closest("tr")), a = await tapSig(dt, dtd, mob), b = await tapSig(ft, fullRow(ft, k).cells[+dtd.dataset.k + 1], mob);
+      if (!a || a !== b) bad.push(T + ": difference tap source differs from the full table's (" + k + ")");
     }
     // a tap on a head cell (a core row and the policy-terms row) opens the same source as the full table
     for (const sec of ["", "p"]) {
       const td = [...kr.querySelectorAll("td.core-tap")].find(x => (x.dataset.sec || "") === sec);
       if (!td) continue;
-      const k = rowKey(td.closest("tr")), a = await tapSig(t, td, mob);
-      fd.open = true; await frames(2);
-      const b = await tapSig(ft, fullRow(ft, k).cells[+td.dataset.k + 1], mob);
-      fd.open = false; await frames(1);
+      const k = rowKey(td.closest("tr")), a = await tapSig(t, td, mob), b = await tapSig(ft, fullRow(ft, k).cells[+td.dataset.k + 1], mob);
       if (!a || a !== b) bad.push(T + ": head tap source differs from the full table's (" + k + ")");
     }
+    scrollTo(0, Math.round(scrollY + dt.getBoundingClientRect().top) + 60); await frames(3);
+    ac.open = false; await frames(3);
+    if (insideVis().some(Boolean)) bad.push(T + ": a table still visible after closing");
+    if ([...document.querySelectorAll("body > .core-float-head")].some(x => !x.hidden && (x._src === dt || x._src === ft))) bad.push(T + ": floating heads of the closed area");
+    scrollTo(0, 0); await frames(2);
     if (${JSON.stringify(subset)}) return { bad, info };
-    // "לפרופיל המלא ולסעיפי הנספח": opens "פירוט מלא" at "תנאי הפוליסה", not the single-appendix page, no hash change
+    // the phone: the head of the comparison starts on the first screen; its floating heads stay on top and on the columns
+    if (mob) {
+      const hr = head.getBoundingClientRect(), kt = kr.rows[0].getBoundingClientRect();
+      if (hr.top >= innerHeight || kt.top >= innerHeight) bad.push(T + ": the head of the comparison does not start on the first screen (" + Math.round(kt.top) + "px)");
+      // (with the area open, so that the page scrolls past the head table's own column heads)
+      ac.open = true; await frames(2);
+      const m = await floatAligned(t, T); if (m) bad.push(m);
+      ac.open = false; scrollTo(0, 0); await frames(2);
+    }
+    // "לפרופיל המלא ולסעיפי הנספח": opens "הצג את כל ההשוואה" at "תנאי הפוליסה", not the single-appendix page, no hash change
     const pl = sel.querySelector("a.profile-link");
     if (pl) {
       const h0 = location.hash; pl.click(); await frames(3);
       const ps = ft.querySelector("tr.profile-sec"), r = ps && ps.getBoundingClientRect();
-      if (!fd.open) bad.push(T + ": profile link did not open 'פירוט מלא'");
+      if (!ac.open) bad.push(T + ": profile link did not open 'הצג את כל ההשוואה'");
       if (location.hash !== h0 || !document.getElementById("view-profile").hidden || document.getElementById("view-compare").hidden) bad.push(T + ": profile link opened the single-appendix page");
       if (!r || r.bottom < 0 || r.top > innerHeight) bad.push(T + ": 'תנאי הפוליסה' not shown after the profile link");
       // the same from a source card
-      fd.open = false; scrollTo(0, 0); await frames(2);
+      ac.open = false; scrollTo(0, 0); await frames(2);
       const td = kr.querySelector("td.core-tap"); td.click(); await frames(2);
       const card = mob ? document.querySelector("body > .src-backdrop .src-sheet") : td.closest("tr").nextElementSibling, pl2 = card && card.querySelector("a.profile-link");
-      if (pl2) { pl2.click(); await frames(3); if (!fd.open || location.hash !== h0 || document.querySelector(".src-backdrop")) bad.push(T + ": profile link of a source card"); }
+      if (pl2) { pl2.click(); await frames(3); if (!ac.open || location.hash !== h0 || document.querySelector(".src-backdrop")) bad.push(T + ": profile link of a source card"); }
       else if (!d.replacedPdf) bad.push(T + ": no profile link in the source card");
       if (!mob && t.querySelector("tr.src-inline-row")) td.click();
+      // a re-render of the same view (QA / client mode) keeps the state; a new entry starts closed
+      ac.open = true; showCompare(d, cos, { keep: true }); await frames(3);
+      const ac2 = document.querySelector("#compare > details.all-compare");
+      if (!ac2 || !ac2.open) bad.push(T + ": a re-render of the same view closed 'הצג את כל ההשוואה'");
+      showCompare(d, cos); await frames(2);
+      if (document.querySelector("#compare > details.all-compare").open) bad.push(T + ": a new entry did not start closed");
     } else if (!d.replacedPdf) bad.push(T + ": no profile link in the compact head");
-    // #profile-N: still the single-appendix page
+    // the list's "פרופיל הנספח (נספח בודד)" opens the single-appendix page; #profile-N still does
+    const la = document.querySelector('#list a.profile-single[href="#profile-' + d.i + '"]');
+    if (la) {
+      la.click(); await frames(3);
+      if (document.getElementById("view-profile").hidden || !document.getElementById("view-compare").hidden) bad.push(T + ": the list's single-appendix link does not open the single-appendix page");
+      history.replaceState(null, "", location.pathname + location.search); routeProfile(); await frames(1);
+    }
     location.hash = "#profile-" + d.i; await frames(3);
     if (document.getElementById("view-profile").hidden || !document.getElementById("view-compare").hidden) bad.push(T + ": #profile-" + d.i + " does not open the single-appendix page");
     history.replaceState(null, "", location.pathname + location.search); routeProfile(); await frames(1);
@@ -350,6 +451,7 @@ async function checkDoc(pg, i, width, subset = null) {
 }
 
 const DOCS = process.env.VT_DOCS ? process.env.VT_DOCS.split(",").map(Number) : DATA.docs.map(d => d.i);
+DOCS_N = DOCS.length;
 for (const width of [412, 1440]) {
   const pg = await openPage(width);
   // the list (ORDER: the appendices it lists): the single-appendix link, with its label, except a replaced PDF
@@ -389,6 +491,6 @@ function finish() {
     console.error(`TOP VALIDATION FAILED (${errors.length}):\n` + errors.slice(0, 80).join("\n"));
     process.exit(1);
   }
-  console.log(`TOP VALIDATION OK: DATA byte-for-byte the reference; head / differences / full detail checked on ${DOCS.length} documents at 412px and 1440px.`);
+  console.log(flags.has("--data-only") ? "TOP VALIDATION OK (data, mapping and rules only; no DOM checks)" : `TOP VALIDATION OK: DATA byte-for-byte the reference; head / "הצג את כל ההשוואה" checked on ${DOCS_N} documents at 412px and 1440px.`);
   process.exit(0);
 }

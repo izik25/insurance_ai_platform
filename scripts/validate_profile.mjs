@@ -249,9 +249,9 @@ async function checkDoc(pg, i, width) {
     const { frames, norm, docOf, offered, checkTable, checkBox } = window.__vp, mob = ${width} <= 600, bad = [], links = [], info = {};
     const T = "d${i} @${width}";
     const d = docOf(${i}); location.hash = ""; await frames(1); showCompare(d, offered(d)); await frames(3);
-    // TOP_PROMPT.md 2026-12-31: the full table is in the collapsed "פירוט מלא"
-    const fd = document.querySelector("#compare details.full-detail"); if (fd) { fd.open = true; await frames(2); }
-    const t = document.querySelector("#compare details.full-detail > .fd-body > .core-scroll > table.core-cmp");
+    // TOP2_PROMPT.md 2026-12-31: the full table is under the one button "הצג את כל ההשוואה"
+    const fd = document.querySelector("#compare > details.all-compare"); if (fd) { fd.open = true; await frames(2); }
+    const t = document.querySelector("#compare > details.all-compare > .ac-body > .core-scroll > table.core-cmp.full-cmp");
     if (!t) return { bad: [T + ": no core table"], links, info };
     bad.push(...checkTable(t, T, mob));
     const ctx = t._ctx.sec.p, P = DATA.profile[d.cat], pb = t.querySelector(":scope > tbody.core-profile-rows");

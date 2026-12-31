@@ -276,25 +276,31 @@ All must pass:
 - `node scripts/validate_profile.mjs` → `PROFILE VALIDATION OK` (client, PROFILE_PROMPT.md 2026-12-31: `DATA.profile` equals
   `profile_data.json` byte for byte (625 cells), the rest of DATA unchanged against the previous build, the "תנאי הפוליסה" rows checked
   in headless Chrome at 412px / 1440px; rules 19–21 of `docs/core_rules.md`).
-- `node scripts/validate_top.mjs` → `TOP VALIDATION OK` (client, TOP_PROMPT.md 2026-12-31: DATA byte for byte the reference
-  `docs/data_reference_2026-12-31.json`, the build of `d42589c` and the live build; the head of the comparison checked on every doc at
+- `node scripts/validate_top.mjs` → `TOP VALIDATION OK` (client, TOP_PROMPT.md / TOP2_PROMPT.md 2026-12-31: DATA byte for byte the reference
+  `docs/data_reference_2026-12-31.json`, the build of `9bfc6b1` (live before TOP2_PROMPT.md) and the live build; `docs/CATEGORIES.md`; the head of the comparison checked on every doc at
   412px / 1440px; rules 22–26 of `docs/core_rules.md`).
 - `$PY -m pytest -q`.
 
-## Head of the comparison (client, TOP_PROMPT.md 2026-12-31)
+## 4. תצוגה (client, TOP2_PROMPT.md 2026-12-31)
+
+1. **ראש ההשוואה**: מיד בפתיחה, מתחת לכותרת הקומפקטית, מופיעה `טבלת סיכום: הנספח שבחרת מול כל החברות` ובה `פרמטרים מרכזיים` בלבד. הרשימה, לפי `docs/CATEGORIES.md`, פותחת בסוג התגמול ובכל הסכומים העיקריים (סכומי ביטוח, תקרות, סכומים ליום, השתתפות עצמית כשרלוונטי), ואחריהם תקופות וחריגים. הנספח הנבחר בעמודה הראשונה, ושאר החברות לצידו. מוצגים ערכים קצרים ומספרים, בלי ציטוטים.
+2. **כל השאר תחת כפתור אחד, `הצג את כל ההשוואה`**, סגור כברירת מחדל: `הבדלים נוספים בין הנספחים (N)` (עם `זהה בכל הנספחים: N פרמטרים`), טבלת הליבה המלאה, `תנאי הפוליסה`, המטריצות וההשוואה הזוגית. אין שני מקטעים מקופלים נפרדים.
+3. **הכל השוואתי**: כל טבלה, כולל המטריצות ושורות הפרופיל, מציגה את כל החברות זו לצד זו באותן עמודות. הקישור `לפרופיל המלא ולסעיפי הנספח` בתצוגת ההשוואה פותח את `הצג את כל ההשוואה` בשורות `תנאי הפוליסה`, ולא עמוד של נספח בודד. עמוד הנספח הבודד נגיש מרשימת הנספחים בקישור `פרופיל הנספח (נספח בודד)`.
+
+## Head of the comparison (client, TOP_PROMPT.md 2026-12-31; structure replaced by section 4, TOP2_PROMPT.md)
 
 - The compare view of a core category is: compact head → "טבלת סיכום: הנספח שבחרת מול כל החברות" with "פרמטרים מרכזיים" only →
-  `details.more-diffs` "הבדלים נוספים בין הנספחים (N)" (closed) → `details.full-detail` "פירוט מלא" (closed: the full table, links,
-  matrix, pair cards, unchanged). No data change of any kind for this view: not `DATA.core` / `profile` / `gt` / `outcomes` / `docs`
+  one `details.all-compare` "הצג את כל ההשוואה" (closed; TOP2_PROMPT.md, section 4 above) holding the differences table, the full
+  table with "תנאי הפוליסה", the links, the matrix and the pair cards. No data change of any kind for this view: not `DATA.core` / `profile` / `gt` / `outcomes` / `docs`
   (never the QA fields of `DATA.docs`, not even a quote or a page list), and never an `s` written, shortened or filled from `d.qa` or
   outcomes text.
-- The mapping is one definition per category: `TOP_ROWS` in `frontend/public/review.html` (`c<i>` core row, `p<i>` policy-terms row,
+- The mapping is one definition per category (the lists of `docs/CATEGORIES.md`): `TOP_ROWS` in `frontend/public/review.html` (`c<i>` core row, `p<i>` policy-terms row,
   `name` = the verified full row name, `l` = the label shown). `scripts/validate_top.mjs` holds an independent copy of the client's
   mapping and fails on any name that does not match; no row is guessed. A new category gets no entry without the product owner's
   approval.
 - Differences: every other core / policy-terms row whose trimmed `s` differ between the columns shown (exact). Core rows with a green
   cell first, then other core rows, then policy-terms rows; last "זהה בכל הנספחים: N פרמטרים". Recomputed on every company change.
-- "לפרופיל המלא" inside the compare view opens "פירוט מלא" at "תנאי הפוליסה" (no hash change); `#profile-N` stays the single-appendix
+- "לפרופיל המלא" inside the compare view opens "הצג את כל ההשוואה" at "תנאי הפוליסה" (no hash change); `#profile-N` stays the single-appendix
   page, linked from the list as "פרופיל הנספח (נספח בודד)".
 - A new appendix: add its client data, build, run `node scripts/validate_top.mjs --allow-new-docs --prev-ref <previous build>` (existing
   data must equal the previous build field by field) and the other gates.

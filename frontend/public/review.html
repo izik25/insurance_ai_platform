@@ -264,15 +264,19 @@ table.core-cmp { table-layout: fixed; width: 100%; min-width: calc(138px + var(-
 .core-cmp tr.profile-sec > th { background: var(--ink); color: var(--surface); text-align: start; padding: 6px 8px; font-family: var(--font-head); font-weight: 500; font-size: .92rem; min-width: 0; }
 .core-cmp tr.profile-sec .ps-t { position: sticky; inset-inline-start: 8px; display: inline-block; }
 /* TOP_PROMPT.md 2026-12-31: the "פרמטרים מרכזיים" section head (as "תנאי הפוליסה"), its group heads, the closing line of the
-   differences; the two collapsed sections under the head of the comparison share one look */
-.core-cmp tr.key-sec > th { background: var(--ink); color: var(--surface); text-align: start; padding: 6px 8px; font-family: var(--font-head); font-weight: 500; font-size: .92rem; min-width: 0; }
-.core-cmp tr.key-sec .ks-t, .core-cmp tr.key-group .kg-t, .core-cmp tr.same-row .sr-t { position: sticky; inset-inline-start: 8px; display: inline-block; }
+   differences; TOP2_PROMPT.md 2026-12-31: "הבדלים נוספים בין הנספחים (N)" is a section head of its table in the same look */
+.core-cmp tr.key-sec > th, .core-cmp tr.diff-sec > th { background: var(--ink); color: var(--surface); text-align: start; padding: 6px 8px; font-family: var(--font-head); font-weight: 500; font-size: .92rem; min-width: 0; }
+.core-cmp tr.key-sec .ks-t, .core-cmp tr.diff-sec .ds-t, .core-cmp tr.key-group .kg-t, .core-cmp tr.same-row .sr-t, .core-cmp tr.diff-none .dn-t { position: sticky; inset-inline-start: 8px; display: inline-block; }
 .core-cmp tr.key-group > th { background: var(--sunk); color: var(--muted); text-align: start; padding: 4px 8px; font-size: .8rem; font-weight: 600; min-width: 0; }
-.core-cmp tr.same-row > td { background: var(--bg); color: var(--muted); text-align: start; padding: 6px 8px; font-size: .84rem; min-width: 0; }
-details.more-diffs, details.full-detail { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); overflow: clip; }
-details.more-diffs > summary, details.full-detail > summary { cursor: pointer; background: var(--ink); color: var(--surface); text-align: start; padding: 7px 10px; font-family: var(--font-head); font-weight: 500; font-size: .95rem; }
-details.more-diffs > .md-body, details.full-detail > .fd-body { display: grid; gap: 8px; padding: 8px; }
-details.full-detail > .fd-body > .pairwise-box { margin-top: 4px; }
+.core-cmp tr.same-row > td, .core-cmp tr.diff-none > td { background: var(--bg); color: var(--muted); text-align: start; padding: 6px 8px; font-size: .84rem; min-width: 0; }
+/* TOP2_PROMPT.md 2026-12-31: one button "הצג את כל ההשוואה" under the head (full width, centred, ~40px, no marker; same text open) */
+details.all-compare > summary { list-style: none; display: flex; align-items: center; justify-content: center; min-height: 40px; box-sizing: border-box;
+  width: 100%; cursor: pointer; border: 1px solid var(--accent); border-radius: 8px; background: var(--surface); color: var(--accent);
+  font-weight: 600; font-size: .95rem; padding: 6px 14px; text-align: center; user-select: none; }
+details.all-compare > summary::-webkit-details-marker, details.all-compare > summary::marker { display: none; content: ""; }
+details.all-compare[open] > summary { background: var(--accent); color: var(--surface); }
+details.all-compare > .ac-body { display: grid; gap: 10px; padding-top: 10px; }
+details.all-compare > .ac-body > .pairwise-box { margin-top: 4px; }
 .profile-single { font-size: .78rem; margin-inline-start: 6px; white-space: nowrap; }
 .core-cmp td.src-inline-td { min-width: 0; background: var(--bg); padding: 10px 12px; cursor: auto; }
 .row-all-icon { display: none; border: 0; background: none; padding: 0; margin: 0; font: inherit; font-size: 12px; line-height: 1; color: var(--accent); cursor: pointer; vertical-align: baseline; }
@@ -303,7 +307,7 @@ body.sheet-open { overflow: hidden; }
 .core-float-head { position: fixed; top: 0; z-index: 800; overflow: hidden; background: var(--surface); box-shadow: 0 2px 6px rgb(0 0 0 / .18); pointer-events: none; }
 .core-float-head .cfh-scroll { overflow: hidden; }
 @media (max-width: 600px) {
-  details.more-diffs > .md-body, details.full-detail > .fd-body { padding: 6px 2px; }
+  details.all-compare > .ac-body { gap: 8px; padding-top: 8px; }
   .wrap:has(> #view-compare:not([hidden]) .core-cmp) { padding-top: 10px; gap: 10px; padding-left: max(6px, env(safe-area-inset-left, 0px)); padding-right: max(6px, env(safe-area-inset-right, 0px)); }
   .sel-compact { padding: 8px 10px; }
   .sel-compact h2 { font-size: .98rem; }
@@ -1477,8 +1481,8 @@ const rerender = () => { if (LAST && !document.getElementById("view-compare").hi
 function showCompare(doc, companies, how = {}) {
   LAST = [doc, companies];
   const y = scrollY;
-  /* TOP_PROMPT.md 2026-12-31: a new appendix opens with both sections closed; a re-render of the same view (QA / client mode) keeps them */
-  const keepOpen = how.keep ? [...document.querySelectorAll("#compare > details.more-diffs[open], #compare > details.full-detail[open]")].map(x => x.className) : [];
+  /* TOP2_PROMPT.md 2026-12-31: a new appendix opens with "הצג את כל ההשוואה" closed; a re-render of the same view (QA / client mode) keeps it */
+  const keepOpen = how.keep ? [...document.querySelectorAll("#compare > details.all-compare[open]")].map(x => x.className) : [];
   const box = document.getElementById("compare"); box.replaceChildren();
   marks.length = 0;
   closeSheet(); clearFloats();
@@ -1753,10 +1757,10 @@ function coreTable(core, ds, heads, missing = []) {
 /* ---------- head of the comparison (client, TOP_PROMPT.md 2026-12-31) ----------
    "טבלת סיכום: הנספח שבחרת מול כל החברות" shows only "פרמטרים מרכזיים": the rows below, per category, each one verified row of the
    full table (c = DATA.core[cat].rows[i], p = DATA.profile[cat].rows[i]) named exactly as that row (name) and shown with its label l.
-   Under it "הבדלים נוספים בין הנספחים (N)" (collapsed): every other core / policy-terms row whose short values s differ between the
-   columns shown (trim, exact), core rows with a green cell first, then the other core rows, then the policy-terms rows, each in its
-   order; then "זהה בכל הנספחים: N פרמטרים". Then "פירוט מלא" (collapsed): the full table, its links, the matrix and the pair cards,
-   unchanged. Every cell is the full table's own cell (same s, classes and tap). A row whose name no longer matches is not shown and
+   TOP2_PROMPT.md 2026-12-31: under it one button "הצג את כל ההשוואה" (details.all-compare, closed) holding, in order:
+   "הבדלים נוספים בין הנספחים (N)" (a section head of its own table): every other core / policy-terms row whose short values s differ
+   between the columns shown (trim, exact), core rows with a green cell first, then the other core rows, then the policy-terms rows,
+   each in its order; then "זהה בכל הנספחים: N פרמטרים". Then the full table, its links, the matrix and the pair cards, unchanged. Every cell is the full table's own cell (same s, classes and tap). A row whose name no longer matches is not shown and
    scripts/validate_top.mjs fails; no other row is guessed. A new category has no entry here until the product owner approves one. */
 const TOP_GROUP_PAY = "תגמול", TOP_GROUP_TERMS = "השתתפות, תקופות וחריגים";
 const TOP_ROWS = {
@@ -1764,6 +1768,8 @@ const TOP_ROWS = {
     { g: TOP_GROUP_PAY, l: "סוג תגמול", r: "p0", name: "סוג התגמול" },
     { g: TOP_GROUP_PAY, l: "סכום ביטוח", r: "c0", name: "סכום ביטוח למקרה ראשון" },
     { g: TOP_GROUP_PAY, l: "סרטן מוקדם / CIS – מצבים מכוסים, % / תקרה", r: "c4", name: "סרטן מוקדם / CIS – מצבים מכוסים, % / תקרה" },
+    { g: TOP_GROUP_PAY, l: "ניתוח ערמונית / פיצוי בגין ניתוח", r: "c13", name: "ניתוח ערמונית / פיצוי בגין ניתוח" },
+    { g: TOP_GROUP_PAY, l: "הפחתת סכום ביטוח לפי גיל", r: "c10", name: "הפחתת סכום ביטוח לפי גיל" },
     { g: TOP_GROUP_TERMS, l: "השתתפות עצמית", r: "c20", name: "השתתפות עצמית" },
     { g: TOP_GROUP_TERMS, l: "תקופת אכשרה", r: "c1", name: "תקופת אכשרה למקרה ראשון" },
     { g: TOP_GROUP_TERMS, l: "תקופת הישרדות", r: "c3", name: "תקופת הישרדות וסיבת המוות" },
@@ -1775,6 +1781,7 @@ const TOP_ROWS = {
     { g: TOP_GROUP_PAY, l: "סוג תגמול", r: "p0", name: "סוג התגמול" },
     { g: TOP_GROUP_PAY, l: "סכום ביטוח", r: "c0", name: "סכום ביטוח למקרה ראשון ושיעור לפי קבוצה" },
     { g: TOP_GROUP_PAY, l: "פיצוי חלקי / מחלות בדרגה מוקדמת — מצבים, % ותקרה", r: "c5", name: "פיצוי חלקי / מחלות בדרגה מוקדמת — מצבים, % ותקרה" },
+    { g: TOP_GROUP_PAY, l: "הפחתת סכום ביטוח לפי גיל", r: "c12", name: "הפחתת סכום ביטוח לפי גיל" },
     { g: TOP_GROUP_TERMS, l: "תקופת אכשרה", r: "c1", name: "תקופת אכשרה (כללית / לסרטן / חריגים כגון תאונה)" },
     { g: TOP_GROUP_TERMS, l: "תקופת הישרדות", r: "c3", name: "תקופת הישרדות, סיבת המוות ותשלום בפטירה" },
     { g: TOP_GROUP_TERMS, l: "מצב רפואי קודם", r: "c15", name: "מצב רפואי קודם (אבחנה מתועדת לפני הצטרפות / תהליך בירור / חריג גילוי / משך)" },
@@ -1785,7 +1792,11 @@ const TOP_ROWS = {
     { g: null, l: "סוג הכיסוי", r: "c0", name: "סוג הכיסוי (מהשקל הראשון / משלים שב\"ן / עם השתתפות עצמית)" },
     { g: TOP_GROUP_PAY, l: "סוג תגמול", r: "p0", name: "סוג התגמול" },
     { g: TOP_GROUP_PAY, l: "ניתוח אצל נותן שירות בהסדר", r: "c5", name: "ניתוח אצל נותן שירות בהסדר" },
+    { g: TOP_GROUP_PAY, l: "ניתוח אצל נותן שירות שלא בהסדר", r: "c6", name: "ניתוח אצל נותן שירות שלא בהסדר" },
     { g: TOP_GROUP_PAY, l: "שכר מנתח ושכר רופא מרדים", r: "c7", name: "שכר מנתח ושכר רופא מרדים" },
+    { g: TOP_GROUP_PAY, l: "שתל / אביזר – כיסוי, תקרה ואביזר שאינו בכיסוי השב\"ן", r: "c9", name: "שתל / אביזר – כיסוי, תקרה ואביזר שאינו בכיסוי השב\"ן" },
+    { g: TOP_GROUP_PAY, l: "התייעצויות – מספר ותקרה", r: "c11", name: "התייעצויות – מספר ותקרה" },
+    { g: TOP_GROUP_PAY, l: "ימי אשפוז מרביים", r: "c12", name: "ימי אשפוז מרביים" },
     { g: TOP_GROUP_TERMS, l: "השתתפות עצמית", r: "c3", name: "השתתפות עצמית – סכום ועל אילו כיסויים חלה" },
     { g: TOP_GROUP_TERMS, l: "תקופת אכשרה", r: "c16", name: "תקופת אכשרה וחריג תאונה" },
     { g: TOP_GROUP_TERMS, l: "מלחמה, איבה ושירות ביטחוני", r: "c20", name: "מלחמה, איבה ושירות ביטחוני" },
@@ -1795,6 +1806,10 @@ const TOP_ROWS = {
     { g: null, l: "גיאוגרפיה ומסגרת הכיסוי", r: "c0", name: "גיאוגרפיה ומסגרת הכיסוי (חו\"ל / ישראל / טיפולים מיוחדים)" },
     { g: TOP_GROUP_PAY, l: "סוג תגמול", r: "p0", name: "סוג התגמול" },
     { g: TOP_GROUP_PAY, l: "תקרת שיפוי — השתלה", r: "c4", name: "תקרת שיפוי — השתלה (איבר מאדם / מח עצם מתורם / לב מלאכותי)" },
+    { g: TOP_GROUP_PAY, l: "תקרת שיפוי — טיפול מיוחד מחוץ לישראל", r: "c8", name: "תקרת שיפוי — טיפול מיוחד מחוץ לישראל (שלא בהסכם ובהסכם)" },
+    { g: TOP_GROUP_PAY, l: "פיצוי חד-פעמי להשתלה ללא השתתפות המבטח", r: "c22", name: "פיצוי חד-פעמי להשתלה ללא השתתפות המבטח" },
+    { g: TOP_GROUP_PAY, l: "גמלת החלמה חודשית לאחר השתלה בחו\"ל", r: "c21", name: "גמלת החלמה חודשית לאחר השתלה בחו\"ל" },
+    { g: TOP_GROUP_PAY, l: "הוצאות שהייה בחו\"ל (תקרה יומית ומגבלת ימים)", r: "c12", name: "הוצאות שהייה בחו\"ל (תקרה יומית ומגבלת ימים)" },
     { g: TOP_GROUP_TERMS, l: "תקופת אכשרה", r: "c23", name: "תקופת אכשרה וחריג תאונה" },
     { g: TOP_GROUP_TERMS, l: "מצב רפואי קודם", r: "c28", name: "מצב רפואי קודם" },
   ],
@@ -1843,40 +1858,41 @@ function topDiffs(core, ds) {
   (P ? P.rows : []).forEach((row, r) => { if (top.has(`p${r}`)) return; if (differ(ds.map(d => sTrim(profileCellOf(d, r))))) out.prof.push(r); else out.same++; });
   return out;
 }
-/* "הבדלים נוספים בין הנספחים (N)", collapsed: core rows with a green cell, the other core rows, the policy-terms rows; then the count of the same */
-function moreDiffs(core, ds, heads) {
+/* "הבדלים נוספים בין הנספחים (N)" (TOP2_PROMPT.md: a section head row of its own table, inside "הצג את כל ההשוואה"): core rows with
+   a green cell, the other core rows, the policy-terms rows; then the count of the same. No differences: "לא נמצאו הבדלים מהותיים". */
+function diffTable(core, ds, heads) {
   const dif = topDiffs(core, ds), n = String(ds.length + 1);
   const rows = dif.core.map(r => coreRowTr(core, ds, r, core.rows[r].l, false));
   const ordered = [...rows.filter(tr => tr.querySelector("td.adv")), ...rows.filter(tr => !tr.querySelector("td.adv")),
     ...dif.prof.map(r => profileRowTr(ds, r, PROFILE[ds[0].cat].rows[r].l, false))];
-  const N = ordered.length, same = `זהה בכל הנספחים: ${dif.same} פרמטרים`;
-  const body = el("div", { class: "md-body" });
-  if (N) {
-    const t = topTableBase(ds, heads);
-    t.append(el("tbody", { class: "diff-rows" }, ...ordered,
-      el("tr", { class: "same-row" }, el("td", { colspan: n }, el("span", { class: "sr-t", text: same })))));
-    wireTaps(t, topCtx(core, ds));
-    body.append(coreScroll(t));
-  } else body.append(el("p", { class: "muted md-none", text: "לא נמצאו הבדלים מהותיים" }), el("p", { class: "muted md-same", text: same }));
-  return el("details", { class: "more-diffs" }, el("summary", { text: `הבדלים נוספים בין הנספחים (${N})` }), body);
+  const N = ordered.length, t = topTableBase(ds, heads);
+  t.append(el("tbody", { class: "diff-rows" },
+    el("tr", { class: "diff-sec" }, el("th", { scope: "rowgroup", colspan: n }, el("span", { class: "ds-t", text: `הבדלים נוספים בין הנספחים (${N})` }))),
+    ...ordered,
+    N ? null : el("tr", { class: "diff-none" }, el("td", { colspan: n }, el("span", { class: "dn-t", text: "לא נמצאו הבדלים מהותיים" }))),
+    el("tr", { class: "same-row" }, el("td", { colspan: n }, el("span", { class: "sr-t", text: `זהה בכל הנספחים: ${dif.same} פרמטרים` })))));
+  wireTaps(t, topCtx(core, ds));
+  return coreScroll(t);
 }
-/* a profile link inside the compare view opens "פירוט מלא" at the full table's "תנאי הפוליסה" (never the single-appendix page) */
+/* a profile link inside the compare view opens "הצג את כל ההשוואה" at the full table's "תנאי הפוליסה" (never the single-appendix page) */
 function openFullProfile() {
-  const fd = document.querySelector("#compare details.full-detail");
-  if (!fd) return false;
-  fd.open = true;
-  const sec = fd.querySelector(":scope > .fd-body > .core-scroll > table.core-cmp tr.profile-sec");
+  const ac = document.querySelector("#compare > details.all-compare");
+  if (!ac) return false;
+  ac.open = true;
+  const sec = ac.querySelector(":scope > .ac-body > .core-scroll > table.core-cmp.full-cmp tr.profile-sec");
   if (sec) sec.scrollIntoView({ block: "center" });
   requestAnimationFrame(updateFloats);
   return true;
 }
 document.addEventListener("click", e => {
   const a = e.target.closest && e.target.closest("a.profile-link");
-  if (!a || document.getElementById("view-compare").hidden || !document.querySelector("#compare details.full-detail")) return;
+  if (!a || document.getElementById("view-compare").hidden || !document.querySelector("#compare > details.all-compare")) return;
   e.preventDefault();
   closeSheet();
   openFullProfile();
 }, true);
+/* the floating heads follow the button: a closed section's tables are not visible, so updateFloats hides their heads */
+document.addEventListener("toggle", e => { if (e.target.matches && e.target.matches("details.all-compare")) requestAnimationFrame(updateFloats); }, true);
 /* Matrices (disease: PROMPT.md part 4; surgeries exclusions "excl"; transplant types "transplants"): DATA.core[cat].matrix = {rows,
    cells: {doc id: [one cell per row]}}, each cell copied from that appendix's own PDF. A cell shows its status s only; a tap builds the
    rest in the order it always had. No colour, no ranking; a not-found status is grey. "||" separates paragraphs of one field. */
@@ -2053,16 +2069,17 @@ function coreCompare(doc, results, core, box) {
   const ds = [doc, ...shown.map(r => r.res.cand)];
   const heads = () => [coreHeadCompact(doc, true), ...shown.map(r => coreHeadCompact(r.res.cand, false, r.res))];
   const legend = el("details", { class: "core-legend" }, el("summary", { text: "מקרא" }), el("p", { class: "muted", text: noteText }));
-  /* TOP_PROMPT.md 2026-12-31: the head shows only "פרמטרים מרכזיים"; the differences and the full detail below it, both collapsed */
+  /* TOP_PROMPT.md 2026-12-31: the head shows only "פרמטרים מרכזיים"; TOP2_PROMPT.md 2026-12-31: all the rest under one button */
   const panel = el("article", { class: "panel core-panel" }, el("h2", { text: "טבלת סיכום: הנספח שבחרת מול כל החברות" }),
     el("div", { class: "core-hint" }, el("span", { class: "muted", text: CORE_HINT }), legend),
     coreScroll(topTable(core, ds, heads(), missing)));
-  const full = el("div", { class: "fd-body" }, coreScroll(coreTable(core, ds, heads(), missing)), docsMeta(ds));
+  const fullT = coreTable(core, ds, heads(), missing); fullT.classList.add("full-cmp");
+  const full = el("div", { class: "ac-body" }, diffTable(core, ds, heads()), coreScroll(fullT), docsMeta(ds));
   const mx = matrixBox(core, ds, heads()); if (mx) full.append(mx);
   const pw = el("details", { class: "pairwise-box" }, el("summary", { text: `השוואה זוגית וסימוני QA לפי חברה (${order.length})` }));
   order.forEach(({ coId, res }) => pw.append(coreCard(doc, coId, res, core)));
   full.append(pw);
-  box.append(panel, moreDiffs(core, ds, heads()), el("details", { class: "full-detail" }, el("summary", { text: "פירוט מלא" }), full));
+  box.append(panel, el("details", { class: "all-compare" }, el("summary", { text: "הצג את כל ההשוואה" }), full));
 }
 function showCoreCompare(doc, companies, core, box) {
   const vt = viewerToggle([doc], "הצג את הנספח");

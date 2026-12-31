@@ -141,11 +141,11 @@ const IN_PAGE = String(() => {
   const docOf = i => docs.find(d => d.i === i);
   const offered = d => Object.keys(COS).filter(id => id !== d.coId && findOutcome(d, id));
   const visible = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden";
-  // TOP_PROMPT.md 2026-12-31: the full table now sits in the collapsed "פירוט מלא" (opened by openFull before these checks); the head of
-  // the comparison (topTable) and "הבדלים נוספים" are checked by scripts/validate_top.mjs
-  const mainTable = () => document.querySelector("#compare details.full-detail > .fd-body > .core-scroll > table.core-cmp");
+  // TOP2_PROMPT.md 2026-12-31: the full table now sits under the one button "הצג את כל ההשוואה" (opened by openFull before these checks);
+  // the head of the comparison (topTable) and "הבדלים נוספים" are checked by scripts/validate_top.mjs
+  const mainTable = () => document.querySelector("#compare > details.all-compare > .ac-body > .core-scroll > table.core-cmp.full-cmp");
   const topTable = () => document.querySelector("#compare .core-panel table.core-cmp");
-  const openFull = async () => { const fd = document.querySelector("#compare details.full-detail"); if (fd) { fd.open = true; await frames(2); } };
+  const openFull = async () => { const fd = document.querySelector("#compare > details.all-compare"); if (fd) { fd.open = true; await frames(2); } };
   // default render of every core-cmp table on the page (main, matrices, pair cards)
   function checkDefault(tag) {
     const bad = [];
@@ -210,12 +210,12 @@ async function checkDoc(pg, i, width, pdfLinks) {
       if (t2._ctx.ds.slice(1).some(x => x.coId === d.coId)) bad.push(T + ": own company got a column");
       if (m2 && getComputedStyle(m2.querySelector(".cm-t")).color !== getComputedStyle(document.body).getPropertyValue("--muted") && getComputedStyle(m2.querySelector(".cm-t")).color === getComputedStyle(t2.querySelector("td.core-tap")).color) bad.push(T + ": missing line not muted"); }
     showCompare(d, cos); await frames(3);
-    const TT = topTable();  // the head of the comparison, before "פירוט מלא" opens
+    const TT = topTable();  // the head of the comparison, before "הצג את כל ההשוואה" opens
     if (mob && (!TT || TT.tHead.getBoundingClientRect().top > innerHeight - 60)) bad.push(T + ": head of the comparison below the first screen");
     await openFull();
     const T2 = mainTable(), C2 = T2._ctx;
-    // legend (head of the comparison), docs-meta and matrix (in "פירוט מלא"), pairwise closed
-    const panel = document.querySelector("#compare .core-panel"), full = T2.closest(".fd-body");
+    // legend (head of the comparison), docs-meta and matrix (in "הצג את כל ההשוואה"), pairwise closed
+    const panel = document.querySelector("#compare .core-panel"), full = T2.closest(".ac-body");
     if (!panel.querySelector(".core-hint") || norm(panel.querySelector(".core-hint > span").textContent) !== "לחיצה על תא פותחת את הציטוט המלא, הסעיף, העמוד והתנאים הכלליים.") bad.push(T + ": hint line");
     const lg = panel.querySelector("details.core-legend"); if (!lg || lg.open || lg.querySelector("summary").textContent !== "מקרא" || !lg.querySelector("p.muted").textContent.length) bad.push(T + ": legend");
     if (!full.querySelector("details.docs-meta") || full.querySelector("details.docs-meta").open) bad.push(T + ": docs-meta");
@@ -240,7 +240,7 @@ async function checkDoc(pg, i, width, pdfLinks) {
     const sc = T2.closest(".core-scroll");
     if (!mob && cos.length >= 8 && sc.scrollWidth > sc.clientWidth + 1) bad.push(T + ": all columns do not fit at 1440 (" + sc.scrollWidth + " > " + sc.clientWidth + ")");
     if (!mob) { const st = getComputedStyle(T2.tHead.rows[0].cells[1]); if (st.position !== "sticky") bad.push(T + ": desktop thead not sticky"); if (getComputedStyle(sc).maxHeight === "none") bad.push(T + ": desktop scroller without max-height"); }
-    // above the fold on a phone: the head of the comparison (TOP_PROMPT.md 2026-12-31), checked above before "פירוט מלא" opened
+    // above the fold on a phone: the head of the comparison (TOP_PROMPT.md 2026-12-31), checked above before "הצג את כל ההשוואה" opened
     // row heads: icon / button by width, short names on a phone
     const rows = [...T2.tBodies].find(b => b.classList.contains("core-main-rows")).rows;
     [...rows].forEach((tr, r) => {
@@ -326,7 +326,7 @@ async function checkPhoneScroll(pg, i) {
       if (cells) { const c = [...cells.cells].map(x => x.getBoundingClientRect()); const o2 = c.map((x, k) => Math.abs(x.left - a[k].left)).filter(x => x > 1); if (o2.length) bad.push(tag + ": float not over the body cells " + o2.map(Math.round)); }
     };
     if ([...document.querySelectorAll("body > .core-float-head")].some(x => !x.hidden)) bad.push(T + ": floating heads at the start");
-    const mxb = t.closest(".fd-body").querySelector("details.mx-box");
+    const mxb = t.closest(".ac-body").querySelector("details.mx-box");
     // 1500px into the table as before; the full table now starts under the head of the comparison (TOP_PROMPT.md 2026-12-31)
     const y1500 = Math.round(scrollY + t.getBoundingClientRect().top) + 1200;
     if (document.documentElement.scrollHeight < y1500 + innerHeight && mxb) { mxb.open = true; await frames(2); }
@@ -384,7 +384,7 @@ async function checkMatrix(pg, i, width) {
   const r = await pg.ev(`(async () => {
     const { frames, docOf, offered, openFull } = window.__vd, bad = [], T = ${JSON.stringify(T)}, mob = ${mob}, links = [];
     const d = docOf(${i}); showCompare(d, offered(d)); await frames(2); await openFull();
-    const mxb = document.querySelector("#compare details.full-detail details.mx-box");
+    const mxb = document.querySelector("#compare > details.all-compare details.mx-box");
     if (!mxb) return { bad: [T + ": no matrix"], links };
     if (mxb.open) bad.push(T + ": open at the start");
     mxb.open = true; await frames(2);
