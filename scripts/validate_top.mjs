@@ -31,6 +31,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { approvedCount, approvedFiles, liveApprovedState, revertApproved } from "./core_changes.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
@@ -118,31 +119,21 @@ let server = null, DOCS_N = 0;
 // ---------------------------------------------------------------- 1. data
 const html = fs.readFileSync(PAGE, "utf8");
 const TEXT = dataText(html), DATA = JSON.parse(TEXT);
-// Approved changes of a core short value s (docs/core_s_changes_*.json, e.g. FIX_SAMPLE_PROMPT.md 2026-12-31): exactly these cells may
-// differ from the reference, each from its old to its new value; with them put back, DATA must be the reference byte for byte.
-const S_CHANGES = fs.readdirSync(path.join(ROOT, "docs")).filter(f => /^core_s_changes_.*\.json$/.test(f)).sort()
-  .flatMap(f => JSON.parse(fs.readFileSync(path.join(ROOT, "docs", f), "utf8")).changes.map(c => [...c, f]));
-function revertS(data, label) {
-  const out = JSON.parse(JSON.stringify(data));
-  for (const [cat, doc, row, old, nw, , f] of S_CHANGES) {
-    const c = out.core?.[cat]?.cells?.[String(doc)]?.[row];
-    if (!c) { fail(`${f}: ${cat} d${doc} c${row} not in ${label}`); continue; }
-    if (c.s !== nw) fail(`${f}: ${cat} d${doc} c${row} in ${label} is ${JSON.stringify(c.s)}, not the approved new value`);
-    c.s = old;
-  }
-  return out;
-}
+// Approved changes of core cells (docs/core_s_changes_*.json, FIX_SAMPLE_PROMPT.md; docs/core_fix_all_*.json, FIX_ALL_PROMPT.md, 2026-12-31):
+// exactly these cells may differ from the reference, each from its old to its approved new state; with them put back (scripts/core_changes.mjs),
+// DATA must be the reference byte for byte.
+const N_CHANGES = approvedCount(ROOT);
+const revertS = (data, label) => revertApproved(data, ROOT, fail, label);
 const REF = JSON.parse(fs.readFileSync(path.join(ROOT, "docs", "data_reference_2026-12-31.json"), "utf8"));
 const prevText = dataText(execFileSync("git", ["show", `${PREV_REF}:frontend/public/review.html`], { cwd: ROOT, maxBuffer: 1 << 30, encoding: "utf8" }));
 {
   const same = TEXT === prevText && sha(TEXT) === REF.sha256;
-  if (!same && S_CHANGES.length && !flags.has("--allow-new-docs")) {
+  if (!same && N_CHANGES && !flags.has("--allow-new-docs")) {
     // only the approved s cells differ: the previous build holds every old value, DATA every new value, the rest is the reference
     const prev = JSON.parse(prevText), n0 = errors.length;
     if (sha(prevText) !== REF.sha256) fail(`the build of ${PREV_REF} is not the reference (${REF.sha256})`);
-    for (const [cat, doc, row, old, , , f] of S_CHANGES) if (prev.core[cat].cells[String(doc)][row].s !== old) fail(`${f}: ${cat} d${doc} c${row} in ${PREV_REF} is not the approved old value`);
-    if (JSON.stringify(revertS(DATA, "DATA")) !== JSON.stringify(prev)) fail(`DATA differs from ${PREV_REF} beyond the approved s changes (${S_CHANGES.length} cells)`);
-    console.log(`[1] DATA sha256 ${sha(TEXT).slice(0, 16)}…: ${S_CHANGES.length} approved s changes (docs/core_s_changes_*.json); with them put back, DATA vs ${PREV_REF} / reference ${REF.sha256.slice(0, 8)}: ${errors.length === n0 ? "identical" : "DIFFERENT"}`);
+    if (JSON.stringify(revertS(DATA, "DATA")) !== JSON.stringify(prev)) fail(`DATA differs from ${PREV_REF} beyond the approved cell changes (${N_CHANGES} cells)`);
+    console.log(`[1] DATA sha256 ${sha(TEXT).slice(0, 16)}…: ${N_CHANGES} approved cell changes (docs/core_s_changes_*.json, docs/core_fix_all_*.json); with them put back, DATA vs ${PREV_REF} / reference ${REF.sha256.slice(0, 8)}: ${errors.length === n0 ? "identical" : "DIFFERENT"}`);
   } else if (!same && flags.has("--allow-new-docs")) {
     // an appendix was added: every existing field must be as in the reference build
     const prev = JSON.parse(prevText), n0 = errors.length;
@@ -168,10 +159,11 @@ const prevText = dataText(execFileSync("git", ["show", `${PREV_REF}:frontend/pub
   if (!flags.has("--offline")) {
     try {
       const r = await fetch(`${LIVE}?nocache=${Date.now()}`), live = dataText(Buffer.from(await r.arrayBuffer()).toString("utf8"));
-      // the live build is this build, or (before this deploy) the reference that the approved changes start from
-      const liveOk = live === TEXT || (S_CHANGES.length && sha(live) === REF.sha256);
+      // the live build is this build, or (before this deploy) an earlier approved state: DATA with the newest approved files put back
+      // (all of them = the reference the approved changes start from)
+      const nBack = live === TEXT ? 0 : liveApprovedState(DATA, live, ROOT), liveOk = nBack >= 0;
       if (!liveOk && !flags.has("--allow-new-docs")) fail("DATA differs from the live build " + LIVE);
-      console.log(`[1] live ${LIVE}: ${live === TEXT ? "identical" : liveOk ? "the reference (the approved s changes are not deployed yet)" : "different"}`);
+      console.log(`[1] live ${LIVE}: ${live === TEXT ? "identical" : liveOk ? `an earlier approved state (not deployed yet: ${approvedFiles(ROOT).slice(-nBack).join(", ")})` : "different"}`);
     } catch (e) { fail(`live build not read (${e.message}); --offline to skip`); }
   }
 }
@@ -474,7 +466,7 @@ async function checkDoc(pg, i, width, subset = null) {
 }
 
 // differences / same of one doc for given columns, from s alone (trim, exact; the head rows excluded), on a given DATA
-const BASE_DATA = S_CHANGES.length ? revertS(DATA, "DATA (counts)") : DATA;
+const BASE_DATA = N_CHANGES ? revertS(DATA, "DATA (counts)") : DATA;
 function countDiffs(data, i, dsIds) {
   const d = data.docs.find(x => x.i === i), top = new Set(TOP[d.cat].map(m => (m[2][0] === "p" ? "p" : "c") + m[2].slice(1)));
   const keys = [...data.core[d.cat].rows.map((_, r) => "c" + r), ...(data.profile[d.cat] ? data.profile[d.cat].rows.map((_, r) => "p" + r) : [])].filter(k => !top.has(k));
@@ -501,10 +493,10 @@ for (const width of [412, 1440]) {
     if (REF_COUNTS[i]) {
       // the client's reference counts hold on the reference data (the approved s changes put back), and the page's counts are the
       // same rule computed here on this DATA for the same columns
-      const base = countDiffs(S_CHANGES.length ? BASE_DATA : DATA, i, r.info.dsIds), now = countDiffs(DATA, i, r.info.dsIds);
+      const base = countDiffs(N_CHANGES ? BASE_DATA : DATA, i, r.info.dsIds), now = countDiffs(DATA, i, r.info.dsIds);
       if (base[0] !== REF_COUNTS[i][0] || base[1] !== REF_COUNTS[i][1]) fail(`d${i} @${width}: ${base.join("/")} on the reference data, reference ${REF_COUNTS[i].join("/")}`);
       if (r.info.diffs !== now[0] || r.info.same !== now[1]) fail(`d${i} @${width}: page ${r.info.diffs}/${r.info.same}, computed ${now.join("/")}`);
-      console.log(`[5] d${i} @${width}: differences ${r.info.diffs} / same ${r.info.same}` + (S_CHANGES.length ? ` (reference data ${base.join("/")} = reference ${REF_COUNTS[i].join("/")})` : ` (reference ${REF_COUNTS[i].join("/")})`));
+      console.log(`[5] d${i} @${width}: differences ${r.info.diffs} / same ${r.info.same}` + (N_CHANGES ? ` (reference data ${base.join("/")} = reference ${REF_COUNTS[i].join("/")})` : ` (reference ${REF_COUNTS[i].join("/")})`));
     }
   }
   console.log(`[2] @${width}: ${n} documents checked, list links checked`);
@@ -529,6 +521,6 @@ function finish() {
     console.error(`TOP VALIDATION FAILED (${errors.length}):\n` + errors.slice(0, 80).join("\n"));
     process.exit(1);
   }
-  console.log(flags.has("--data-only") ? "TOP VALIDATION OK (data, mapping and rules only; no DOM checks)" : `TOP VALIDATION OK: DATA byte-for-byte the reference${S_CHANGES.length ? ` (with the ${S_CHANGES.length} approved s changes put back)` : ""}; head / "הצג את כל ההשוואה" checked on ${DOCS_N} documents at 412px and 1440px.`);
+  console.log(flags.has("--data-only") ? "TOP VALIDATION OK (data, mapping and rules only; no DOM checks)" : `TOP VALIDATION OK: DATA byte-for-byte the reference${N_CHANGES ? ` (with the ${N_CHANGES} approved cell changes put back)` : ""}; head / "הצג את כל ההשוואה" checked on ${DOCS_N} documents at 412px and 1440px.`);
   process.exit(0);
 }

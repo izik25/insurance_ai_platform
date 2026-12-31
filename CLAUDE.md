@@ -315,5 +315,11 @@ appendix's own PDF (its applicability clause too: "כל הוראות התנאי�
 of `s` is listed by exact cell in `docs/core_s_changes_<date>.json` ([cat, doc, row, old, new, source]) and applied to `short_final.json` by
 `scripts/apply_core_s_changes.py` (old values checked), then `scripts/cancer_core.py`; `validate_top.mjs` [1] and `validate_profile.mjs` [2]
 allow exactly those cells. Rule 27 of `docs/core_rules.md`.
+A patch that also removes `k` or sets `n` / `b` (client, FIX_ALL_PROMPT.md 2026-12-31) is `docs/core_fix_all_<date>.json` (`patch`: [{cat, id,
+ci, s, k: null?, n?, b?}], applied by `apply_core_s_changes.py --patch`, which checks the start sha and stores each cell's `before` state). A
+patch item that fails the build's citation check is not forced: it goes to `excluded` with the decision (d48 c3 kept nf, user 2026-12-31).
+`scripts/core_changes.mjs` puts every approved cell back (newest file first, key order too) after checking it holds the approved new
+state; `validate_top.mjs` [1] / [5], `validate_profile.mjs` [2] and `validate_display.mjs` [2] then compare byte for byte with the earlier
+build, and the live build may be an earlier approved state.
 
 Then push all three repos together: this repo (branch `review-page`), `polydata-review` (main) and the parent `POLY DATA` (main).

@@ -17,6 +17,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { revertApproved } from "./core_changes.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
@@ -75,7 +76,9 @@ const maskLater = docs => { const ch = JSON.parse(fs.readFileSync(path.join(ROOT
   const prevHtml = opt("--prev") ? fs.readFileSync(opt("--prev"), "utf8")
     : execFileSync("git", ["show", `${PREV_REF}:frontend/public/review.html`], { cwd: ROOT, maxBuffer: 1 << 30, encoding: "utf8" });
   const prev = dataOf(prevHtml);
-  const core = JSON.parse(JSON.stringify(DATA.core));
+  // approved core cell changes (docs/core_fix_all_*.json, FIX_ALL_PROMPT.md 2026-12-31: k removed, n / b set; scripts/core_changes.mjs)
+  // are put back first, each checked to hold its approved new state; then s is dropped
+  const core = revertApproved({ core: DATA.core }, ROOT, fail).core;
   for (const c of Object.values(core)) for (const cells of Object.values(c.cells)) for (const cell of cells) delete cell.s;
   const n0 = errors.length;
   if (JSON.stringify(core) !== JSON.stringify(prev.core)) fail("DATA.core (without s) differs from the previous build");
