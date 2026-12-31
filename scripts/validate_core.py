@@ -9,7 +9,8 @@ Fails (SystemExit) when, in any core category:
   5. an "עמ' N" reference (a range end too) is outside 1..d.pg - in cells and in the matrix (ref / w / r / c);
   6. (GT_PROMPT.md 2026-12-30, DATA.gt) a cell has g but its doc has no gt, a doc's gt is not in DATA.gt.files, or a g topic is
      missing or empty in that file's t; a cell has an empty p and no g, or g together with k "nf" / "gt"; an "עמ' N" in a General
-     Terms quote is outside 1..pg of its file; or a General Terms PDF is missing in the site output (SITE / its pdf path).
+     Terms quote is outside 1..pg of its file; or a General Terms PDF is missing in the site output (SITE / its pdf path);
+  7. (DISPLAY_PROMPT.md 2026-12-31) a cell has no non-empty short value s (from short_final.json; the page shows it by default).
 Called by scripts/cancer_core.py after every apply (both export paths). Standalone: python scripts/validate_core.py [page.html]
 --init writes the approved list from the current values (done once, 2026-12-30, after the fix).
 """
@@ -68,6 +69,8 @@ def validate(data: dict) -> list[str]:
                     errs.append(f"{cat} d{i} row {k + 1}: ils cell, but d{i} has no key in core.idx")
                 errs += _pages(f"{cat} d{i} row {k + 1}", " ".join(c.get("p", [])), pg)
                 errs += _gt_cell(f"{cat} d{i} row {k + 1}", c, gt, i)
+                if not isinstance(c.get("s"), str) or not c["s"]:
+                    errs.append(f"{cat} d{i} row {k + 1}: no short value s")
         mx = core.get("matrix")
         if mx:
             nm = len(mx["rows"])

@@ -23,6 +23,9 @@ DATA.core[cat].idx; a cell may carry "ils": true (its n is a fixed ILS sum). A s
 GT_PROMPT.md (2026-12-30): docs/gt_2026-12-30.json (the General Terms files and which appendix they apply to) is copied to
 DATA.gt = {files: {id: {title, edition, pdf, pg, t}}, docs: {d.i: {gt | note | missing}}}; a cell's "g" (topics of t) carries the
 General Terms quotes the page shows under "מתוך התנאים הכלליים" (its p stays the appendix's own text, possibly empty).
+DISPLAY_PROMPT.md (2026-12-31): short_final.json (repo root, the client's 2,157 verified short values, {cat: {doc: [s per row]}}) gives
+every core cell its "s", copied byte for byte; the page shows s by default and the p / g quotes on a tap. Nothing else changes, and a
+missing or extra value stops the build.
 
 Usage: python scripts/cancer_core.py [page.html]   (also called at the end of export_review_data.py, both paths)
 """
@@ -38,6 +41,7 @@ SRCS = [ROOT / "docs" / "cancer_core_2026-12-29.json", ROOT / "docs" / "ci_core_
         ROOT / "docs" / "surg_core_2026-12-29.json", ROOT / "docs" / "trans_core_2026-12-30.json",
         ROOT / "docs" / "mort_core_2026-12-30.json"]
 GT_SRC = ROOT / "docs" / "gt_2026-12-30.json"
+SHORT_SRC = ROOT / "short_final.json"  # DISPLAY_PROMPT.md 2026-12-31, sha256 59a36c38...e488
 _GT_FIELDS = ("title", "edition", "pdf", "pg", "t")
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
 _CITE = re.compile(r"\(((?:[^()]|\([^()]*\))*?)עמ' (\d+)(?:–\d+)?(?: — [^()]*)?\)")
@@ -124,6 +128,7 @@ def _check_excl(i: str, cells: list, allowed: tuple = _EXCL_STATUS) -> None:
 def apply(data: dict) -> list:
     _replaced(data)
     out = [_apply_one(data, load(path)) for path in SRCS]
+    _short(data)
     _gt(data)
     from validate_core import check  # noqa: PLC0415 - same scripts/ folder
     check(data)
@@ -134,6 +139,24 @@ def _gt(data: dict) -> None:
     """DATA.gt from docs/gt_2026-12-30.json (GT_PROMPT.md): files with title / edition / pdf / pg / t only, and docs as given."""
     src = json.loads(GT_SRC.read_text(encoding="utf-8"))
     data["gt"] = {"files": {k: {f: v[f] for f in _GT_FIELDS} for k, v in src["gt"].items()}, "docs": src["docs"]}
+
+
+def _short(data: dict) -> None:
+    """Each core cell's s = short_final.json[cat][doc][row] exactly (DISPLAY_PROMPT.md 2026-12-31); one value per cell, none left over."""
+    src = json.loads(SHORT_SRC.read_text(encoding="utf-8"))
+    if set(src) != set(data["core"]):
+        raise SystemExit(f"short_final.json categories {sorted(src)} != core {sorted(data['core'])}")
+    for cat, core in data["core"].items():
+        if set(src[cat]) != set(core["cells"]):
+            raise SystemExit(f"short_final.json {cat}: docs {sorted(src[cat], key=int)} != core {sorted(core['cells'], key=int)}")
+        for i, cells in core["cells"].items():
+            vals = src[cat][i]
+            if len(vals) != len(cells):
+                raise SystemExit(f"short_final.json {cat} d{i}: {len(vals)} values, {len(cells)} cells")
+            for k, (c, s) in enumerate(zip(cells, vals)):
+                if not isinstance(s, str) or not s:
+                    raise SystemExit(f"short_final.json {cat} d{i} row {k + 1}: empty value")
+                c["s"] = s
 
 
 def _replaced(data: dict) -> None:

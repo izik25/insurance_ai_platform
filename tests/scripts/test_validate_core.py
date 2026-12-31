@@ -26,8 +26,8 @@ def data(tmp_path, monkeypatch):
             "rows": [{"l": "a", "num": False}, {"l": "b", "num": True, "dir": "high"}],
             "idx": {"1": "2023-02", "2": None},
             "cells": {
-                "1": [{"p": ["x (§1 עמ' 2)"]}, {"p": ["y (§2 עמ' 3–4)"], "n": 1500, "b": "y3|out", "ils": True}],
-                "2": [{"p": ["לא נמצא בנספח"], "k": "nf"}, {"p": ["z (§3 עמ' 8)"], "n": 1300, "b": "y3|out", "ils": True}],
+                "1": [{"p": ["x (§1 עמ' 2)"], "s": "x"}, {"p": ["y (§2 עמ' 3–4)"], "n": 1500, "b": "y3|out", "ils": True, "s": "y"}],
+                "2": [{"p": ["לא נמצא בנספח"], "k": "nf", "s": "לא נמצא בנספח"}, {"p": ["z (§3 עמ' 8)"], "n": 1300, "b": "y3|out", "ils": True, "s": "z"}],
             },
             "matrix": {"kind": "excl", "rows": ["m"], "cells": {"1": [{"s": "מוחרג", "c": "c", "ref": "§4 עמ' 1"}],
                                                                   "2": [{"s": "לא נמצא בנספח"}]}},
@@ -48,6 +48,8 @@ def test_clean_data_passes(data):
     (lambda d: d["core"][CAT]["idx"].update({"2": "2023-13"}), "not null / YYYY-MM"),
     (lambda d: d["core"][CAT]["cells"]["1"][1]["p"].__setitem__(0, "y (§2 עמ' 3–5)"), "page 5 outside 1..4"),
     (lambda d: d["core"][CAT]["matrix"]["cells"]["1"][0].update(ref="§4 עמ' 9"), "page 9 outside 1..4"),
+    (lambda d: d["core"][CAT]["cells"]["1"][0].pop("s"), "no short value s"),  # DISPLAY_PROMPT.md 2026-12-31
+    (lambda d: d["core"][CAT]["cells"]["2"][1].update(s=""), "no short value s"),
 ])
 def test_each_rule_fails(data, break_it, needle):
     bad = copy.deepcopy(data)
@@ -66,7 +68,7 @@ def gt_data(data, tmp_path, monkeypatch):
     d["gt"] = {"files": {"f1": {"title": "t", "edition": "", "pdf": "pdf/gt/f1.pdf", "pg": 5,
                                 "t": {"renewal": ["\"q\" (§5 עמ' 4–5)"]}}},
                "docs": {"1": {"gt": "f1"}, "2": {"missing": "לא אותרו"}}}
-    d["core"][CAT]["cells"]["1"][0] = {"p": [], "g": ["renewal"]}
+    d["core"][CAT]["cells"]["1"][0] = {"p": [], "g": ["renewal"], "s": "x"}
     return d
 
 
@@ -75,7 +77,7 @@ def test_gt_clean_passes(gt_data):
 
 
 @pytest.mark.parametrize(("break_it", "needle"), [
-    (lambda d: d["core"][CAT]["cells"]["2"].__setitem__(0, {"p": ["x (§1 עמ' 2)"], "g": ["renewal"]}), "has no gt"),
+    (lambda d: d["core"][CAT]["cells"]["2"].__setitem__(0, {"p": ["x (§1 עמ' 2)"], "g": ["renewal"], "s": "x"}), "has no gt"),
     (lambda d: d["gt"]["docs"]["1"].update(gt="nope"), "not in DATA.gt.files"),
     (lambda d: d["core"][CAT]["cells"]["1"][0].update(g=["indexation"]), "missing or empty"),
     (lambda d: d["gt"]["files"]["f1"]["t"].update(renewal=[]), "missing or empty"),

@@ -270,6 +270,9 @@ All must pass:
   re-checks a saved render of `qa_all_48.py --dump` / its own `--dump`). The pair-card gate of rule 22.
 - `$PY scripts/check_pair_consistency.py frontend/public/review.html` → `{} pairs: 0`.
 - `$PY scripts/validate_core.py` → `validate_core: OK` and `node tests/js/core_cmp.test.mjs` (docs/core_rules.md).
+- `node scripts/validate_display.mjs` → `DISPLAY VALIDATION OK` (client, DISPLAY_PROMPT.md 2026-12-31: every core cell's short value `s`
+  equals `short_final.json` byte for byte, no other data change against the previous build, and the comparison-first view checked in
+  headless Chrome at 412px / 1440px; rules 16–18 of `docs/core_rules.md`).
 - `$PY -m pytest -q`.
 
 Then push all three repos together: this repo (branch `review-page`), `polydata-review` (main) and the parent `POLY DATA` (main).
