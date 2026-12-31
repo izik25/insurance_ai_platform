@@ -95,6 +95,15 @@ const maskLater = docs => { const ch = JSON.parse(fs.readFileSync(path.join(ROOT
     : execFileSync("git", ["show", `${PREV_REF}:frontend/public/review.html`], { cwd: ROOT, maxBuffer: 1 << 30, encoding: "utf8" });
   const prev = dataOf(prevHtml);
   const now = { ...DATA, docs: maskLater(DATA.docs) }; delete now.profile;
+  // approved core short-value changes (docs/core_s_changes_*.json): exactly these cells are put back to their old value, each must hold
+  // its new value now
+  now.core = JSON.parse(JSON.stringify(DATA.core));
+  for (const f of fs.readdirSync(path.join(ROOT, "docs")).filter(f => /^core_s_changes_.*\.json$/.test(f)))
+    for (const [cat, doc, row, old, nw] of JSON.parse(fs.readFileSync(path.join(ROOT, "docs", f), "utf8")).changes) {
+      const c = now.core[cat].cells[String(doc)][row];
+      if (c.s !== nw) fail(`${f}: ${cat} d${doc} c${row} is not the approved new value`);
+      c.s = old;
+    }
   prev.docs = maskLater(prev.docs);
   const n0 = errors.length;
   if ("profile" in prev) fail("the previous build already has DATA.profile");

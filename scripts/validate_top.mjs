@@ -118,11 +118,32 @@ let server = null, DOCS_N = 0;
 // ---------------------------------------------------------------- 1. data
 const html = fs.readFileSync(PAGE, "utf8");
 const TEXT = dataText(html), DATA = JSON.parse(TEXT);
+// Approved changes of a core short value s (docs/core_s_changes_*.json, e.g. FIX_SAMPLE_PROMPT.md 2026-12-31): exactly these cells may
+// differ from the reference, each from its old to its new value; with them put back, DATA must be the reference byte for byte.
+const S_CHANGES = fs.readdirSync(path.join(ROOT, "docs")).filter(f => /^core_s_changes_.*\.json$/.test(f)).sort()
+  .flatMap(f => JSON.parse(fs.readFileSync(path.join(ROOT, "docs", f), "utf8")).changes.map(c => [...c, f]));
+function revertS(data, label) {
+  const out = JSON.parse(JSON.stringify(data));
+  for (const [cat, doc, row, old, nw, , f] of S_CHANGES) {
+    const c = out.core?.[cat]?.cells?.[String(doc)]?.[row];
+    if (!c) { fail(`${f}: ${cat} d${doc} c${row} not in ${label}`); continue; }
+    if (c.s !== nw) fail(`${f}: ${cat} d${doc} c${row} in ${label} is ${JSON.stringify(c.s)}, not the approved new value`);
+    c.s = old;
+  }
+  return out;
+}
 const REF = JSON.parse(fs.readFileSync(path.join(ROOT, "docs", "data_reference_2026-12-31.json"), "utf8"));
 const prevText = dataText(execFileSync("git", ["show", `${PREV_REF}:frontend/public/review.html`], { cwd: ROOT, maxBuffer: 1 << 30, encoding: "utf8" }));
 {
   const same = TEXT === prevText && sha(TEXT) === REF.sha256;
-  if (!same && flags.has("--allow-new-docs")) {
+  if (!same && S_CHANGES.length && !flags.has("--allow-new-docs")) {
+    // only the approved s cells differ: the previous build holds every old value, DATA every new value, the rest is the reference
+    const prev = JSON.parse(prevText), n0 = errors.length;
+    if (sha(prevText) !== REF.sha256) fail(`the build of ${PREV_REF} is not the reference (${REF.sha256})`);
+    for (const [cat, doc, row, old, , , f] of S_CHANGES) if (prev.core[cat].cells[String(doc)][row].s !== old) fail(`${f}: ${cat} d${doc} c${row} in ${PREV_REF} is not the approved old value`);
+    if (JSON.stringify(revertS(DATA, "DATA")) !== JSON.stringify(prev)) fail(`DATA differs from ${PREV_REF} beyond the approved s changes (${S_CHANGES.length} cells)`);
+    console.log(`[1] DATA sha256 ${sha(TEXT).slice(0, 16)}…: ${S_CHANGES.length} approved s changes (docs/core_s_changes_*.json); with them put back, DATA vs ${PREV_REF} / reference ${REF.sha256.slice(0, 8)}: ${errors.length === n0 ? "identical" : "DIFFERENT"}`);
+  } else if (!same && flags.has("--allow-new-docs")) {
     // an appendix was added: every existing field must be as in the reference build
     const prev = JSON.parse(prevText), n0 = errors.length;
     if (sha(prevText) !== REF.sha256) fail(`the build of ${PREV_REF} is not the reference (${REF.sha256})`);
@@ -147,8 +168,10 @@ const prevText = dataText(execFileSync("git", ["show", `${PREV_REF}:frontend/pub
   if (!flags.has("--offline")) {
     try {
       const r = await fetch(`${LIVE}?nocache=${Date.now()}`), live = dataText(Buffer.from(await r.arrayBuffer()).toString("utf8"));
-      if (live !== TEXT && !flags.has("--allow-new-docs")) fail("DATA differs from the live build " + LIVE);
-      console.log(`[1] live ${LIVE}: ${live === TEXT ? "identical" : "different"}`);
+      // the live build is this build, or (before this deploy) the reference that the approved changes start from
+      const liveOk = live === TEXT || (S_CHANGES.length && sha(live) === REF.sha256);
+      if (!liveOk && !flags.has("--allow-new-docs")) fail("DATA differs from the live build " + LIVE);
+      console.log(`[1] live ${LIVE}: ${live === TEXT ? "identical" : liveOk ? "the reference (the approved s changes are not deployed yet)" : "different"}`);
     } catch (e) { fail(`live build not read (${e.message}); --offline to skip`); }
   }
 }
@@ -351,7 +374,7 @@ async function checkDoc(pg, i, width, subset = null) {
     if (!dt) return { bad: [...bad, T + ": no differences table first in the open area"], info };
     const db = dt.querySelector("tbody.diff-rows"), dsec = db.rows[0];
     const drows = [...db.rows].filter(tr => !tr.matches("tr.diff-sec, tr.same-row, tr.diff-none")), dk = drows.map(rowKey);
-    info.diffs = dk.length; info.same = ex.same; info.cols = ds.length;
+    info.diffs = dk.length; info.same = ex.same; info.cols = ds.length; info.dsIds = ds.map(x => x.i);
     const mN = dsec && norm(dsec.textContent).match(/^הבדלים נוספים בין הנספחים \\((\\d+)\\)$/);
     if (!dsec.matches("tr.diff-sec") || !mN || Number(mN[1]) !== ex.rows.length || Number(mN[1]) !== dk.length) bad.push(T + ": section head '" + (dsec && norm(dsec.textContent)) + "' for " + dk.length + " rows (computed " + ex.rows.length + ")");
     else {
@@ -450,6 +473,15 @@ async function checkDoc(pg, i, width, subset = null) {
   })()`);
 }
 
+// differences / same of one doc for given columns, from s alone (trim, exact; the head rows excluded), on a given DATA
+const BASE_DATA = S_CHANGES.length ? revertS(DATA, "DATA (counts)") : DATA;
+function countDiffs(data, i, dsIds) {
+  const d = data.docs.find(x => x.i === i), top = new Set(TOP[d.cat].map(m => (m[2][0] === "p" ? "p" : "c") + m[2].slice(1)));
+  const keys = [...data.core[d.cat].rows.map((_, r) => "c" + r), ...(data.profile[d.cat] ? data.profile[d.cat].rows.map((_, r) => "p" + r) : [])].filter(k => !top.has(k));
+  const sOf = (j, k) => { const cs = (k[0] === "p" ? data.profile : data.core)[d.cat].cells[String(j)]; const c = cs && cs[+k.slice(1)]; return c ? String(c.s).trim() : null; };
+  const dif = keys.filter(k => { const v = dsIds.map(j => sOf(j, k)); return dsIds.length > 1 && v.some(x => x !== v[0]); }).length;
+  return [dif, keys.length - dif];
+}
 const DOCS = process.env.VT_DOCS ? process.env.VT_DOCS.split(",").map(Number) : DATA.docs.map(d => d.i);
 DOCS_N = DOCS.length;
 for (const width of [412, 1440]) {
@@ -466,8 +498,14 @@ for (const width of [412, 1440]) {
   for (const i of DOCS) {
     const r = await checkDoc(pg, i, width);
     r.bad.forEach(m => fail(m)); n++;
-    if (REF_COUNTS[i] && (r.info.diffs !== REF_COUNTS[i][0] || r.info.same !== REF_COUNTS[i][1])) fail(`d${i} @${width}: ${r.info.diffs}/${r.info.same}, reference ${REF_COUNTS[i].join("/")}`);
-    if (REF_COUNTS[i]) console.log(`[5] d${i} @${width}: differences ${r.info.diffs} / same ${r.info.same} (reference ${REF_COUNTS[i].join("/")})`);
+    if (REF_COUNTS[i]) {
+      // the client's reference counts hold on the reference data (the approved s changes put back), and the page's counts are the
+      // same rule computed here on this DATA for the same columns
+      const base = countDiffs(S_CHANGES.length ? BASE_DATA : DATA, i, r.info.dsIds), now = countDiffs(DATA, i, r.info.dsIds);
+      if (base[0] !== REF_COUNTS[i][0] || base[1] !== REF_COUNTS[i][1]) fail(`d${i} @${width}: ${base.join("/")} on the reference data, reference ${REF_COUNTS[i].join("/")}`);
+      if (r.info.diffs !== now[0] || r.info.same !== now[1]) fail(`d${i} @${width}: page ${r.info.diffs}/${r.info.same}, computed ${now.join("/")}`);
+      console.log(`[5] d${i} @${width}: differences ${r.info.diffs} / same ${r.info.same}` + (S_CHANGES.length ? ` (reference data ${base.join("/")} = reference ${REF_COUNTS[i].join("/")})` : ` (reference ${REF_COUNTS[i].join("/")})`));
+    }
   }
   console.log(`[2] @${width}: ${n} documents checked, list links checked`);
   // 3. fewer companies: computed again
@@ -491,6 +529,6 @@ function finish() {
     console.error(`TOP VALIDATION FAILED (${errors.length}):\n` + errors.slice(0, 80).join("\n"));
     process.exit(1);
   }
-  console.log(flags.has("--data-only") ? "TOP VALIDATION OK (data, mapping and rules only; no DOM checks)" : `TOP VALIDATION OK: DATA byte-for-byte the reference; head / "הצג את כל ההשוואה" checked on ${DOCS_N} documents at 412px and 1440px.`);
+  console.log(flags.has("--data-only") ? "TOP VALIDATION OK (data, mapping and rules only; no DOM checks)" : `TOP VALIDATION OK: DATA byte-for-byte the reference${S_CHANGES.length ? ` (with the ${S_CHANGES.length} approved s changes put back)` : ""}; head / "הצג את כל ההשוואה" checked on ${DOCS_N} documents at 412px and 1440px.`);
   process.exit(0);
 }

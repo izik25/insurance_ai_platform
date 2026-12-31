@@ -309,4 +309,11 @@ The two "no other change" checks ([2] of `validate_display.mjs` / `validate_prof
 `docs/data_changes_2026-12-31.json` (the 2026-12-31 gate fixes: the quote of the cited page, one extra page; `GATE_FIXES_2026_12_31` in
 `scripts/client_fixes_2026_12_29.py`). A later data fix that these gates should allow is added there by exact path, never by a broader mask.
 
+Short values `s` (client, FIX_SAMPLE_PROMPT.md 2026-12-31): every condition, proviso or approving party in the source quote must appear in
+the short value, or the cell is marked partial; never copy a short value from another appendix without checking it against that
+appendix's own PDF (its applicability clause too: "כל הוראות התנאים הכלליים חלות" vs "חריגי התנאים הכלליים לא יחולו"). An approved change
+of `s` is listed by exact cell in `docs/core_s_changes_<date>.json` ([cat, doc, row, old, new, source]) and applied to `short_final.json` by
+`scripts/apply_core_s_changes.py` (old values checked), then `scripts/cancer_core.py`; `validate_top.mjs` [1] and `validate_profile.mjs` [2]
+allow exactly those cells. Rule 27 of `docs/core_rules.md`.
+
 Then push all three repos together: this repo (branch `review-page`), `polydata-review` (main) and the parent `POLY DATA` (main).
