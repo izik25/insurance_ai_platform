@@ -279,6 +279,9 @@ All must pass:
 - `node scripts/validate_top.mjs` → `TOP VALIDATION OK` (client, TOP_PROMPT.md / TOP2_PROMPT.md 2026-12-31: DATA byte for byte the reference
   `docs/data_reference_2026-12-31.json`, the build of `9bfc6b1` (live before TOP2_PROMPT.md) and the live build; `docs/CATEGORIES.md`; the head of the comparison checked on every doc at
   412px / 1440px; rules 22–26 of `docs/core_rules.md`).
+- `node scripts/validate_top3.mjs` → `TOP3 VALIDATION OK` (client, TOP3_PROMPT.md 2026-12-31: DATA sha256 `6d7d757e…`, `GREEN_TOP` equals
+  `data/green_top.json`, all 78 docs at 412px / 1440px: 0 JS errors, 275 green cells = `entries`, 0 green `nf`, a clean top, the reason on tap,
+  2-company subsets green per `pairs`). No deploy before the client's external review gate approves.
 - `$PY -m pytest -q`.
 
 ## 4. תצוגה (client, TOP2_PROMPT.md 2026-12-31)
@@ -286,6 +289,15 @@ All must pass:
 1. **ראש ההשוואה**: מיד בפתיחה, מתחת לכותרת הקומפקטית, מופיעה `טבלת סיכום: הנספח שבחרת מול כל החברות` ובה `פרמטרים מרכזיים` בלבד. הרשימה, לפי `docs/CATEGORIES.md`, פותחת בסוג התגמול ובכל הסכומים העיקריים (סכומי ביטוח, תקרות, סכומים ליום, השתתפות עצמית כשרלוונטי), ואחריהם תקופות וחריגים. הנספח הנבחר בעמודה הראשונה, ושאר החברות לצידו. מוצגים ערכים קצרים ומספרים, בלי ציטוטים.
 2. **כל השאר תחת כפתור אחד, `הצג את כל ההשוואה`**, סגור כברירת מחדל: `הבדלים נוספים בין הנספחים (N)` (עם `זהה בכל הנספחים: N פרמטרים`), טבלת הליבה המלאה, `תנאי הפוליסה`, המטריצות וההשוואה הזוגית. אין שני מקטעים מקופלים נפרדים.
 3. **הכל השוואתי**: כל טבלה, כולל המטריצות ושורות הפרופיל, מציגה את כל החברות זו לצד זו באותן עמודות. הקישור `לפרופיל המלא ולסעיפי הנספח` בתצוגת ההשוואה פותח את `הצג את כל ההשוואה` בשורות `תנאי הפוליסה`, ולא עמוד של נספח בודד. עמוד הנספח הבודד נגיש מרשימת הנספחים בקישור `פרופיל הנספח (נספח בודד)`.
+
+### TOP3 (client, TOP3_PROMPT.md 2026-12-31)
+
+1. **ירוק בשורות המרכזיות (TOP3) הוא data-driven בלבד**: מקור האמת היחיד הוא `data/green_top.json` המבוקר. אין לחשב או לנחש ירוק בקוד JS.
+2. **הוספת נספח חדש / קטגוריה חדשה**: Claude Code מציע רשומות מועמדות ל-`data/green_top.json` (עם סיבה בעברית ≤ 60 תווים וציטוטים תומכים, ללא ירוק על שווה / לא בר-השוואה / `nf` / תלוי-תנאי / הפרשי מדד ב-₪) ומעביר את ההצעה + הבילד ל-**external review gate** לפני פריסה.
+3. **ביקורת נתונים כוללת תמיד גם נספחי ייחוס (`d.ref`)**: בכל ביקורת נתונים עתידית יש לבדוק את כל 78 הנספחים כולל `d.ref` (אין לדלג על נספחי ייחוס).
+4. **ניקיון האזור העליון**: כרטיס הנספח מציג רק שם, חברה, קטגוריה ו`שנה חברות להשוואה`; אין להוסיף קישורים או מתרחבים מעל `הצג את כל ההשוואה`.
+
+הערה: כלל 4 מחליף את המשפט על הקישור `לפרופיל המלא ולסעיפי הנספח` בסעיף 3 שלמעלה — הקישור הוסר מהאזור העליון; `תנאי הפוליסה` וקישורי התנאים הכלליים נגישים בתוך `הצג את כל ההשוואה` ובלחיצה על כל תא. בעמודת `נבחר` התא ירוק רק כשב-`GREEN_TOP.pairs` הוא עדיף (`w: "a"`) מול **כל** מקביל שאינו `nf` המוצג מולו (עיקרון 1 של TOP3 §5). השער: `node scripts/validate_top3.mjs` → `TOP3 VALIDATION OK`; הנתונים: `data/green_top.json`, `data/data_changes_ref.json`, `docs/core_fix_ref_2026-12-31.json`.
 
 ## Head of the comparison (client, TOP_PROMPT.md 2026-12-31; structure replaced by section 4, TOP2_PROMPT.md)
 

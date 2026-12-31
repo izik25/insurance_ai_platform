@@ -217,10 +217,12 @@ async function checkDoc(pg, i, width, pdfLinks) {
     if (mob && (!TT || TT.tHead.getBoundingClientRect().top > innerHeight - 60)) bad.push(T + ": head of the comparison below the first screen");
     await openFull();
     const T2 = mainTable(), C2 = T2._ctx;
-    // legend (head of the comparison), docs-meta and matrix (in "הצג את כל ההשוואה"), pairwise closed
+    // legend (the line in the head, the full one in "הצג את כל ההשוואה"), docs-meta and matrix (in "הצג את כל ההשוואה"), pairwise closed
     const panel = document.querySelector("#compare .core-panel"), full = T2.closest(".ac-body");
     if (!panel.querySelector(".core-hint") || norm(panel.querySelector(".core-hint > span").textContent) !== "לחיצה על תא פותחת את הציטוט המלא, הסעיף, העמוד והתנאים הכלליים.") bad.push(T + ": hint line");
-    const lg = panel.querySelector("details.core-legend"); if (!lg || lg.open || lg.querySelector("summary").textContent !== "מקרא" || !lg.querySelector("p.muted").textContent.length) bad.push(T + ": legend");
+    /* TOP3_PROMPT.md §3.2: the head shows the one-line .top-legend (no <details>); the full legend moved into "הצג את כל ההשוואה" */
+    if (panel.querySelector("details") || !panel.querySelector(".core-hint > .top-legend")) bad.push(T + ": top legend line");
+    const lg = full.querySelector("details.core-legend"); if (!lg || lg.open || lg.querySelector("summary").textContent !== "מקרא" || !lg.querySelector("p.muted").textContent.length) bad.push(T + ": legend");
     if (!full.querySelector("details.docs-meta") || full.querySelector("details.docs-meta").open) bad.push(T + ": docs-meta");
     const pw = document.querySelector("#compare details.pairwise-box"); if (!pw || pw.open || !/^השוואה זוגית וסימוני QA לפי חברה \\(\\d+\\)$/.test(pw.querySelector("summary").textContent)) bad.push(T + ": pairwise box");
     const mxb = full.querySelector("details.mx-box");

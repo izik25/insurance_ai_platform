@@ -48,6 +48,8 @@ SHORT_SRC = ROOT / "short_final.json"  # DISPLAY_PROMPT.md 2026-12-31, sha256 59
 PROFILE_SRC = ROOT / "profile_data.json"  # PROFILE_PROMPT.md 2026-12-31, sha256 0411496c...3dfa
 _GT_FIELDS = ("title", "edition", "pdf", "pg", "t")
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
+_GREEN_LINE = re.compile(r"^const GREEN_TOP = \{.*\};[ \t]*$", re.M)
+GREEN_SRC = ROOT / "data" / "green_top.json"  # TOP3_PROMPT.md 2026-12-31, sha256 ef0d8304...cda77
 _CITE = re.compile(r"\(((?:[^()]|\([^()]*\))*?)עמ' (\d+)(?:–\d+)?(?: — [^()]*)?\)")
 _STATUS = ("מכוסה", "מכוסה בתוך הגדרה אחרת", "פיצוי חלקי", "לא נמצא בנספח")
 # surgeries exclusions matrix (SURGERIES_PROMPT.md, 2026-12-29): matrix "kind": "excl"
@@ -224,7 +226,22 @@ def main() -> None:
     data = json.loads(m.group(1))
     print("core rows:", apply(data))
     blob = json.dumps(data, ensure_ascii=False, separators=(", ", ": "))
-    page.write_text(html[: m.start(1)] + blob + html[m.end(1):], encoding="utf-8", newline="")
+    html = html[: m.start(1)] + blob + html[m.end(1):]
+    page.write_text(_green_top(html), encoding="utf-8", newline="")
+
+
+def _green_top(html: str) -> str:
+    """TOP3_PROMPT.md 2026-12-31 §2–3: the green of the head rows ("פרמטרים מרכזיים") is data only, data/green_top.json as given (the
+    client's audited file). The page holds it as its own line after DATA, never inside DATA (DATA's sha256 stays the client's):
+    const GREEN_TOP = {version, data_sha256, pairs}; pairs["cat|row|selected doc|parallel doc"] = {w: "a" | "b", r: reason}."""
+    g = json.loads(GREEN_SRC.read_text(encoding="utf-8"))
+    line = "const GREEN_TOP = " + json.dumps({"version": g["version"], "data_sha256": g["data_sha256"], "pairs": g["pairs"]},
+                                             ensure_ascii=False, separators=(", ", ": ")) + ";"
+    old = _GREEN_LINE.search(html)
+    if old:
+        return html[: old.start()] + line + html[old.end():]
+    m = _DATA_LINE.search(html)
+    return html[: m.end()] + "\n" + line + html[m.end():]
 
 
 if __name__ == "__main__":

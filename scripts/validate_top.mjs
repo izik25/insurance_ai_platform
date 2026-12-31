@@ -23,6 +23,9 @@
 // 3. One doc per category with two companies chosen: the differences and counts are computed again.
 // 4. CLAUDE.md section 4 holds the three paragraphs of TOP2 §4 word for word; docs/CATEGORIES.md "ראש ההשוואה — פרמטרים מרכזיים" holds
 //    the lists of TOP2 §2 (the same as TOP) and its closing paragraph word for word; the page holds TOP_ROWS / topDiffs / diffTable.
+// TOP3_PROMPT.md 2026-12-31: the head's green comes from GREEN_TOP (scripts/validate_top3.mjs), so head cells equal the full table's
+//    but for .adv and a dropped basis note; the full legend sits in the open area after the differences; the selected card holds no
+//    link (the profile link is checked from a source card); a tap's source is compared without the .src-why banner.
 // 5. Reference counts with all companies (differences / same): d0 21/1, d10 24/2, d31 15/10, d2 28/0, d4 28/1.
 import fs from "node:fs";
 import crypto from "node:crypto";
@@ -274,7 +277,8 @@ const IN_PAGE = String(() => {
     td.click(); await frames(2);
     let box = mob ? document.querySelector("body > .src-backdrop .src-sheet") : td.closest("tr").nextElementSibling;
     if (!box || (!mob && !box.matches("tr.src-inline-row"))) return null;
-    const sig = norm(box.textContent) + " | " + [...box.querySelectorAll("a[href]")].map(a => a.getAttribute("href")).join(" ");
+    const cl = box.cloneNode(true); cl.querySelectorAll(".src-why").forEach(x => x.remove()); /* TOP3 §3.4: the reason banner of a green head cell */
+    const sig = norm(cl.textContent) + " | " + [...box.querySelectorAll("a[href]")].map(a => a.getAttribute("href")).join(" ");
     if (mob) closeSheet(); else td.click();
     await frames(1);
     return sig;
@@ -329,8 +333,8 @@ async function checkDoc(pg, i, width, subset = null) {
     // inside the open area, in order: the differences table, the full table (with "תנאי הפוליסה"), docs-meta, the matrix, the pair cards
     const body = ac.querySelector(":scope > .ac-body"), kids = body ? [...body.children] : [];
     const dt = kids[0] && kids[0].querySelector(":scope > table.core-cmp");
-    const order = kids.map(k => k.matches(".core-scroll") ? (k.querySelector(":scope > table.full-cmp") ? "full" : k.querySelector("tbody.diff-rows") ? "diff" : "?") : k.matches(".docs-meta") ? "meta" : k.matches("details.mx-box") ? "matrix" : k.matches("details.pairwise-box") ? "pairs" : k.tagName);
-    const wantOrder = ["diff", "full", "meta", ...(DATA.core[d.cat].matrix ? ["matrix"] : []), "pairs"];
+    const order = kids.map(k => k.matches(".core-scroll") ? (k.querySelector(":scope > table.full-cmp") ? "full" : k.querySelector("tbody.diff-rows") ? "diff" : "?") : k.matches(".docs-meta") ? "meta" : k.matches("details.mx-box") ? "matrix" : k.matches("details.core-legend") ? "legend" : k.matches("details.pairwise-box") ? "pairs" : k.tagName);
+    const wantOrder = ["diff", "legend", "full", "meta", ...(DATA.core[d.cat].matrix ? ["matrix"] : []), "pairs"];
     if (JSON.stringify(order) !== JSON.stringify(wantOrder)) bad.push(T + ": open area holds " + JSON.stringify(order) + " want " + JSON.stringify(wantOrder));
     if (DATA.profile[d.cat] && !ft.querySelector("tbody.core-profile-rows tr.profile-sec")) bad.push(T + ": no 'תנאי הפוליסה' in the full table");
     const bodies = [...t.tBodies].map(b => b.className);
@@ -355,7 +359,9 @@ async function checkDoc(pg, i, width, subset = null) {
       if (tr.cells.length !== fr.cells.length) bad.push(T + " " + rowKey(tr) + ": " + tr.cells.length + " cells vs " + fr.cells.length);
       for (let k = 1; k < tr.cells.length; k++) {
         const a = tr.cells[k], b = fr.cells[k];
-        if (!b || a.className !== b.className || a.textContent !== b.textContent || a.dataset.sec !== b.dataset.sec || a.dataset.r !== b.dataset.r) bad.push(T + " " + rowKey(tr) + " col " + k + ": cell differs from the full table (" + a.className + " / " + (b && b.className) + ")");
+        /* TOP3 §3.3: the head's green is GREEN_TOP's (checked by validate_top3.mjs) and a decided cell drops its basis note */
+        const cls = x => x.className.split(" ").filter(c => c && c !== "adv").join(" "), nb = b && b.cloneNode(true); if (nb) nb.querySelectorAll("span.basis").forEach(x => x.remove());
+        if (!b || cls(a) !== cls(b) || (a.textContent !== b.textContent && a.textContent !== nb.textContent) || a.dataset.sec !== b.dataset.sec || a.dataset.r !== b.dataset.r) bad.push(T + " " + rowKey(tr) + " col " + k + ": cell differs from the full table (" + a.className + " / " + (b && b.className) + ")");
       }
     }
     const exp = []; let g2;
@@ -430,18 +436,17 @@ async function checkDoc(pg, i, width, subset = null) {
       ac.open = false; scrollTo(0, 0); await frames(2);
     }
     // "לפרופיל המלא ולסעיפי הנספח": opens "הצג את כל ההשוואה" at "תנאי הפוליסה", not the single-appendix page, no hash change
-    const pl = sel.querySelector("a.profile-link");
-    if (pl) {
-      const h0 = location.hash; pl.click(); await frames(3);
-      const ps = ft.querySelector("tr.profile-sec"), r = ps && ps.getBoundingClientRect();
-      if (!ac.open) bad.push(T + ": profile link did not open 'הצג את כל ההשוואה'");
-      if (location.hash !== h0 || !document.getElementById("view-profile").hidden || document.getElementById("view-compare").hidden) bad.push(T + ": profile link opened the single-appendix page");
-      if (!r || r.bottom < 0 || r.top > innerHeight) bad.push(T + ": 'תנאי הפוליסה' not shown after the profile link");
-      // the same from a source card
+    /* TOP3_PROMPT.md §3.1: no link in the selected card; the link stays in the source cards */
+    if (sel.querySelector("a")) bad.push(T + ": a link in the selected card (TOP3 §3.1)");
+    {
+      const h0 = location.hash;
+      // from a source card
       ac.open = false; scrollTo(0, 0); await frames(2);
       const td = kr.querySelector("td.core-tap"); td.click(); await frames(2);
       const card = mob ? document.querySelector("body > .src-backdrop .src-sheet") : td.closest("tr").nextElementSibling, pl2 = card && card.querySelector("a.profile-link");
-      if (pl2) { pl2.click(); await frames(3); if (!ac.open || location.hash !== h0 || document.querySelector(".src-backdrop")) bad.push(T + ": profile link of a source card"); }
+      if (pl2) { pl2.click(); await frames(3); if (!ac.open || location.hash !== h0 || document.querySelector(".src-backdrop")) bad.push(T + ": profile link of a source card");
+        const ps = ft.querySelector("tr.profile-sec"), r = ps && ps.getBoundingClientRect();
+        if (!d.replacedPdf && (!r || r.bottom < 0 || r.top > innerHeight)) bad.push(T + ": 'תנאי הפוליסה' not shown after the profile link"); }
       else if (!d.replacedPdf) bad.push(T + ": no profile link in the source card");
       if (!mob && t.querySelector("tr.src-inline-row")) td.click();
       // a re-render of the same view (QA / client mode) keeps the state; a new entry starts closed
@@ -450,7 +455,7 @@ async function checkDoc(pg, i, width, subset = null) {
       if (!ac2 || !ac2.open) bad.push(T + ": a re-render of the same view closed 'הצג את כל ההשוואה'");
       showCompare(d, cos); await frames(2);
       if (document.querySelector("#compare > details.all-compare").open) bad.push(T + ": a new entry did not start closed");
-    } else if (!d.replacedPdf) bad.push(T + ": no profile link in the compact head");
+    }
     // the list's "פרופיל הנספח (נספח בודד)" opens the single-appendix page; #profile-N still does
     const la = document.querySelector('#list a.profile-single[href="#profile-' + d.i + '"]');
     if (la) {

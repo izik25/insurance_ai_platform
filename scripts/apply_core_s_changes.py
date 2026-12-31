@@ -2,6 +2,7 @@
 
     python scripts/apply_core_s_changes.py docs/core_s_changes_2026-12-31.json            # [cat, doc, row, old s, new s, source]
     python scripts/apply_core_s_changes.py --patch docs/core_fix_all_2026-12-31.json       # the client's patch: {cat, id, ci, s?, k: null?, n?, b?}
+    python scripts/apply_core_s_changes.py --patch docs/core_fix_ref_2026-12-31.json       # TOP3_PROMPT.md: the same, plus ils
 
 Change list: the current s must equal old exactly (else nothing is written); a value already equal to new is left (re-running is safe).
 Patch: s goes to short_final.json; "k": null removes k, n / b are set, in the category's source file (SRCS of scripts/cancer_core.py). A
@@ -109,7 +110,7 @@ def _patch(path: Path) -> None:
     for it in spec["patch"]:
         cat, doc, ci = it["cat"], str(it["id"]), it["ci"]
         page_cell = data["core"][cat]["cells"][doc][ci]
-        before.append({"fields": {k: page_cell[k] for k in ("s", "k", "n", "b") if k in page_cell}, "keys": list(page_cell)})
+        before.append({"fields": {k: page_cell[k] for k in ("s", "k", "n", "b", "ils") if k in page_cell}, "keys": list(page_cell)})
         src = srcs[cat]
         cell = dict(src.cell(doc, ci))
         if "s" in it:
@@ -121,6 +122,8 @@ def _patch(path: Path) -> None:
             new["n"] = it["n"]
         if "b" in it:
             new["b"] = it["b"]
+        if "ils" in it:
+            new["ils"] = it["ils"]
         if new != cell:
             src.set_cell(doc, ci, new)
     if "before" not in spec:

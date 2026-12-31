@@ -4,15 +4,16 @@
 // Two file kinds in docs/, applied in this order (date, then kind):
 //   core_s_changes_<date>.json  {changes: [[cat, doc, row, old s, new s, source], ...]}
 //   core_fix_all_<date>.json    {patch: [{cat, id, ci, s?, k: null?, n?, b?}], before: [{fields: {s, k?, n?, b?}, keys: [...]}]}
+//   core_fix_ref_<date>.json    the same patch format, plus ils (TOP3_PROMPT.md 2026-12-31: 20 reference-appendix cells, d45 / d48–d77)
 // revertApproved(data) puts every approved cell back to its state before the change (newest first, the key order too) after checking
 // that it now holds exactly the approved new state; with them put back, DATA must equal the previous build byte for byte.
 import fs from "node:fs";
 import path from "node:path";
 
-const KIND = f => (f.startsWith("core_s_changes_") ? 0 : 1);
+const KIND = f => (f.startsWith("core_s_changes_") ? 0 : f.startsWith("core_fix_all_") ? 1 : 2);
 export function approvedFiles(root) {
   return fs.readdirSync(path.join(root, "docs"))
-    .filter(f => /^core_(s_changes|fix_all)_\d{4}-\d{2}-\d{2}\.json$/.test(f))
+    .filter(f => /^core_(s_changes|fix_all|fix_ref)_\d{4}-\d{2}-\d{2}\.json$/.test(f))
     .sort((a, b) => a.slice(-15).localeCompare(b.slice(-15)) || KIND(a) - KIND(b));
 }
 
@@ -43,9 +44,10 @@ export function revertApproved(data, root, fail, label = "DATA", files = approve
       if (it.k === null && "k" in c) fail(`${T}: k was to be removed`);
       if ("n" in it && c.n !== it.n) fail(`${T}: n is not the approved new value`);
       if ("b" in it && c.b !== it.b) fail(`${T}: b is not the approved new value`);
+      if ("ils" in it && c.ils !== it.ils) fail(`${T}: ils is not the approved new value`);
       const { fields, keys } = j.before[k], back = {};
       for (const key of keys) back[key] = key in fields ? fields[key] : c[key];
-      for (const key of Object.keys(c)) if (!(key in back) && !["s", "k", "n", "b"].includes(key)) fail(`${T}: field ${key} is not in its state before the patch`);
+      for (const key of Object.keys(c)) if (!(key in back) && !["s", "k", "n", "b", "ils"].includes(key)) fail(`${T}: field ${key} is not in its state before the patch`);
       cells[it.ci] = back;
     });
   }
