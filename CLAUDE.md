@@ -278,4 +278,8 @@ All must pass:
   in headless Chrome at 412px / 1440px; rules 19–21 of `docs/core_rules.md`).
 - `$PY -m pytest -q`.
 
+The two "no other change" checks ([2] of `validate_display.mjs` / `validate_profile.mjs`) ignore only the answer fields listed in
+`docs/data_changes_2026-12-31.json` (the 2026-12-31 gate fixes: the quote of the cited page, one extra page; `GATE_FIXES_2026_12_31` in
+`scripts/client_fixes_2026_12_29.py`). A later data fix that these gates should allow is added there by exact path, never by a broader mask.
+
 Then push all three repos together: this repo (branch `review-page`), `polydata-review` (main) and the parent `POLY DATA` (main).

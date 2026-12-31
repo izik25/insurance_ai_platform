@@ -99,6 +99,16 @@ def test_toc_page_detected() -> None:
     assert not is_toc_page(TOC_PAGES[2])
 
 
+def test_toc_page_with_scrambled_heading() -> None:
+    # d4.pdf p.2 (AIG mortgage MAX): the heading reads "תהסילופה ןכו"; the "עמודים" column and the chapter list mark it
+    d4_p2 = ("פוליסה לביטוח חיים להגנת הלוואות ומשכנתאות עמודים תהסילופה ןכו 2 תנאים כלליים לביטוח חיים 3 פרק 1 הגדרות 4 "
+             "פרק 2 תשלום תגמולי הביטוח 5 פרק 3 תשלום דמי הביטוח 5-6 פרק 4 חובת הגילוי ותוצאותיה 6-7 פרק 6 שינויים 7 "
+             "פרק 7 קביעת המוטב 7 פרק 9 הודעות ודיווחים 8")
+    assert is_toc_page(d4_p2)
+    assert not is_toc_page("פרק 1 הגדרות. כמפורט בפרק 2, פרק 3, פרק 4 ופרק 5 להלן; ראה פרק 6.")  # no "עמודים" head
+    assert not is_toc_page("עמודים " + "פרק 1 " * 5 + "x" * 2100)  # a long body page
+
+
 def test_toc_citation_moves_to_clause_page() -> None:
     quote = "החברה תשלם את מלוא סכום הביטוח בקרות מקרה ביטוח"
     assert off_toc_page(2, quote, TOC_PAGES) == 3

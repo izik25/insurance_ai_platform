@@ -67,6 +67,10 @@ if (total !== 2157) fail(`Total mismatch: got ${total}, expected 2157`);
 console.log(`[1] short values: ${total}/2157 match short_final.json byte for byte` + (errors.length ? " — FAILURES" : ""));
 
 // ---------------------------------------------------------------- 2. nothing else changed
+// Later fixes the gate allows (docs/data_changes_2026-12-31.json): exactly these answer fields of DATA.docs may differ from the
+// previous build; they are blanked on both sides before the comparison.
+const maskLater = docs => { const ch = JSON.parse(fs.readFileSync(path.join(ROOT, "docs", "data_changes_2026-12-31.json"), "utf8")).paths;
+  const out = JSON.parse(JSON.stringify(docs)); for (const [i, q, k] of ch) { const a = out[i]?.qa?.[q]; if (a) a[k] = "<later fix>"; } return out; };
 {
   const prevHtml = opt("--prev") ? fs.readFileSync(opt("--prev"), "utf8")
     : execFileSync("git", ["show", `${PREV_REF}:frontend/public/review.html`], { cwd: ROOT, maxBuffer: 1 << 30, encoding: "utf8" });
@@ -75,7 +79,7 @@ console.log(`[1] short values: ${total}/2157 match short_final.json byte for byt
   for (const c of Object.values(core)) for (const cells of Object.values(c.cells)) for (const cell of cells) delete cell.s;
   const n0 = errors.length;
   if (JSON.stringify(core) !== JSON.stringify(prev.core)) fail("DATA.core (without s) differs from the previous build");
-  if (JSON.stringify(DATA.docs) !== JSON.stringify(prev.docs)) fail("DATA.docs differs from the previous build");
+  if (JSON.stringify(maskLater(DATA.docs)) !== JSON.stringify(maskLater(prev.docs))) fail("DATA.docs differs from the previous build (beyond docs/data_changes_2026-12-31.json)");
   if (JSON.stringify(DATA.gt) !== JSON.stringify(prev.gt)) fail("DATA.gt differs from the previous build");
   console.log(`[2] DATA.core (without s), DATA.docs, DATA.gt vs ${opt("--prev") || PREV_REF}: ${errors.length === n0 ? "identical" : "DIFFERENT"}`);
 }

@@ -86,11 +86,16 @@ if (total !== TOTAL) fail(`Total mismatch: got ${total}, expected ${TOTAL}`);
 console.log(`[1] profile cells: ${total}/${TOTAL} match profile_data.json byte for byte (s, src, ref, gt_id, q, rows)` + (errors.length ? " — FAILURES" : ""));
 
 // ---------------------------------------------------------------- 2. nothing else changed
+// Later fixes the gate allows (docs/data_changes_2026-12-31.json): exactly these answer fields of DATA.docs may differ from the
+// previous build; they are blanked on both sides before the comparison.
+const maskLater = docs => { const ch = JSON.parse(fs.readFileSync(path.join(ROOT, "docs", "data_changes_2026-12-31.json"), "utf8")).paths;
+  const out = JSON.parse(JSON.stringify(docs)); for (const [i, q, k] of ch) { const a = out[i]?.qa?.[q]; if (a) a[k] = "<later fix>"; } return out; };
 {
   const prevHtml = opt("--prev") ? fs.readFileSync(opt("--prev"), "utf8")
     : execFileSync("git", ["show", `${PREV_REF}:frontend/public/review.html`], { cwd: ROOT, maxBuffer: 1 << 30, encoding: "utf8" });
   const prev = dataOf(prevHtml);
-  const now = { ...DATA }; delete now.profile;
+  const now = { ...DATA, docs: maskLater(DATA.docs) }; delete now.profile;
+  prev.docs = maskLater(prev.docs);
   const n0 = errors.length;
   if ("profile" in prev) fail("the previous build already has DATA.profile");
   const ka = Object.keys(now), kb = Object.keys(prev);

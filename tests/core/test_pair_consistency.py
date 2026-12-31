@@ -129,3 +129,12 @@ def test_general_terms_note_is_unknown() -> None:
     # 2026-12-25: an appendix that defers its general exclusions to the general terms says nothing about them.
     from core.matching.pair_consistency import said  # noqa: PLC0415
     assert said("אין אכשרה לתאונה. חריגי מלחמה, איבה ושירות צבאי: כפוף לתנאים הכלליים (לא מפורט בנספח).", r"מלחמה", exclusion=True) is None
+
+
+def test_leading_denial_covers_the_whole_list() -> None:
+    # 2026-12-31, AIG Extra Care d3 (client fix 5): "אין חריג ... לתאונת דרכים" is no road-accident exclusion
+    from core.matching.pair_consistency import said
+    rx = r"תאונ(?:ת|ות) (?:דרכים|עבודה)"
+    assert said("אין חריג לנשק גרעיני או לקרינה, לתאונת דרכים או לתאונת עבודה.", rx, exclusion=True) is False
+    assert said("שימוש בסמים לא רפואיים, תאונת דרכים", rx, exclusion=True) is True
+    assert said("אין חריג לנשק גרעיני; חריג לתאונת דרכים", rx, exclusion=True) is True

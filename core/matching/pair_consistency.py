@@ -198,6 +198,7 @@ _NEG_AFTER = r"(?:לא מוזכר|לא מפורט|לא צוינ|לא נקבע|ל
 # Negations of something else in the same clause: "15%, ללא תקרה, רק ל-CIS", "לא מנוכה מהפיצוי".
 _NOT_THE_TOPIC = (r"(?:ללא|אין|בלי|לא|לא צוין|לא צוינה) (?:ניכוי|תקרה|הגבלה|חיתום|השתתפות|תלות|קשר|הצהרת|צורך|תשלום פרמיה)"
                   r"|(?:לא|אינו|אינה) (?:מנוכה|ינוכה|יופחת|מופחת|יקוזז|מסתיים|מסתיימת|פוקע)")
+_LIST_DENIAL = re.compile(r"\s*ו?(?:אין|ללא|לא קיים|לא נמצא)\s+(?:חריג|החרגה)(?![א-ת])[^,;:]*(?:,[^,;:]*)*$")
 _EXCEPT = re.compile(r"\s(?:למעט|פרט ל|מלבד|חוץ מ|אלא אם)")
 
 
@@ -228,6 +229,10 @@ def said(text: str, rx: str, exclusion: bool = False) -> bool | None:
             # an exclusion topic: the exclusion exists; a cover topic ("לא מכוסה - צנתור כלילי מוחרג
             # במפורש", Clal 2909, round 12): the cover does not
             return bool(exclusion)
+        # A leading "אין חריג" denies every item of its list (2026-12-31, AIG Extra Care d3: "אין חריג לנשק גרעיני או לקרינה,
+        # לתאונת דרכים או לתאונת עבודה" - no road-accident exclusion).
+        if _LIST_DENIAL.match(clause[: m.start()]):
+            return False
         # Only the list item holding the keyword: "שימוש בסמים לא רפואיים, ..., שירות צבאי" is not negated.
         before = re.sub(_NOT_THE_TOPIC, " ", clause[: m.start()].rsplit(",", 1)[-1])
         if re.search(_NEG, before) or re.search(_NEG_AFTER, clause[m.end():]):

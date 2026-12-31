@@ -593,13 +593,23 @@ def segment_pages(src: "Source", seg: str, toc: set[int], disc: set[int]) -> set
         return set()
     need = len(dw) if len(dw) <= 3 else -(-len(dw) * 3 // 4)
     # every subset of `need` words would be costly: the first `need` words that the PDF has
-    have = [w for w in dw if word_in(src, w)][: max(need, 3)]
+    held = [w for w in dw if word_in(src, w)]
+    have = held[: max(need, 3)]
     if len(have) < need:
         return set()
     pages = src.pages_of(have[:need], win=max(24, 4 * need))
     if not pages:
         return set()
     clause = pages - toc - disc
+    if not clause and len(held) > need:
+        # only a summary / TOC page holds these words: the answer's gloss in parentheses need not stand on the clause page
+        # (2026-12-31, Hachshara 178 §10 p.11 "סוכרת נעורים ... צהבת ... שנתגלו" without "(הפטיטיס)", which only the disclosure
+        # summary p.18 prints next to them). Only a word inside parentheses is dropped - any other subset matches by chance.
+        gloss = {w for g in re.findall(r"\(([^()]*)\)", seg) for w in distinctive(g)}
+        for k in range(len(held)):
+            if held[k] in gloss:
+                sub = (held[:k] + held[k + 1:])[:need]
+                clause |= src.pages_of(sub, win=max(24, 4 * need)) - toc - disc
     return clause or pages - toc
 
 

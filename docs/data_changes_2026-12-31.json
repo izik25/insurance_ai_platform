@@ -1,0 +1,12 @@
+{
+  "note": "Fields of DATA.docs changed after DISPLAY_PROMPT.md / PROFILE_PROMPT.md by the gate fixes of 2026-12-31 (scripts/client_fixes_2026_12_29.py GATE_FIXES_2026_12_31: the quote of the cited page, one extra page). validate_display.mjs and validate_profile.mjs ignore exactly these paths when they compare DATA with the build before their round; every other field must still be identical. Path: [doc index, question, answer field index] (2 = quote, 4 = extra pages).",
+  "paths": [
+    [4, "base.covered_scope", 2],
+    [4, "base.material_terms_not_in_schema", 2],
+    [4, "base.limitations", 2],
+    [4, "base.termination_conditions", 2],
+    [4, "base.benefit_type", 4],
+    [18, "base.extensions_exist", 2],
+    [23, "critical_illness.pre_existing_waiting", 2]
+  ]
+}

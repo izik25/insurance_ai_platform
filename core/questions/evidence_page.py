@@ -132,9 +132,17 @@ def fact_page(page: int, answer: str | None, quote: str | None, page_texts: list
 _TOC_HEAD = re.compile(r"תוכן\s+(?:ה)?(?:עניינים|ענינים|פוליסה|נספח|תכנית|תוכנית|פרקים)|table\s+of\s+contents", re.I)
 
 
+# Client fix 3i, 2026-12-29 (#48 AIG mortgage MAX, d4.pdf p.2): a TOC whose heading the text layer scrambles ("תהסילופה ןכו") -
+# a short page with a "עמודים" column head and at least five "פרק N" entries. Across all the review PDFs only d4 p.2 matches.
+_TOC_PAGES_HEAD = re.compile(r"(?<![א-ת])עמודים?(?![א-ת])")
+_TOC_CHAPTER = re.compile(r"פרק\s+\d{1,2}(?!\d)")
+
+
 def is_toc_page(text: str | None) -> bool:
     t = re.sub(r"\s+", " ", text or "")
-    return bool(_TOC_HEAD.search(t) or _TOC_HEAD.search(t[::-1]))
+    if _TOC_HEAD.search(t) or _TOC_HEAD.search(t[::-1]):
+        return True
+    return len(t) < 2000 and bool(_TOC_PAGES_HEAD.search(t)) and len(_TOC_CHAPTER.findall(t)) >= 5
 
 
 def toc_pages(page_texts: list[str]) -> set[int]:
