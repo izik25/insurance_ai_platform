@@ -26,7 +26,8 @@
 // TOP3_PROMPT.md 2026-12-31: the head's green comes from GREEN_TOP (scripts/validate_top3.mjs), so head cells equal the full table's
 //    but for .adv and a dropped basis note; the full legend sits in the open area after the differences; the selected card holds no
 //    link (the profile link is checked from a source card); a tap's source is compared without the .src-why banner.
-// 5. Reference counts with all companies (differences / same): d0 21/1, d10 24/2, d31 15/10, d2 28/0, d4 28/1.
+// 5. Reference counts with all companies (differences / same): d0 21/1, d10 24/2, d31 15/10, d2 28/0, d4 28/1 (22/1 since FIX_MORTGAGE_PROMPT.md:
+//    6 rows moved from the differences into the 11-row mortgage head).
 import fs from "node:fs";
 import crypto from "node:crypto";
 import http from "node:http";
@@ -99,19 +100,25 @@ const TOP = {
     [TERMS, "תקופת אכשרה", "c23", "תקופת אכשרה וחריג תאונה"],
     [TERMS, "מצב רפואי קודם", "c28", "מצב רפואי קודם"],
   ],
-  "life.mortgage_life": [ // חיים למשכנתא, 5
+  "life.mortgage_life": [ // חיים למשכנתא, 11 (FIX_MORTGAGE_PROMPT.md 2026-12-31 §3.1)
+    [null, "קהל יעד ומסלול", "c0", "קהל יעד, מסלול ותנאי זכאות"],
     [PAY, "סוג תגמול", "p0", "סוג התגמול"],
     [PAY, "חישוב סכום הביטוח ומעקב אחר יתרת ההלוואה", "c5", "חישוב סכום הביטוח ומעקב אחר יתרת ההלוואה"],
     [PAY, "תקרה סטטוטורית ושיעור כיסוי", "c6", "תקרה סטטוטורית ושיעור כיסוי"],
+    [PAY, "פיגורים בהלוואה ועמלת פירעון מוקדם", "c7", "כיסוי פיגורים בהלוואה ועמלת פירעון מוקדם"],
+    [PAY, "תשלום עודף מעבר ליתרת ההלוואה", "c8", "תשלום עודף (הפרש) מעבר ליתרת ההלוואה"],
+    [PAY, "שני מבוטחים ומוות בו-זמני", "c10", "שני מבוטחים — פטירת אחד ומוות בו-זמני"],
     [TERMS, "תקופת אכשרה", "c4", "תקופת אכשרה (ומקרה ביטוח במהלכה)"],
     [TERMS, "חריג התאבדות", "c14", "חריג התאבדות"],
+    [TERMS, "תקופת הביטוח וגילאים", "c19", "גילאי כניסה, תום ביטוח ותקופת הביטוח"],
+    [TERMS, "מבנה הפרמיה וערכי פדיון", "c20", "מבנה הפרמיה, פיגור בפרמיה והיעדר ערכי פדיון וסילוק"],
   ],
 };
 const CAT_HE = {"health.critical_illness.cancer": "סרטן", "health.critical_illness.general": "מחלות קשות", "health.surgeries.israel": "ניתוחים", "health.transplants": "השתלות", "life.mortgage_life": "חיים למשכנתא"};
 // TOP2_PROMPT.md §4: the three paragraphs of CLAUDE.md section 4 and the closing paragraph of docs/CATEGORIES.md, word for word
 const CLAUDE_4 = ["1. **ראש ההשוואה**: מיד בפתיחה, מתחת לכותרת הקומפקטית, מופיעה `טבלת סיכום: הנספח שבחרת מול כל החברות` ובה `פרמטרים מרכזיים` בלבד. הרשימה, לפי `docs/CATEGORIES.md`, פותחת בסוג התגמול ובכל הסכומים העיקריים (סכומי ביטוח, תקרות, סכומים ליום, השתתפות עצמית כשרלוונטי), ואחריהם תקופות וחריגים. הנספח הנבחר בעמודה הראשונה, ושאר החברות לצידו. מוצגים ערכים קצרים ומספרים, בלי ציטוטים.", "2. **כל השאר תחת כפתור אחד, `הצג את כל ההשוואה`**, סגור כברירת מחדל: `הבדלים נוספים בין הנספחים (N)` (עם `זהה בכל הנספחים: N פרמטרים`), טבלת הליבה המלאה, `תנאי הפוליסה`, המטריצות וההשוואה הזוגית. אין שני מקטעים מקופלים נפרדים.", "3. **הכל השוואתי**: כל טבלה, כולל המטריצות ושורות הפרופיל, מציגה את כל החברות זו לצד זו באותן עמודות. הקישור `לפרופיל המלא ולסעיפי הנספח` בתצוגת ההשוואה פותח את `הצג את כל ההשוואה` בשורות `תנאי הפוליסה`, ולא עמוד של נספח בודד. עמוד הנספח הבודד נגיש מרשימת הנספחים בקישור `פרופיל הנספח (נספח בודד)`."];
 const CATEGORIES_P = "מתחת לראש ההשוואה כפתור אחד, `הצג את כל ההשוואה`, סגור כברירת מחדל. בתוכו, ראשון, `הבדלים נוספים בין הנספחים (N)`: כל שורות הליבה והפרופיל שאינן בראש ההשוואה ושערכי ה-`s` שלהן בעמודות המוצגות אינם זהים אחרי trim. הסדר: שורות ליבה עם יתרון (`adv`), שאר שורות הליבה השונות לפי סדרן, שורות הפרופיל השונות לפי סדרן. בסוף: `זהה בכל הנספחים: N פרמטרים`. אחריו הטבלה המלאה, `תנאי הפוליסה`, המטריצות וההשוואה הזוגית.";
-const REF_COUNTS = { 0: [21, 1], 10: [24, 2], 31: [15, 10], 2: [28, 0], 4: [28, 1] };  // TOP2_PROMPT.md §6.5
+const REF_COUNTS = { 0: [21, 1], 10: [24, 2], 31: [15, 10], 2: [28, 0], 4: [22, 1] };  // TOP2_PROMPT.md §6.5; d4 28/1 -> 22/1: FIX_MORTGAGE_PROMPT.md §3.1 (head 5 -> 11 rows, +c0 c7 c8 c10 c19 c20)
 
 const errors = [];
 const fail = m => errors.push(m);

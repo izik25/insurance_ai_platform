@@ -299,6 +299,15 @@ All must pass:
 
 הערה: כלל 4 מחליף את המשפט על הקישור `לפרופיל המלא ולסעיפי הנספח` בסעיף 3 שלמעלה — הקישור הוסר מהאזור העליון; `תנאי הפוליסה` וקישורי התנאים הכלליים נגישים בתוך `הצג את כל ההשוואה` ובלחיצה על כל תא. בעמודת `נבחר` התא ירוק רק כשב-`GREEN_TOP.pairs` הוא עדיף (`w: "a"`) מול **כל** מקביל שאינו `nf` המוצג מולו (עיקרון 1 של TOP3 §5). השער: `node scripts/validate_top3.mjs` → `TOP3 VALIDATION OK`; הנתונים: `data/green_top.json`, `data/data_changes_ref.json`, `docs/core_fix_ref_2026-12-31.json`.
 
+### תת-מסלולים (client, FIX_MORTGAGE_PROMPT.md 2026-12-31)
+
+- **התאמה לפי תת-מסלול (Subtype Matching)**: מוצרי אוכלוסייה/חקיקה ייחודית (כגון ביטוח חיים למשכנתא לאדם עם מוגבלות מקצרת חיים) מושווים **רק** למוצרים מאותו תת-מסלול, ולעולם לא למוצר רגיל בהשוואת ברירת המחדל.
+- **חובת תיוג תת-מסלול ב-UI**: כל נספח השייך לתת-מסלול ייעודי חייב להציג תגית תת-מסלול (`.sub-pill`) גם בכרטיס הנספח וגם בכל כותרת עמודה בטבלה, וכן שורת הסבר קבועה (`.subtype-note`) מעל הטבלה — כך שגם בקטיעת כותרת בטלפון הסוכן יראה מיד שמדובר במקביל אמיתי מאותו תת-מסלול.
+- **מוצר ייחודי ללא מקביל / תתי-מסלול שונים**: אם לנספח יש ≤2 מקבילים או שההשוואה מציגה תתי-מסלול שונים, יש להציג התראה ברורה (`מוצר ייחודי / תת-מסלול שונה`) ואסור לסמן ירוק על פערים הנובעים מסוג מוצר שונה.
+
+Code: `SUBTYPES` / `subtypeOf` / `subPill` in `frontend/public/review.html` (hand-tagged doc list per category, label, note); gate `node scripts/validate_top3.mjs` [3].
+The mortgage head list is 11 rows (`docs/CATEGORIES.md`). DATA fixes: `docs/core_fix_mortgage_2026-12-31.json` (from `data/data_changes_mortgage.json`).
+
 ## Head of the comparison (client, TOP_PROMPT.md 2026-12-31; structure replaced by section 4, TOP2_PROMPT.md)
 
 - The compare view of a core category is: compact head → "טבלת סיכום: הנספח שבחרת מול כל החברות" with "פרמטרים מרכזיים" only →

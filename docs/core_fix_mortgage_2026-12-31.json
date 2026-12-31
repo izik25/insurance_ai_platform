@@ -1,0 +1,175 @@
+{
+ "note": "FIX_MORTGAGE_PROMPT.md §1 (client, 2026-12-31): 11 life.mortgage_life cells (9 major, 2 minor) verified against the PDFs, applied exactly as given in data/data_changes_mortgage.json (sha256 2dc571af…) by scripts/apply_core_s_changes.py --patch; every after field is s only. before = each cell state and key order before the patch (for the validators).",
+ "source": "data/data_changes_mortgage.json",
+ "before_sha256_stringify": "6d7d757e0e3813a4416fb9d44d5c9bc99214b3d800daf6ed55c7e753e564ff29",
+ "after_sha256_stringify_client": "63287abbbe058791e41309d4e0c47c2005d8b0a8170357ab616a323a4f1d0bcb",
+ "patch": [
+  {
+   "cat": "life.mortgage_life",
+   "id": 9,
+   "ci": 7,
+   "s": "כולל פיגורים עד 12 חודשים ועמלת פירעון מוקדם (חלק יחסי)"
+  },
+  {
+   "cat": "life.mortgage_life",
+   "id": 19,
+   "ci": 7,
+   "s": "כולל פיגורים עד 12 חודשים ועמלת פירעון מוקדם"
+  },
+  {
+   "cat": "life.mortgage_life",
+   "id": 34,
+   "ci": 7,
+   "s": "כולל פיגורים עד 12 חודשים ועמלת פירעון מוקדם"
+  },
+  {
+   "cat": "life.mortgage_life",
+   "id": 76,
+   "ci": 7,
+   "s": "כולל פיגורים עד 12 חודשים ועמלת פירעון מוקדם"
+  },
+  {
+   "cat": "life.mortgage_life",
+   "id": 9,
+   "ci": 0,
+   "s": "מסלול לאדם עם מוגבלות מקצרת חיים"
+  },
+  {
+   "cat": "life.mortgage_life",
+   "id": 76,
+   "ci": 0,
+   "s": "מסלול לאדם עם מוגבלות מקצרת חיים"
+  },
+  {
+   "cat": "life.mortgage_life",
+   "id": 44,
+   "ci": 0,
+   "s": "מסלול לאדם עם מוגבלות מקצרת חיים (תיקון 18, 2018)"
+  },
+  {
+   "cat": "life.mortgage_life",
+   "id": 74,
+   "ci": 0,
+   "s": "מסלול לאדם עם מוגבלות מקצרת חיים (615)"
+  },
+  {
+   "cat": "life.mortgage_life",
+   "id": 77,
+   "ci": 19,
+   "s": "תחילה ותום תקופת הביטוח כנקוב בדף"
+  },
+  {
+   "cat": "life.mortgage_life",
+   "id": 70,
+   "ci": 5,
+   "s": "הגבוה מבין סכום ביטוח לפי טבלאות השתנות ליתרת ההלוואה"
+  },
+  {
+   "cat": "life.mortgage_life",
+   "id": 76,
+   "ci": 20,
+   "s": "פרמיה חודשית משתנה כל שנה"
+  }
+ ],
+ "before": [
+  {
+   "fields": {
+    "s": "יתרת ההלוואה כוללת פיגורים עד 12 חודשים"
+   },
+   "keys": [
+    "p",
+    "s"
+   ]
+  },
+  {
+   "fields": {
+    "s": "יתרת ההלוואה כוללת פיגורים עד 12 חודשים"
+   },
+   "keys": [
+    "p",
+    "s"
+   ]
+  },
+  {
+   "fields": {
+    "s": "יתרת ההלוואה כוללת פיגורים עד 12 חודשים"
+   },
+   "keys": [
+    "p",
+    "s"
+   ]
+  },
+  {
+   "fields": {
+    "s": "יתרת ההלוואה כוללת פיגורים עד 12 חודשים"
+   },
+   "keys": [
+    "p",
+    "s"
+   ]
+  },
+  {
+   "fields": {
+    "s": "מסלול לאדם עם מוגבלות מקצרת חיים (תיקון 19)"
+   },
+   "keys": [
+    "p",
+    "s"
+   ]
+  },
+  {
+   "fields": {
+    "s": "מסלול לאדם עם מוגבלות מקצרת חיים (חוק 1998, תיקון 19)"
+   },
+   "keys": [
+    "p",
+    "s"
+   ]
+  },
+  {
+   "fields": {
+    "s": "מסלול לאדם עם מוגבלות מקצרת חיים (תיקון 18/19, 2018)"
+   },
+   "keys": [
+    "p",
+    "s"
+   ]
+  },
+  {
+   "fields": {
+    "s": "מסלול לאדם עם מוגבלות מקצרת חיים (תיקון 19, 615)"
+   },
+   "keys": [
+    "p",
+    "s"
+   ]
+  },
+  {
+   "fields": {
+    "s": "תחילה ותום תקופת הביטוח כנקוב בדף (תיקון 19)"
+   },
+   "keys": [
+    "p",
+    "s"
+   ]
+  },
+  {
+   "fields": {
+    "s": "סכום הביטוח היסודי המשתנה לפי טבלאות השתנות"
+   },
+   "keys": [
+    "p",
+    "s"
+   ]
+  },
+  {
+   "fields": {
+    "s": "פרמיה חודשית משתנה כל שנה; ללא ערכי פדיון"
+   },
+   "keys": [
+    "p",
+    "s"
+   ]
+  }
+ ]
+}

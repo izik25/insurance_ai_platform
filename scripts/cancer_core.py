@@ -49,7 +49,7 @@ PROFILE_SRC = ROOT / "profile_data.json"  # PROFILE_PROMPT.md 2026-12-31, sha256
 _GT_FIELDS = ("title", "edition", "pdf", "pg", "t")
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
 _GREEN_LINE = re.compile(r"^const GREEN_TOP = \{.*\};[ \t]*$", re.M)
-GREEN_SRC = ROOT / "data" / "green_top.json"  # TOP3_PROMPT.md 2026-12-31, sha256 ef0d8304...cda77
+GREEN_SRC = ROOT / "data" / "green_top.json"  # TOP3_PROMPT.md 2026-12-31 (ef0d8304...cda77) + FIX_MORTGAGE_PROMPT.md 2026-12-31, sha256 b477073c...79cb
 _CITE = re.compile(r"\(((?:[^()]|\([^()]*\))*?)עמ' (\d+)(?:–\d+)?(?: — [^()]*)?\)")
 _STATUS = ("מכוסה", "מכוסה בתוך הגדרה אחרת", "פיצוי חלקי", "לא נמצא בנספח")
 # surgeries exclusions matrix (SURGERIES_PROMPT.md, 2026-12-29): matrix "kind": "excl"

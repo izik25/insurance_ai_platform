@@ -1,0 +1,31 @@
+{
+  "version": "top3-mortgage-2026-12-31",
+  "base_green_sha256": "ef0d830489136c14a9c701a92120c070df181b489dc1ee5438d445f6c14cda77",
+  "data_sha256": "63287abbbe058791e41309d4e0c47c2005d8b0a8170357ab616a323a4f1d0bcb",
+  "added_pairs": {
+    "life.mortgage_life|c10|70|34": {
+      "w": "a",
+      "r": "כפל תשלום גם בפטירת שניהם באותו חודש קלנדרי"
+    },
+    "life.mortgage_life|c10|34|70": {
+      "w": "b",
+      "r": "כפל תשלום גם בפטירת שניהם באותו חודש קלנדרי"
+    },
+    "life.mortgage_life|c10|70|39": {
+      "w": "a",
+      "r": "כפל תשלום גם בפטירת שניהם באותו חודש קלנדרי"
+    },
+    "life.mortgage_life|c10|39|70": {
+      "w": "b",
+      "r": "כפל תשלום גם בפטירת שניהם באותו חודש קלנדרי"
+    }
+  },
+  "expected_total_green_cells": 277,
+  "expected_counts_by_cat": {
+    "health.critical_illness.cancer": 82,
+    "health.surgeries.israel": 94,
+    "health.transplants": 51,
+    "health.critical_illness.general": 44,
+    "life.mortgage_life": 6
+  }
+}
