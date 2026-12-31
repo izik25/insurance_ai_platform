@@ -91,3 +91,34 @@ def test_each_gt_rule_fails(gt_data, break_it, needle):
     break_it(bad)
     errs = validate_core.validate(bad)
     assert any(needle in e for e in errs), errs
+
+
+# PROFILE_PROMPT.md (2026-12-31): DATA.profile from profile_data.json
+@pytest.fixture
+def prof_data(gt_data):
+    d = copy.deepcopy(gt_data)
+    d["profile"] = {CAT: {"rows": [{"key": "benefit_type", "l": "סוג התגמול"}], "cells": {
+        "1": [{"s": "שיפוי", "src": "gt", "q": ["\"q\" (§5 עמ' 4)"], "ref": "§5 עמ' 4", "gt_id": "f1"}],
+        "2": [{"s": "לא נמצא בנספח", "src": "nf", "q": ["לא נמצא בנספח"], "ref": ""}]}}}
+    return d
+
+
+def test_profile_clean_passes(prof_data):
+    assert validate_core.validate(prof_data) == []
+
+
+@pytest.mark.parametrize(("break_it", "needle"), [
+    (lambda d: d["profile"].update({"life.mortgage_life": {"rows": [], "cells": {}}}), "not a core category"),
+    (lambda d: d["profile"][CAT]["cells"].pop("2"), "docs differ"),
+    (lambda d: d["profile"][CAT]["cells"]["2"].append({"s": "x", "src": "app", "q": ["x"], "ref": ""}), "2 cells, 1 rows"),
+    (lambda d: d["profile"][CAT]["cells"]["1"][0].update(s=""), "no short value s"),
+    (lambda d: d["profile"][CAT]["cells"]["1"][0].update(src="other"), "src 'other'"),
+    (lambda d: d["profile"][CAT]["cells"]["2"][0].update(q=[]), "no quotes q"),
+    (lambda d: d["profile"][CAT]["cells"]["2"][0].update(gt_id="f1"), "gt_id on a src 'nf' cell"),
+    (lambda d: d["profile"][CAT]["cells"]["1"][0].update(gt_id="nope"), "is not in DATA.gt.files"),
+])
+def test_each_profile_rule_fails(prof_data, break_it, needle):
+    bad = copy.deepcopy(prof_data)
+    break_it(bad)
+    errs = validate_core.validate(bad)
+    assert any(needle in e for e in errs), errs

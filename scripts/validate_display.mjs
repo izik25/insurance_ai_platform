@@ -141,24 +141,28 @@ const IN_PAGE = String(() => {
   // default render of every core-cmp table on the page (main, matrices, pair cards)
   function checkDefault(tag) {
     const bad = [];
-    document.querySelectorAll("#compare .core-main-rows, #compare .mx-main-rows").forEach(tb => {
+    document.querySelectorAll("#compare .core-main-rows, #compare .mx-main-rows, #compare .core-profile-rows").forEach(tb => {
       if (tb.querySelector(".cp, .gt-block, .mr, .src-inline-row")) bad.push(`${tag}: source content in ${tb.className} before any tap`);
     });
     document.querySelectorAll("#compare table.core-cmp").forEach(t => {
       const ctx = t._ctx; if (!ctx) { bad.push(`${tag}: table without context`); return; }
       const mx = t.classList.contains("core-mx");
       t.querySelectorAll("td.core-tap").forEach(td => {
-        const r = +td.dataset.r, k = +td.dataset.k, d = ctx.ds[k], c = ctx.cell(d, r);
+        // PROFILE_PROMPT.md 2026-12-31: profile cells (data-sec="p") read their own context; their quotes are q
+        const cx = td.dataset.sec ? ctx.sec[td.dataset.sec] : ctx;
+        const r = +td.dataset.r, k = +td.dataset.k, d = cx.ds[k], c = cx.cell(d, r);
         const cs = td.querySelector(":scope > .cs");
         if (!cs || cs.textContent !== (c.s || "—")) bad.push(`${tag} ${d.co} r${r + 1}: cell shows ${JSON.stringify(cs && cs.textContent)} not s ${JSON.stringify(c.s)}`);
         const rest = [...td.childNodes].filter(n => n !== cs && !(n.nodeType === 1 && n.classList.contains("basis")));
         if (rest.length) bad.push(`${tag} ${d.co} r${r + 1}: extra content in the cell`);
-        if (!mx) for (const p of c.p || []) if (p && p !== c.s && !c.s.includes(p) && td.textContent.includes(p)) bad.push(`${tag} ${d.co} r${r + 1}: quote text in the cell`);
-        if (NF.includes(c.s) && (!td.classList.contains("nf") || td.classList.contains("adv"))) bad.push(`${tag} ${d.co} r${r + 1}: "${c.s}" must be nf and never adv (${td.className})`);
+        if (!mx) for (const p of c.p || c.q || []) if (p && p !== c.s && !c.s.includes(p) && td.textContent.includes(p)) bad.push(`${tag} ${d.co} r${r + 1}: quote text in the cell`);
+        if ((NF.includes(c.s) || c.src === "nf") && (!td.classList.contains("nf") || td.classList.contains("adv"))) bad.push(`${tag} ${d.co} r${r + 1}: "${c.s}" must be nf and never adv (${td.className})`);
         if (!(td.getAttribute("role") === "button" && td.tabIndex === 0 && td.getAttribute("aria-expanded") === "false")) bad.push(`${tag} ${d.co} r${r + 1}: tap cell attributes`);
       });
       const main = t.querySelector("tbody.core-main-rows");
-      if (main && t.querySelector(":scope > tbody.core-profile-rows")) bad.push(`${tag}: profile rows rendered`);
+      // PROFILE_PROMPT.md 2026-12-31 supersedes the DISPLAY_PROMPT "no profile rows yet": they come right after the core rows
+      const pb = t.querySelector(":scope > tbody.core-profile-rows");
+      if (main && pb && pb.previousElementSibling !== main) bad.push(`${tag}: profile rows not right after the core rows`);
       if (main) { const txt = main.innerText; if (/לא נמצא נספח מקביל/.test(txt)) bad.push(`${tag}: "לא נמצא נספח מקביל" in the rows`); }
       if (/לא נמצא (נספח )?מקביל/.test(t.tHead.textContent)) bad.push(`${tag}: a "no parallel" column`);
       const ths = t.tHead.rows[0].cells;
@@ -308,7 +312,7 @@ async function checkPhoneScroll(pg, i) {
       if (off.length) bad.push(tag + ": floating heads off by " + off.map(Math.round));
       if (Math.abs(a[0].height - b[0].height) > 1) bad.push(tag + ": floating head height " + a[0].height + " vs " + b[0].height);
       // the visible float belongs to the table under it
-      const cells = [...src.querySelectorAll("tbody tr")].find(tr => tr.getBoundingClientRect().bottom > a[0].bottom + 2);
+      const cells = [...src.querySelectorAll("tbody tr")].find(tr => tr.cells.length === a.length && tr.getBoundingClientRect().bottom > a[0].bottom + 2);
       if (cells) { const c = [...cells.cells].map(x => x.getBoundingClientRect()); const o2 = c.map((x, k) => Math.abs(x.left - a[k].left)).filter(x => x > 1); if (o2.length) bad.push(tag + ": float not over the body cells " + o2.map(Math.round)); }
     };
     if ([...document.querySelectorAll("body > .core-float-head")].some(x => !x.hidden)) bad.push(T + ": floating heads at the start");

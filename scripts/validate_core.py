@@ -10,7 +10,10 @@ Fails (SystemExit) when, in any core category:
   6. (GT_PROMPT.md 2026-12-30, DATA.gt) a cell has g but its doc has no gt, a doc's gt is not in DATA.gt.files, or a g topic is
      missing or empty in that file's t; a cell has an empty p and no g, or g together with k "nf" / "gt"; an "עמ' N" in a General
      Terms quote is outside 1..pg of its file; or a General Terms PDF is missing in the site output (SITE / its pdf path);
-  7. (DISPLAY_PROMPT.md 2026-12-31) a cell has no non-empty short value s (from short_final.json; the page shows it by default).
+  7. (DISPLAY_PROMPT.md 2026-12-31) a cell has no non-empty short value s (from short_final.json; the page shows it by default);
+  8. (PROFILE_PROMPT.md 2026-12-31, DATA.profile from profile_data.json) a profile category is not a core category, its docs are not
+     the core docs, a doc's cells are not one per row, a cell has no non-empty s, a src other than app / gt / nf, no quote list q,
+     a gt_id outside a src "gt" cell, a src "gt" cell without a gt_id, or a gt_id that is not in DATA.gt.files.
 Called by scripts/cancer_core.py after every apply (both export paths). Standalone: python scripts/validate_core.py [page.html]
 --init writes the approved list from the current values (done once, 2026-12-30, after the fix).
 """
@@ -81,7 +84,37 @@ def validate(data: dict) -> list[str]:
                 for k, c in enumerate(cells):
                     text = " ".join(str(c.get(f, "")) for f in ("ref", "w", "r", "c"))
                     errs += _pages(f"{cat} matrix d{i} row {k + 1}", text, pg)
+    errs += _profile(data.get("profile"), data.get("core", {}), gt)
     return errs
+
+
+def _profile(prof, core: dict, gt: dict) -> list[str]:
+    if prof is None:
+        return []
+    out = []
+    for cat, pc in prof.items():
+        if cat not in core:
+            out.append(f"profile {cat}: not a core category")
+            continue
+        if set(pc["cells"]) != set(core[cat]["cells"]):
+            out.append(f"profile {cat}: docs differ from the core docs")
+        n = len(pc["rows"])
+        for i, cells in pc["cells"].items():
+            if len(cells) != n:
+                out.append(f"profile {cat} d{i}: {len(cells)} cells, {n} rows")
+            for k, c in enumerate(cells):
+                w = f"profile {cat} d{i} row {k + 1}"
+                if not isinstance(c.get("s"), str) or not c["s"]:
+                    out.append(f"{w}: no short value s")
+                if c.get("src") not in ("app", "gt", "nf"):
+                    out.append(f"{w}: src {c.get('src')!r}")
+                if not isinstance(c.get("q"), list) or not c["q"]:
+                    out.append(f"{w}: no quotes q")
+                if "gt_id" in c and c.get("src") != "gt":
+                    out.append(f"{w}: gt_id on a src {c.get('src')!r} cell")
+                if c.get("src") == "gt" and c.get("gt_id") not in gt["files"]:
+                    out.append(f"{w}: gt_id {c.get('gt_id')!r} is not in DATA.gt.files")
+    return out
 
 
 def _gt_files(gt: dict) -> list[str]:

@@ -26,6 +26,9 @@ General Terms quotes the page shows under "מתוך התנאים הכלליים"
 DISPLAY_PROMPT.md (2026-12-31): short_final.json (repo root, the client's 2,157 verified short values, {cat: {doc: [s per row]}}) gives
 every core cell its "s", copied byte for byte; the page shows s by default and the p / g quotes on a tap. Nothing else changes, and a
 missing or extra value stops the build.
+PROFILE_PROMPT.md (2026-12-31): profile_data.json (repo root, sha256 0411496c...3dfa, {cat: {rows: [{key, l}], cells: {doc: [{s, src, q,
+ref, gt_id?}]}}}, 625 cells) is copied as given to DATA.profile - the "תנאי הפוליסה" rows of the core table. Nothing in it is changed;
+its categories and docs must be those of DATA.core, one cell per row, and every gt_id a DATA.gt file (else the build stops).
 
 Usage: python scripts/cancer_core.py [page.html]   (also called at the end of export_review_data.py, both paths)
 """
@@ -42,6 +45,7 @@ SRCS = [ROOT / "docs" / "cancer_core_2026-12-29.json", ROOT / "docs" / "ci_core_
         ROOT / "docs" / "mort_core_2026-12-30.json"]
 GT_SRC = ROOT / "docs" / "gt_2026-12-30.json"
 SHORT_SRC = ROOT / "short_final.json"  # DISPLAY_PROMPT.md 2026-12-31, sha256 59a36c38...e488
+PROFILE_SRC = ROOT / "profile_data.json"  # PROFILE_PROMPT.md 2026-12-31, sha256 0411496c...3dfa
 _GT_FIELDS = ("title", "edition", "pdf", "pg", "t")
 _DATA_LINE = re.compile(r"^const DATA = (\{.*\});\s*$", re.M)
 _CITE = re.compile(r"\(((?:[^()]|\([^()]*\))*?)עמ' (\d+)(?:–\d+)?(?: — [^()]*)?\)")
@@ -130,6 +134,7 @@ def apply(data: dict) -> list:
     out = [_apply_one(data, load(path)) for path in SRCS]
     _short(data)
     _gt(data)
+    _profile(data)
     from validate_core import check  # noqa: PLC0415 - same scripts/ folder
     check(data)
     return out
@@ -139,6 +144,20 @@ def _gt(data: dict) -> None:
     """DATA.gt from docs/gt_2026-12-30.json (GT_PROMPT.md): files with title / edition / pdf / pg / t only, and docs as given."""
     src = json.loads(GT_SRC.read_text(encoding="utf-8"))
     data["gt"] = {"files": {k: {f: v[f] for f in _GT_FIELDS} for k, v in src["gt"].items()}, "docs": src["docs"]}
+
+
+def _profile(data: dict) -> None:
+    """DATA.profile = profile_data.json exactly (PROFILE_PROMPT.md 2026-12-31): same categories and docs as DATA.core."""
+    src = json.loads(PROFILE_SRC.read_text(encoding="utf-8"))
+    if not set(src) <= set(data["core"]):
+        raise SystemExit(f"profile_data.json categories {sorted(src)} not in core {sorted(data['core'])}")
+    for cat, prof in src.items():
+        if set(prof["cells"]) != set(data["core"][cat]["cells"]):
+            raise SystemExit(f"profile_data.json {cat}: docs {sorted(prof['cells'], key=int)} != core {sorted(data['core'][cat]['cells'], key=int)}")
+        for i, cells in prof["cells"].items():
+            if len(cells) != len(prof["rows"]):
+                raise SystemExit(f"profile_data.json {cat} d{i}: {len(cells)} cells, {len(prof['rows'])} rows")
+    data["profile"] = src
 
 
 def _short(data: dict) -> None:

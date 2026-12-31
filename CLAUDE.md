@@ -273,6 +273,9 @@ All must pass:
 - `node scripts/validate_display.mjs` → `DISPLAY VALIDATION OK` (client, DISPLAY_PROMPT.md 2026-12-31: every core cell's short value `s`
   equals `short_final.json` byte for byte, no other data change against the previous build, and the comparison-first view checked in
   headless Chrome at 412px / 1440px; rules 16–18 of `docs/core_rules.md`).
+- `node scripts/validate_profile.mjs` → `PROFILE VALIDATION OK` (client, PROFILE_PROMPT.md 2026-12-31: `DATA.profile` equals
+  `profile_data.json` byte for byte (625 cells), the rest of DATA unchanged against the previous build, the "תנאי הפוליסה" rows checked
+  in headless Chrome at 412px / 1440px; rules 19–21 of `docs/core_rules.md`).
 - `$PY -m pytest -q`.
 
 Then push all three repos together: this repo (branch `review-page`), `polydata-review` (main) and the parent `POLY DATA` (main).
