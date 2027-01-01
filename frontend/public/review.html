@@ -94,7 +94,7 @@ dialog::backdrop { background: rgb(0 0 0 / .4); }
 .banner { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; padding: 10px 12px; border-radius: 8px; }
 .banner strong { font-family: var(--font-head); font-weight: 500; }
 .b-auto_confirmed { background: var(--ok-soft); color: var(--ok); }
-.b-dropped { background: var(--bad-soft); color: var(--bad); }
+.b-dropped { background: var(--sunk); color: var(--muted); }
 .b-pending_review { background: var(--warn-soft); color: var(--warn); }
 .b-none { background: var(--sunk); color: var(--muted); }
 .cand strong { font-family: var(--font-head); }
@@ -338,6 +338,12 @@ body.sheet-open { overflow: hidden; }
   .rl-full { display: none; }
   .rl-short { display: inline; }
 }
+.chip.no-parallel { display: inline-flex; background: var(--sunk); color: var(--muted); border: 1px solid var(--line); white-space: normal; line-height: 1.25; max-width: 100%; box-sizing: border-box; border-radius: 10px; cursor: pointer; overflow-wrap: break-word; margin-block: 2px; }
+.b-dropped { background: var(--sunk); color: var(--muted); }
+.nf-display, .nf-display * { color: var(--muted) !important; }
+td.nf, td.nf .cs { background-color: transparent; }
+.core-cmp .ch-co .chip.no-parallel { display: flex; width: fit-content; margin-inline-start: 0; line-height: 1.15; margin-block: 1px 0; padding: 0 5px; font-size: .64rem; }  /* compact column head: the chip on its own line (FIX_LABELS_PROMPT.md, head height) */
+#no-parallel-pop { position: fixed; z-index: 10000; max-width: min(280px, calc(100vw - 24px)); box-sizing: border-box; padding: 8px 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); box-shadow: 0 4px 16px rgba(0,0,0,.18); font-size: .85rem; line-height: 1.4; direction: rtl; white-space: normal; }
 </style>
 
 <div class="wrap" dir="rtl" lang="he">
@@ -1771,7 +1777,7 @@ function coreHeadCompact(d, sel, res) {
   const dropped = res && res.o.st === "dropped", sp = subPill(d);
   return [el("div", { class: "ch-co" }, el("strong", { text: d.co }), sel ? el("span", { class: "tag-sel", text: "נבחר" }) : null,
     d.partial ? el("span", { class: "chip st-warn", title: d.partial, text: "מסמך חלקי" }) : null,
-    dropped ? el("span", { class: "chip st-bad", title: "המועמד הקרוב נדחה בהתאמה", text: "נדחה" }) : null),
+    dropped ? el("span", { class: "chip no-parallel", title: "לחברה זו אין נספח מקביל; מוצג הנספח הקרוב ביותר לצורך התמצאות", "aria-label": "אין מקביל · מוצג הקרוב ביותר. לחברה זו אין נספח מקביל; מוצג הנספח הקרוב ביותר לצורך התמצאות", tabindex: "0", role: "button", "aria-expanded": "false", text: "אין מקביל · מוצג הקרוב ביותר" }) : null),
   sp ? el("div", { class: "ch-sub" }, sp) : null,
   el("div", { class: "ch-name", title: d.name, text: docWho(d) })].filter(Boolean);
 }
@@ -2279,7 +2285,7 @@ function showCoreCompare(doc, companies, core, box) {
   coreCompare(doc, results, core, box);
 }
 
-const ST = { auto_confirmed: ["נמצא מקביל", "ok"], pending_review: ["ממתין לבדיקה", "warn"], dropped: ["המועמד הקרוב נדחה", "bad"] };
+const ST = { auto_confirmed: ["נמצא מקביל", "ok"], pending_review: ["ממתין לבדיקה", "warn"], dropped: ["אין מקביל · מוצג הקרוב ביותר", "neutral"] };
 /* ---------- topic -> row: one fixed map for the summary points and the material differences (client QA round 14) ----------
    Ordered, first match wins, specific rows before general ones: "הגדרת ניתוח" never under the disease definition, the
    refund of the HMO-plan deductible never under the deductible, a second medical opinion never under "second event",
@@ -2565,7 +2571,7 @@ function overview(doc, results) {
     if (!res) { heads.push([el("strong", { text: COS[coId] }), el("div", { class: "muted", text: "לא נמצא נספח מקביל" })]); return; }
     const c = res.cand;
     /* A rejected closest candidate says so in its column header, not only in its card below (client QA round 14). */
-    const rejected = res.o.st === "dropped" ? el("span", { class: "chip st-bad", title: "המועמד הקרוב נדחה: הכיסוי שונה, אין נספח מקביל בחברה הזו", text: "נדחה" }) : null;
+    const rejected = res.o.st === "dropped" ? el("span", { class: "chip no-parallel", title: "לחברה זו אין נספח מקביל; מוצג הנספח הקרוב ביותר לצורך התמצאות", "aria-label": "אין מקביל · מוצג הקרוב ביותר. לחברה זו אין נספח מקביל; מוצג הנספח הקרוב ביותר לצורך התמצאות", tabindex: "0", role: "button", "aria-expanded": "false", text: "אין מקביל · מוצג הקרוב ביותר" }) : null;
     heads.push([el("strong", { text: COS[coId] }), rejected, el("div", { class: "num", text: [c.no ? `#${c.no}` : null, c.num ? `נספח ${c.num}` : null].filter(Boolean).join(" · ") }), el("div", { class: "hname muted", text: c.name }), partialChip(c)]);
   });
   const ds = [doc, ...results.map(r => r.res ? r.res.cand : null)];
@@ -2832,8 +2838,8 @@ function overview(doc, results) {
   if (ncCount && fullCount) {
     const cb = el("input", { type: "checkbox" }); cb.checked = VIEW.showNC ?? isQA();
     cb.addEventListener("change", () => { VIEW.showNC = cb.checked; refresh(); });
-    bar.append(el("label", { class: "switch" }, cb, `הצג נדחים ותמציות (${ncCount})`));
-  } else if (ncCount) bar.append(el("span", { class: "muted", style: "font-size:.88rem", text: "אין נספח מקביל מלא בחברות שבחרת: מוצגים המועמדים שנדחו וגילויי הנאות / התמציות." }));
+    bar.append(el("label", { class: "switch" }, cb, `הצג הקרובים ביותר ותמציות (${ncCount})`));
+  } else if (ncCount) bar.append(el("span", { class: "muted", style: "font-size:.88rem", text: "אין נספח מקביל מלא בחברות שבחרת: מוצגים הנספחים הקרובים ביותר וגילויי הנאות / התמציות." }));
   refresh();
   return el("article", { class: "panel", style: "display:grid;gap:10px" },
     el("h2", { text: results.length === 1 ? `טבלת סיכום: הנספח שבחרת מול ${COS[results[0].coId]}` : "טבלת סיכום: הנספח שבחרת מול כל החברות" }),
@@ -2877,7 +2883,7 @@ function resultCard(doc, coId, res, single) {
   card.append(el("div", { class: "cand" }, el("span", { class: "label", text: o.st === "dropped" ? "המועמד הכי קרוב" : "הנספח המקביל" }), el("p", {}, el("strong", { text: title(cand) }), " · ", cand.name, " ", partialChip(cand))));
 
   const j = el("div", { class: "judge qa-only", ...(single ? { hidden: "" } : {}) });
-  if (o.st === "dropped") j.append(el("p", {}, el("span", { class: "chip st-bad", text: "נדחה: הכיסוי שונה, אין נספח מקביל בחברה הזו" })));
+  if (o.st === "dropped") j.append(el("p", {}, el("span", { class: "chip no-parallel", title: "לחברה זו אין נספח מקביל; מוצג הנספח הקרוב ביותר לצורך התמצאות", "aria-label": "אין מקביל · מוצג הקרוב ביותר. לחברה זו אין נספח מקביל; מוצג הנספח הקרוב ביותר לצורך התמצאות", tabindex: "0", role: "button", "aria-expanded": "false", text: "אין מקביל · מוצג הקרוב ביותר" }), el("span", { class: "muted", text: " לחברה זו אין נספח מקביל; מוצג הנספח הקרוב ביותר לצורך התמצאות" })));
   /* The card's payment chip follows the same appendix-own rule as the summary table (final QA 2026-12-23, #4: "זהה" chip under a "≠ מנגנון שונה" row). */
   const payV = payConflict(doc, cand) ? "different" : pay;
   if (ev || payV) j.append(el("div", { class: "axes" }, ev ? el("span", { class: "chip", text: EV[ev] || ev }) : null, payV ? el("span", { class: "chip", text: PAY[payV] || payV }) : null));
@@ -3058,4 +3064,121 @@ window.addEventListener("hashchange", routeProfile);
 })();
 </script>
 
+<script>
+(function () {
+  const OLD = "לא נמצא בנספח";
+  const NEW = "הנספח לא מתייחס";
+  const LABEL = "אין מקביל · מוצג הקרוב ביותר";
+  const HELP = "לחברה זו אין נספח מקביל; מוצג הנספח הקרוב ביותר לצורך התמצאות";
+  const OLD_LEGEND = '"לא נמצא בנספח" – הנושא אינו מופיע בנספח';
+  const NEW_LEGEND = "הנספח לא מתייחס = הנושא לא מוזכר בנספח; לא מניחים קיים/לא קיים";
+  const ATTRS = ["title", "aria-label"];
+
+  function text(n) {
+    const v = n.nodeValue;
+    if (!v || !v.includes(OLD)) return;
+    const p = n.parentElement;
+    if (!p || p.closest("script, style, textarea")) return;
+    if (v.includes(OLD_LEGEND)) {
+      n.nodeValue = v.split(OLD_LEGEND).join(NEW_LEGEND);
+      return;
+    }
+    if (v.trim() === OLD) {
+      n.nodeValue = v.replace(OLD, NEW);
+      p.classList.add("nf-display");
+      return;
+    }
+    const parts = v.split(OLD), frag = document.createDocumentFragment();
+    parts.forEach((part, i) => {
+      if (i) {
+        const s = document.createElement("span");
+        s.className = "nf-display";
+        s.textContent = NEW;
+        frag.append(s);
+      }
+      if (part) frag.append(document.createTextNode(part));
+    });
+    p.replaceChild(frag, n);
+  }
+
+  function attrs(e) {
+    for (const a of ATTRS) {
+      const v = e.getAttribute(a);
+      if (v && v.includes(OLD)) e.setAttribute(a, v.split(OLD_LEGEND).join(NEW_LEGEND).split(OLD).join(NEW));
+    }
+  }
+
+  function render(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { text(root); return; }
+    if (root.nodeType !== 1 && root.nodeType !== 9) return;
+    if (root.nodeType === 1) attrs(root);
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    const nodes = [];
+    while (w.nextNode()) nodes.push(w.currentNode);
+    for (const n of nodes) { if (n.nodeType === 3) text(n); else attrs(n); }
+  }
+
+  // Keep internal comparison logic able to recognize both representations.
+  NF_LABELS.add(NEW);
+
+  const original = showCompare;
+  showCompare = function (...args) {
+    const result = original.apply(this, args);
+    render(document.body);
+    closePop();
+    return result;
+  };
+
+  let current = null;
+  function closePop() {
+    const p = document.getElementById("no-parallel-pop");
+    if (p) p.remove();
+    if (current) current.setAttribute("aria-expanded", "false");
+    current = null;
+  }
+  document.addEventListener("click", e => {
+    const chip = e.target.closest && e.target.closest(".chip.no-parallel");
+    if (!chip) {
+      if (!(e.target.closest && e.target.closest("#no-parallel-pop"))) closePop();
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    if (current === chip) { closePop(); return; }
+    closePop();
+    const p = document.createElement("div");
+    p.id = "no-parallel-pop";
+    p.setAttribute("role", "tooltip");
+    p.textContent = HELP;
+    document.body.append(p);
+    const r = chip.getBoundingClientRect();
+    const width = p.offsetWidth, height = p.offsetHeight;
+    const left = Math.max(12, Math.min(innerWidth - width - 12, r.left + r.width / 2 - width / 2));
+    const top = r.bottom + height + 12 <= innerHeight ? r.bottom + 6 : Math.max(12, r.top - height - 6);
+    p.style.left = left + "px";
+    p.style.top = top + "px";
+    current = chip;
+    chip.setAttribute("aria-expanded", "true");
+  }, true);
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") { closePop(); return; }
+    const chip = e.target.closest && e.target.closest(".chip.no-parallel");
+    if (chip && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      e.stopPropagation();
+      chip.click();
+    }
+  }, true);
+
+  new MutationObserver(records => {
+    for (const r of records) {
+      if (r.type === "childList") r.addedNodes.forEach(render);
+      else if (r.type === "characterData") text(r.target);
+      else if (r.type === "attributes") attrs(r.target);
+    }
+  }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  render(document.body);
+})();
+</script>
 </body></html>

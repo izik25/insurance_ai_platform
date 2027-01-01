@@ -411,7 +411,7 @@ async function checkDoc(pg, i, width, subset = null) {
     for (const tb of [kr, db]) {
       if (tb.querySelector(".cp, .gt-block, .src-inline-row, td a")) bad.push(T + ": quote / link in " + tb.className + " before a tap");
       if (tb.querySelector("td.adv.nf, td.adv[data-sec=p]")) bad.push(T + ": green on a policy-terms row or a grey cell");
-      tb.querySelectorAll("td.core-tap").forEach(td => { if (NF.includes(td.querySelector(".cs").textContent) && !td.classList.contains("nf")) bad.push(T + ": not-found cell not grey"); });
+      tb.querySelectorAll("td.core-tap").forEach(td => { if (NF.includes(td.querySelector(".cs").textContent.split("הנספח לא מתייחס").join("לא נמצא בנספח") /* FIX_LABELS_PROMPT.md: render-time label */) && !td.classList.contains("nf")) bad.push(T + ": not-found cell not grey"); });
     }
     // the button: full width, centred, about 40px, no marker; the same text when open
     const sr = summ.getBoundingClientRect(), ar = ac.getBoundingClientRect(), ss = getComputedStyle(summ);

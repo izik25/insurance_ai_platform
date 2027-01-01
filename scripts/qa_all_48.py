@@ -53,7 +53,8 @@ DEFAULT_PDFS = ROOT.parent.parent / "polydata-review" / "pdf"
 JS_DUMP = r"""
 (singles) => {
   const clean = n => { const c = n.cloneNode(true); c.querySelectorAll(".pg, details, .qa-only").forEach(x => x.remove());
-    c.querySelectorAll("div, li, p, br, .chip, b, strong").forEach(x => x.after(" ⁞ ")); return c.textContent.replace(/\s+/g, " ").replace(/(\s*⁞\s*)+/g, " ⁞ ").replace(/^\s*⁞\s*|\s*⁞\s*$/g, "").trim(); };
+    c.querySelectorAll("div, li, p, br, .chip, b, strong").forEach(x => x.after(" ⁞ ")); return c.textContent.replace(/\s+/g, " ").replace(/(\s*⁞\s*)+/g, " ⁞ ").replace(/^\s*⁞\s*|\s*⁞\s*$/g, "").trim()
+    .split("הנספח לא מתייחס").join("לא נמצא בנספח"); };  /* FIX_LABELS_PROMPT.md 2027-01-01: render-time label, DATA keeps "לא נמצא בנספח" */
   const views = [], errors = [];
   const dump = (d, cs) => {
     try { showCompare(d, cs); } catch (e) { errors.push(`#${d.no} ${cs.join(",")}: ${e.message}`); return; }

@@ -316,6 +316,14 @@ The mortgage head list is 11 rows (`docs/CATEGORIES.md`). DATA fixes: `docs/core
 
 Code: `SUBTYPES` in `frontend/public/review.html` now holds 11 entries (mortgage sub-route + surgery tiers / special routes + d22 + d2 / d30 / d43); `.subtype-note` only when the entry has a `note`. Only the mortgage sub-route limits the parallels; the others are tags. Head rows: cancer 13, CI 11, surgeries 14, transplants 10, mortgage 11 (`docs/CATEGORIES.md`). DATA fixes: `docs/core_fix_cross_2026-12-31.json` (from `data/data_changes_x.json`, DATA sha256 ff5ab23c…); green `data/green_top.json` sha256 0d0e090c… (326; cancer c9: no green between d11 and d17 / d27 / d32 — age-end vs age-reduction trade-off). Gate `node scripts/validate_top3.mjs`. `GREEN_RULES.md` (rule 3) is not a file in this repo: the green rules are `docs/CATEGORIES.md` "ירוק בראש ההשוואה (TOP3)" and CLAUDE.md section 4.
 
+### נוסחי תצוגה (client, FIX_LABELS_PROMPT.md 2027-01-01)
+
+- כאשר לחברה אין נספח מקביל (`dropped`), מציגים תגית ניטרלית **אין מקביל · מוצג הקרוב ביותר**, עם הסבר בריחוף ובנגיעה: **לחברה זו אין נספח מקביל; מוצג הנספח הקרוב ביותר לצורך התמצאות**. אין להציג לסוכן את המילה "נדחה" ואין להשתמש באדום עבור מצב זה.
+- כאשר נספח אינו מתייחס לנושא (nf), מציגים **הנספח לא מתייחס** באפור ולעולם לא בירוק. ערכי nf נשארים שמורים ב-`DATA` בנוסח המקורי `לא נמצא בנספח`; ההחלפה היא בזמן רינדור בלבד ואינה משנה את סיווג ההבדלים.
+- עובדות חסרות אינן מעידות שהכיסוי קיים או אינו קיים.
+
+Code: `frontend/public/review.html` — the chip `.chip.no-parallel` (in `coreHeadCompact` `.ch-co`, `overview`, the QA text of `resultCard`; the popup `#no-parallel-pop`), the `dropped` status kept as is; the last `<script>` of the page swaps "לא נמצא בנספח" for "הנספח לא מתייחס" in the DOM after `showCompare` and through a `MutationObserver` (text, `title`, `aria-label`, the legend line), and adds the new label to `NF_LABELS`. `CORE_NF_S`, `MX_NF`, `NF_LABELS` and `notFoundLabel` keep the original wording for the logic. A page check that reads a cell's text must accept both labels.
+
 ## Head of the comparison (client, TOP_PROMPT.md 2026-12-31; structure replaced by section 4, TOP2_PROMPT.md)
 
 - The compare view of a core category is: compact head → "טבלת סיכום: הנספח שבחרת מול כל החברות" with "פרמטרים מרכזיים" only →

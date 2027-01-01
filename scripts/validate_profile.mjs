@@ -200,7 +200,7 @@ const IN_PAGE = String(() => {
         if (!c) { if (td.textContent !== "—" || td.classList.contains("core-tap")) bad.push(tag + " p" + (r + 1) + " " + d.co + ": empty cell"); continue; }
         if (!td.matches("td.core-tap") || td.dataset.sec !== "p" || +td.dataset.r !== r || +td.dataset.k !== k) { bad.push(tag + " p" + (r + 1) + " " + d.co + ": not a profile tap cell"); continue; }
         const cs = td.querySelector(":scope > .cs");
-        if (!cs || td.childNodes.length !== 1 || cs.textContent !== c.s) bad.push(tag + " p" + (r + 1) + " " + d.co + ": cell shows " + JSON.stringify(td.textContent) + " not s " + JSON.stringify(c.s));
+        if (!cs || td.childNodes.length !== 1 || cs.textContent.split("הנספח לא מתייחס").join("לא נמצא בנספח") /* FIX_LABELS_PROMPT.md: render-time label */ !== c.s) bad.push(tag + " p" + (r + 1) + " " + d.co + ": cell shows " + JSON.stringify(td.textContent) + " not s " + JSON.stringify(c.s));
         if (cs && getComputedStyle(cs).webkitLineClamp !== "3") bad.push(tag + " p" + (r + 1) + ": no 3-line clamp");
         const nf = c.src === "nf" || NF.includes(c.s);
         if (nf !== td.classList.contains("nf")) bad.push(tag + " p" + (r + 1) + " " + d.co + ": nf " + nf + " but class " + td.className);
@@ -218,9 +218,9 @@ const IN_PAGE = String(() => {
   function checkBox(box, d, c, tag) {
     const bad = [], links = [];
     const sh = box.querySelector(".src-short");
-    if (!sh || sh.textContent !== c.s) bad.push(tag + ": drawer short value " + JSON.stringify(sh && sh.textContent));
+    if (!sh || sh.textContent.split("הנספח לא מתייחס").join("לא נמצא בנספח") /* FIX_LABELS_PROMPT.md: render-time label */ !== c.s) bad.push(tag + ": drawer short value " + JSON.stringify(sh && sh.textContent));
     const cps = [...box.querySelectorAll(".cp")];
-    if (cps.length !== c.q.length || cps.some((x, j) => x.textContent !== c.q[j])) bad.push(tag + ": quotes " + cps.length + "/" + c.q.length + " not in order / not verbatim");
+    if (cps.length !== c.q.length || cps.some((x, j) => x.textContent.split("הנספח לא מתייחס").join("לא נמצא בנספח") !== c.q[j])) bad.push(tag + ": quotes " + cps.length + "/" + c.q.length + " not in order / not verbatim");
     const ref = box.querySelector(".src-ref"), wantRef = !!c.ref && !c.q.some(q => q.includes(c.ref));
     if (wantRef !== !!ref || (ref && ref.textContent !== "(" + c.ref + ")")) bad.push(tag + ": ref line " + JSON.stringify(ref && ref.textContent) + " want " + (wantRef ? c.ref : "none"));
     const gb = box.querySelector(".gt-block");

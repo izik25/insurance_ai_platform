@@ -10,7 +10,7 @@ Loads the page in Chromium (the review API stubbed), renders every listed append
   5. Both directions of every pair give each row the same result (same / different), and the same wording per side.
   6. Topic -> row: "הגדרת ניתוח" never under "הגדרת המחלה", the HMO-plan deductible refund never under "השתתפות עצמית",
      a second opinion never under "מקרה ביטוח נוסף", consultation caps never under "תקרות".
-  7. A rejected candidate is marked "נדחה" in its column header.
+  7. A rejected candidate is marked "אין מקביל · מוצג הקרוב ביותר" in its column header (was "נדחה" before FIX_LABELS_PROMPT.md 2027-01-01).
   8. A disclosure / summary that lacks the cap or exclusions answers - or whose answer says the document does not hold them
      (client QA round 2) - never shows "לא נמצאו הבדלים מהותיים"; "לא נבדק מול חברה זו" is shown nowhere.
  10. Client QA round 2 (2026-12-23): no blank cell under a mark in the summary table; no green on a row whose selected
@@ -238,15 +238,15 @@ JS_RENDER = r"""
         if (base && v === base && (td.classList.contains("adv") || td.querySelector(".lead") || tds[0].classList.contains("adv")))
           out.equalGreen.push(`#${d.no} ${th.textContent} col ${k}: ${v} days both, marked green`); });
     });
-    /* 7: rejected candidates carry "נדחה" in the summary header */
+    /* 7: rejected candidates carry "אין מקביל · מוצג הקרוב ביותר" in the summary header (FIX_LABELS_PROMPT.md 2027-01-01; was "נדחה") */
     const results = cs.map(c => ({ c, r: findOutcome(d, c) }));
-    if (coreFor(d)) {  /* core table (2026-12-29): each rejected parallel's column head carries the "נדחה" chip */
+    if (coreFor(d)) {  /* core table (2026-12-29): each rejected parallel's column head carries the "אין מקביל · מוצג הקרוב ביותר" chip */
       const heads = [...box.querySelectorAll("table.core:not(.mx)")].map(t => [...t.rows[0].cells].slice(2));
       results.forEach(({ c, r }) => { if (r && r.o.st === "dropped") { out.dropHeads.push(1);
-        if (!heads.some(hs => hs.some(h => h.textContent.includes(r.cand.co) && h.textContent.includes(r.cand.name) && h.textContent.includes("נדחה")))) out.dropMissing.push(`#${d.no} -> ${COS[c]}`); } });
+        if (!heads.some(hs => hs.some(h => h.textContent.includes(r.cand.co) && h.textContent.includes(r.cand.name) && h.textContent.includes("אין מקביל · מוצג הקרוב ביותר")))) out.dropMissing.push(`#${d.no} -> ${COS[c]}`); } });
     } else {
     const ths = [...box.querySelectorAll("article.panel table.sum tr:first-child th")].slice(2);
-    results.forEach(({ c, r }, k) => { if (r && r.o.st === "dropped") { out.dropHeads.push(1); if (!ths[k] || !ths[k].textContent.includes("נדחה")) out.dropMissing.push(`#${d.no} -> ${COS[c]}`); } });
+    results.forEach(({ c, r }, k) => { if (r && r.o.st === "dropped") { out.dropHeads.push(1); if (!ths[k] || !ths[k].textContent.includes("אין מקביל · מוצג הקרוב ביותר")) out.dropMissing.push(`#${d.no} -> ${COS[c]}`); } });
     }
     /* 8: a partial document lacking cap / exclusions never "no material differences" - the page's own label (not the judge's
        summary text, which may say so) in the summary table, and in the card of each pair that holds such a document */
@@ -792,7 +792,7 @@ JS_GUARD27 = r"""
   ["directinsurance", "menorah"].forEach(co => one(co, (l, c0) => { if (/הפחתת סכום/.test(l) && c0.td.classList.contains("adv")) bad.push(`#47 vs ${COS[co]} "${l}": AIG green on no age reduction (both have none)`); }));
   const all = sortCos(a, Object.keys(COS).filter(c => c !== a.coId && findOutcome(a, c)));
   view(a, all, (l, row) => { const c0 = row.find(x => x.k === 0); if (/הפחתת סכום/.test(l) && c0 && c0.td.classList.contains("adv")) bad.push(`#47 (all) "${l}": AIG green on no age reduction`);
-    if (/^מספר אירועים וזמן ביניהם/.test(l) && c0 && /לא נמצא/.test(c0.t)) bad.push('#47 "מספר אירועים וזמן ביניהם": "לא נמצא בנספח"'); });
+    if (/^מספר אירועים וזמן ביניהם/.test(l) && c0 && /לא נמצא|הנספח לא מתייחס/.test(c0.t)) bad.push('#47 "מספר אירועים וזמן ביניהם": "לא נמצא בנספח"'); });
   return bad;
 }
 """
@@ -892,7 +892,7 @@ def main() -> int:
         fails["4 coverage tier"] = page.evaluate(JS_TIERS)
         r = page.evaluate(JS_RENDER)
         fails["2 equal periods marked green"] = r["equalGreen"]
-        fails["7 rejected without 'נדחה'"] = r["dropMissing"] + ([] if r["dropHeads"] else ["no rejected candidate rendered - check not exercised"])
+        fails["7 rejected without 'אין מקביל · מוצג הקרוב ביותר'"] = r["dropMissing"] + ([] if r["dropHeads"] else ["no rejected candidate rendered - check not exercised"])
         fails["8 partial 'no differences' / 'לא נבדק'"] = r["partialNoDiff"] + [f"'לא נבדק מול חברה זו' in {x}" for x in r["notChecked"]]
         fails["1 page links past the PDF"] = r["pageLinks"]
         fails["10 blank / unknown-green / payment / diff 'זהה'"] = r["round2"]

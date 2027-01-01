@@ -163,7 +163,7 @@ const IN_PAGE = String(() => {
         const cx = td.dataset.sec ? ctx.sec[td.dataset.sec] : ctx;
         const r = +td.dataset.r, k = +td.dataset.k, d = cx.ds[k], c = cx.cell(d, r);
         const cs = td.querySelector(":scope > .cs");
-        if (!cs || cs.textContent !== (c.s || "—")) bad.push(`${tag} ${d.co} r${r + 1}: cell shows ${JSON.stringify(cs && cs.textContent)} not s ${JSON.stringify(c.s)}`);
+        if (!cs || cs.textContent.split("הנספח לא מתייחס").join("לא נמצא בנספח") /* FIX_LABELS_PROMPT.md: render-time label */ !== (c.s || "—")) bad.push(`${tag} ${d.co} r${r + 1}: cell shows ${JSON.stringify(cs && cs.textContent)} not s ${JSON.stringify(c.s)}`);
         const rest = [...td.childNodes].filter(n => n !== cs && !(n.nodeType === 1 && n.classList.contains("basis")));
         if (rest.length) bad.push(`${tag} ${d.co} r${r + 1}: extra content in the cell`);
         if (!mx) for (const p of c.p || c.q || []) if (p && p !== c.s && !c.s.includes(p) && td.textContent.includes(p)) bad.push(`${tag} ${d.co} r${r + 1}: quote text in the cell`);
@@ -232,11 +232,13 @@ async function checkDoc(pg, i, width, pdfLinks) {
       if (mxb && mxb.querySelector("summary").textContent !== name + " (" + core.matrix.rows.length + ")") bad.push(T + ": matrix summary " + (mxb && mxb.querySelector("summary").textContent));
       const mt = mxb && mxb.querySelector("table.core-cmp.core-mx");
       if (mt && mt.classList.contains("mx")) bad.push(T + ": old mx class");
-      if (mt) mt.querySelectorAll("td.core-tap").forEach(td => { const c = mt._ctx.cell(mt._ctx.ds[+td.dataset.k], +td.dataset.r); if (td.textContent !== c.s) bad.push(T + ": matrix cell text " + td.textContent); });
+      if (mt) mt.querySelectorAll("td.core-tap").forEach(td => { const c = mt._ctx.cell(mt._ctx.ds[+td.dataset.k], +td.dataset.r); if (td.textContent.split("הנספח לא מתייחס").join("לא נמצא בנספח") /* FIX_LABELS_PROMPT.md: render-time label */ !== c.s) bad.push(T + ": matrix cell text " + td.textContent); });
     } else if (mxb) bad.push(T + ": matrix box without matrix");
     // compact head: at most 3 lines of head
     const hh = T2.tHead.getBoundingClientRect().height; out.info.headH = Math.round(hh);
-    if (hh > (mob ? 110 : 110)) bad.push(T + ": column head too tall " + hh);
+    // FIX_LABELS_PROMPT.md 2027-01-01: the client's "אין מקביל · מוצג הקרוב ביותר" chip (was "נדחה") takes one more chip line
+    const hmax = 110 + (T2.tHead.querySelector(".chip.no-parallel") ? 16 : 0);
+    if (hh > hmax) bad.push(T + ": column head too tall " + hh);
     // widths
     const ths = [...T2.tHead.rows[0].cells].map(c => c.getBoundingClientRect().width);
     out.info.widths = ths.map(Math.round).slice(0, 3);
