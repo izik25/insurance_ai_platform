@@ -1,4 +1,25 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<script id="client-view-init">
+(function () {
+  const qa = new URLSearchParams(location.search).get("qa") === "1";
+  document.documentElement.classList.add(qa ? "qa-enabled" : "client-display");
+})();
+</script>
+<style id="client-view-css">
+html:not(.qa-enabled) #topbar { display: none !important; }
+body.mode-client .qa-only,
+html.client-display .qa-only,
+body.mode-client .pairwise-box,
+html.client-display .pairwise-box,
+body.mode-client .judge,
+html.client-display .judge,
+body.mode-client .mark,
+html.client-display .mark,
+body.mode-client .chip.partial-chip,
+html.client-display .chip.partial-chip { display: none !important; }
+html:not(.client-display) .client-only { display: none !important; }
+</style>
+</head><body>
 <title>השוואת נספחים</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -338,6 +359,8 @@ body.sheet-open { overflow: hidden; }
   .rl-full { display: none; }
   .rl-short { display: inline; }
 }
+</style>
+<style id="labels-display-css">
 .chip.no-parallel { display: inline-flex; background: var(--sunk); color: var(--muted); border: 1px solid var(--line); white-space: normal; line-height: 1.25; max-width: 100%; box-sizing: border-box; border-radius: 10px; cursor: pointer; overflow-wrap: break-word; margin-block: 2px; }
 .b-dropped { background: var(--sunk); color: var(--muted); }
 .nf-display, .nf-display * { color: var(--muted) !important; }
@@ -357,9 +380,9 @@ td.nf, td.nf .cs { background-color: transparent; }
 
   <section id="view-list" style="display:grid;gap:16px">
     <header style="display:grid;gap:8px">
-      <span class="label" id="count-label">לבדיקה · 45 נספחים · 9 חברות × 5 קטגוריות</span>
+      <span class="label" id="count-label"><span class="client-only">השוואת נספחים</span><span class="qa-only">לבדיקה</span></span>
       <h1>השוואת נספחים</h1>
-      <p class="muted">כל נספח ברשימה עבר את הסבב המלא: שאלות ותשובות, פרופיל, טביעת אצבע והתאמה. לחץ "השווה נספח", בחר חברות, ותקבל את הנספח המקביל בכל חברה יחד עם ההשוואה מול הנספח שבחרת.</p>
+      <p class="muted"><span class="qa-only">כל נספח ברשימה עבר את הסבב המלא: שאלות ותשובות, פרופיל, טביעת אצבע והתאמה. לחץ "השווה נספח", בחר חברות, ותקבל את הנספח המקביל בכל חברה יחד עם ההשוואה מול הנספח שבחרת.</span><span class="client-only">לחץ "השווה נספח", בחר חברות, ותקבל את הנספח המקביל בכל חברה יחד עם ההשוואה מול הנספח שבחרת.</span></p>
       <p class="qa-only"><strong>איך בודקים:</strong> לוחצים "השווה נספח" ליד נספח ובוחרים חברות. לכל התאמה מסמנים נכון / חלקי / לא נכון, ואם צריך כותבים הערה. כל סימון נשמר מיד, אין צורך לשמור או לשלוח.</p>
       <label class="reviewer qa-only">שם הבודק: <input type="text" id="reviewer" placeholder="השם שלך" autocomplete="name"></label>
     </header>
@@ -412,7 +435,12 @@ const hasOutcome = d => outcomes.some(o => o.f === d.i || o.t === d.i);
 /* d.ref: an exact twin (same edition) added only so a listed appendix can be compared with it - never listed itself (2026-12-03). */
 const ORDER = [...docs].filter(d => !d.ref && hasOutcome(d)).sort((a, b) => aigLast(a.coId, b.coId) || a.i - b.i);
 ORDER.forEach((d, k) => { d.no = k + 1; });
-document.getElementById("count-label").textContent = `לבדיקה · ${ORDER.length} נספחים · ${new Set(ORDER.map(d => d.coId)).size} חברות · ${new Set(ORDER.map(d => d.cat)).size} קטגוריות`;
+{
+  const label = document.getElementById("count-label");
+  const n = ORDER.length, companies = new Set(ORDER.map(d => d.coId)).size, categories = new Set(ORDER.map(d => d.cat)).size;
+  label.querySelector(".client-only").textContent = "השוואת נספחים · " + n + " נספחים · " + companies + " חברות × " + categories + " קטגוריות";
+  label.querySelector(".qa-only").textContent = "לבדיקה · " + n + " נספחים · " + companies + " חברות · " + categories + " קטגוריות";
+}
 const VAL = { LUMP_SUM: "סכום חד-פעמי", MONTHLY_ANNUITY: "תשלום חודשי", REIMBURSEMENT: "שיפוי הוצאות", SERVICE: "שירות", INDIVIDUAL: "פרטי", GROUP: "קבוצתי", CHILDREN: "ילדים" };
 const QS = { FOUND: "נמצא", NOT_FOUND: "לא נמצא", NOT_APPLICABLE: "לא רלוונטי", AMBIGUOUS: "לא חד-משמעי" };
 const EV = { same: "אירוע עיקרי זהה", narrower_in_a: "האירוע אצל הנספח שבחרת צר יותר", narrower_in_b: "האירוע אצל המועמד צר יותר", different: "אירוע עיקרי שונה", unclear: "אירוע עיקרי לא ברור" };
@@ -431,12 +459,12 @@ const UNK_CHIP = () => el("span", { class: "chip st-warn", title: "הנספח ל
 const unkChip = t => UNKNOWN.test(t || "") && !/^\s*לא נמצא סעיף מקביל בנספח\.?\s*$/.test(t || "") ? UNK_CHIP() : null;
 const title = d => d.num ? `${noP(d)}${d.co} · נספח ${d.num}` : `${noP(d)}${d.co} · ${d.name}`;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-/* ---------- QA mode / client view (2026-12-24) ----------
-   "מצב בדיקה (QA)": everything, as before. "תצוגת לקוח": no marks (נכון / חלקי / לא נכון), verifier notes or technical chips
-   (CSS .qa-only), rejected candidates and disclosures hidden by default. ?mode=client|qa in the link sets it; the choice is kept. */
-let MODE = (() => { const m = new URLSearchParams(location.search).get("mode"); if (m === "qa" || m === "client") { try { localStorage.setItem("review_mode", m); } catch {} return m; }
-  try { return localStorage.getItem("review_mode") === "client" ? "client" : "qa"; } catch { return "qa"; } })();
-const isQA = () => MODE !== "client";
+/* ---------- QA mode / client view ----------
+   Default: client view. Only &qa=1 enables the toggle and starts in QA. The choice is not persisted.
+   This is a display setting; the existing access-key check remains required in both modes. */
+const QA_ENABLED = new URLSearchParams(location.search).get("qa") === "1";
+let MODE = QA_ENABLED ? "qa" : "client";
+const isQA = () => QA_ENABLED && MODE !== "client";
 /* View options of the comparison: "הצג הבדלים בלבד" (on by default), "הצג נדחים ותמציות" (null = the mode's default), the full breakdown open. */
 const VIEW = { onlyDiff: true, showNC: null, fullOpen: false };
 document.body.classList.toggle("mode-client", !isQA());
@@ -1776,7 +1804,7 @@ const subPill = d => { const s = subtypeOf(d); return s ? el("span", { class: "c
 function coreHeadCompact(d, sel, res) {
   const dropped = res && res.o.st === "dropped", sp = subPill(d);
   return [el("div", { class: "ch-co" }, el("strong", { text: d.co }), sel ? el("span", { class: "tag-sel", text: "נבחר" }) : null,
-    d.partial ? el("span", { class: "chip st-warn", title: d.partial, text: "מסמך חלקי" }) : null,
+    d.partial ? el("span", { class: "chip st-warn partial-chip qa-only", title: d.partial, text: "מסמך חלקי" }) : null,
     dropped ? el("span", { class: "chip no-parallel", title: "לחברה זו אין נספח מקביל; מוצג הנספח הקרוב ביותר לצורך התמצאות", "aria-label": "אין מקביל · מוצג הקרוב ביותר. לחברה זו אין נספח מקביל; מוצג הנספח הקרוב ביותר לצורך התמצאות", tabindex: "0", role: "button", "aria-expanded": "false", text: "אין מקביל · מוצג הקרוב ביותר" }) : null),
   sp ? el("div", { class: "ch-sub" }, sp) : null,
   el("div", { class: "ch-name", title: d.name, text: docWho(d) })].filter(Boolean);
@@ -2267,7 +2295,7 @@ function coreCompare(doc, results, core, box) {
   const fullT = coreTable(core, ds, heads(), missing); fullT.classList.add("full-cmp");
   const full = el("div", { class: "ac-body" }, diffTable(core, ds, heads()), legend, coreScroll(fullT), docsMeta(ds));
   const mx = matrixBox(core, ds, heads()); if (mx) full.append(mx);
-  const pw = el("details", { class: "pairwise-box" }, el("summary", { text: `השוואה זוגית וסימוני QA לפי חברה (${order.length})` }));
+  const pw = el("details", { class: "pairwise-box qa-only" }, el("summary", { text: `השוואה זוגית וסימוני QA לפי חברה (${order.length})` }));
   order.forEach(({ coId, res }) => pw.append(coreCard(doc, coId, res, core)));
   full.append(pw);
   box.append(panel, el("details", { class: "all-compare" }, el("summary", { class: "all-compare-btn", text: "הצג את כל ההשוואה" }), full));
@@ -2983,10 +3011,10 @@ function renderSummary() {
   sumBox.replaceChildren(d);
 }
 const segBtns = [...document.querySelectorAll("#topbar .seg button")];
-const paintMode = () => { document.body.classList.toggle("mode-client", !isQA()); segBtns.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === MODE))); };
+const paintMode = () => { document.body.classList.toggle("mode-client", !isQA()); document.documentElement.classList.toggle("client-display", !isQA()); segBtns.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === MODE))); };
 segBtns.forEach(b => b.addEventListener("click", () => {
-  if (b.dataset.mode === MODE) return;
-  MODE = b.dataset.mode; lsSet("review_mode", MODE); VIEW.showNC = null; paintMode(); rerender();
+  if (!QA_ENABLED || !["qa", "client"].includes(b.dataset.mode) || b.dataset.mode === MODE) return;
+  MODE = b.dataset.mode; VIEW.showNC = null; paintMode(); rerender();
 }));
 paintMode();
 let lastSnap = "";
@@ -3005,7 +3033,7 @@ function showGate(message) {
   const go = el("button", { type: "submit", class: "btn primary", text: "כניסה" });
   const form = el("form", { class: "panel gate", style: "display:grid;gap:10px;max-width:420px" },
     el("h2", { text: "השוואת נספחים" }), el("p", { class: "muted", text: message }), el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, input, go));
-  form.addEventListener("submit", e => { e.preventDefault(); const c = input.value.trim(); if (c) location.search = "?k=" + encodeURIComponent(c); });
+  form.addEventListener("submit", e => { e.preventDefault(); const c = input.value.trim(); if (c) location.search = "?k=" + encodeURIComponent(c) + (QA_ENABLED ? "&qa=1" : ""); });
   document.getElementById("view-list").replaceChildren(form);
   input.focus();
 }
@@ -3021,9 +3049,9 @@ function showProfile(d) {
   profileView.replaceChildren(el("div", {}, back),
     el("article", { class: "panel selected" }, el("span", { class: "label", text: "פרופיל מלא וסעיפי הנספח" }), el("h2", { text: title(d) }),
       el("p", {}, d.name, " ", el("span", { class: "chip", text: d.catHe }), " ", partialChip(d)), el("div", { style: "display:flex;gap:8px;flex-wrap:wrap" }, vt.btn), vt.wrap),
-    el("article", { class: "panel", style: "display:grid;gap:10px" }, el("p", { class: "muted", style: "font-size:.88rem", text: coreFor(d) ? CORE_LEGACY_NOTE : SUMNOTE }),
+    el("article", { class: "panel", style: "display:grid;gap:10px" }, el("div", { style: "display:contents" }, el("p", { class: "muted qa-only", style: "font-size:.88rem", text: coreFor(d) ? CORE_LEGACY_NOTE : SUMNOTE }), el("p", { class: "muted client-only", style: "font-size:.88rem", text: "הנוסח המחייב הוא תנאי הפוליסה." })),
       ...(d.replacedPdf  /* CROSS_FIX_PROMPT.md 2026-12-30 §5 */
-        ? [el("p", { text: "הפרופיל האוטומטי הישן הוסר כי המסמך הוחלף בנוסח המלא. הנתונים נמצאים בטבלת הפרמטרים המרכזיים." })]
+        ? [el("p", { class: "qa-only", text: "הפרופיל האוטומטי הישן הוסר כי המסמך הוחלף בנוסח המלא. הנתונים נמצאים בטבלת הפרמטרים המרכזיים." }), el("p", { class: "client-only", text: "להצגת פרטי הנספח, לחץ על \"הצג את הנספח\" או חזור להשוואה." })]
         : [legend(), el("div", { class: "scroll" }, summaryTable([d], [colHead(d)], { viewer: vt }))])));
   document.getElementById("view-list").hidden = true; document.getElementById("view-compare").hidden = true; profileView.hidden = false;
   window.scrollTo({ top: 0 });
@@ -3047,7 +3075,7 @@ window.addEventListener("hashchange", routeProfile);
   if (r.status === 401) { try { localStorage.removeItem("review_code"); } catch {} return showGate("קוד הגישה לא נכון."); }
   if (!r.ok) return showGate("הדף לא זמין כרגע. נסה שוב מאוחר יותר.");
   lsSet("review_code", code);
-  document.getElementById("topbar").hidden = false;
+  document.getElementById("topbar").hidden = !QA_ENABLED;
   db = { collection: () => ({ doc: key => ({ set: v => {
     const body = { ...v, by: nameInput.value.trim() || v.by || null };
     verdicts[key] = body;
@@ -3064,7 +3092,7 @@ window.addEventListener("hashchange", routeProfile);
 })();
 </script>
 
-<script>
+<script id="labels-display-js">
 (function () {
   const OLD = "לא נמצא בנספח";
   const NEW = "הנספח לא מתייחס";

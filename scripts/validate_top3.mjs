@@ -36,11 +36,12 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => { const k = argv.indexOf(name); return k >= 0 ? argv[k + 1] : dflt; };
-const positional = argv.filter((a, k) => !a.startsWith("--") && !(k && ["--pdf-dir", "--chrome", "--pairs-width", "--docs"].includes(argv[k - 1])));
+const positional = argv.filter((a, k) => !a.startsWith("--") && !(k && ["--pdf-dir", "--chrome", "--pairs-width", "--docs", "--query"].includes(argv[k - 1])));
 const PAGE = path.resolve(positional[0] || path.join(ROOT, "frontend", "public", "review.html"));
 const PDF_DIR = path.resolve(opt("--pdf-dir", path.join(ROOT, "..", "..", "polydata-review", "pdf")));
 const CHROME = opt("--chrome", ["C:/Program Files/Google/Chrome/Application/chrome.exe", "/usr/bin/google-chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(p => fs.existsSync(p)));
 const PAIRS_W = Number(opt("--pairs-width", "1440"));
+const QUERY = opt("--query", "k=test&qa=1");  // FIX_CLIENT_VIEW_PROMPT: "k=test" = the client view (default link), "&qa=1" = QA
 const SHA_GREEN = "0d0e090c484dace86873de347cdbc106dbf877506560d73fa4ddd790fea38039";
 const SHA_X = "b86025d3f8be6affe7aa96925dabfaf9eeeef12906eb0a46860620bf9dbc87f2";
 const SHA_MORT = "2dc571af9c1d93db0d2f75cea0e04211a77a2026c668a044d063e39c5726916a";
@@ -179,7 +180,7 @@ async function openPage(width) {
   await send("Runtime.enable", {}, sessionId);
   await send("Page.enable", {}, sessionId);
   await send("Emulation.setDeviceMetricsOverride", { width, height: width <= 600 ? 915 : 900, deviceScaleFactor: 1, mobile: width <= 600 }, sessionId);
-  await send("Page.navigate", { url: `${BASE}/?k=test&mode=qa` }, sessionId);
+  await send("Page.navigate", { url: `${BASE}/?${QUERY}` }, sessionId);
   const ev = async expr => { const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }, sessionId);
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
   for (let k = 0; k < 300; k++) { if (await ev("typeof DATA !== 'undefined' && typeof showCompare === 'function' && document.readyState === 'complete'").catch(() => false)) break; await sleep(100); }

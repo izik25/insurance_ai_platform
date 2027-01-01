@@ -812,7 +812,7 @@ def open_page(p, html: str):
         return r.continue_()
 
     page.route("**/*", route)
-    page.goto("http://review.test/?k=test", wait_until="load")
+    page.goto("http://review.test/?k=test&qa=1", wait_until="load")  # QA view (FIX_CLIENT_VIEW_PROMPT: client view is the default)
     page.wait_for_function("typeof DATA !== 'undefined'")
     return browser, page, errors
 

@@ -322,7 +322,15 @@ Code: `SUBTYPES` in `frontend/public/review.html` now holds 11 entries (mortgage
 - כאשר נספח אינו מתייחס לנושא (nf), מציגים **הנספח לא מתייחס** באפור ולעולם לא בירוק. ערכי nf נשארים שמורים ב-`DATA` בנוסח המקורי `לא נמצא בנספח`; ההחלפה היא בזמן רינדור בלבד ואינה משנה את סיווג ההבדלים.
 - עובדות חסרות אינן מעידות שהכיסוי קיים או אינו קיים.
 
-Code: `frontend/public/review.html` — the chip `.chip.no-parallel` (in `coreHeadCompact` `.ch-co`, `overview`, the QA text of `resultCard`; the popup `#no-parallel-pop`), the `dropped` status kept as is; the last `<script>` of the page swaps "לא נמצא בנספח" for "הנספח לא מתייחס" in the DOM after `showCompare` and through a `MutationObserver` (text, `title`, `aria-label`, the legend line), and adds the new label to `NF_LABELS`. `CORE_NF_S`, `MX_NF`, `NF_LABELS` and `notFoundLabel` keep the original wording for the logic. A page check that reads a cell's text must accept both labels.
+Code: `frontend/public/review.html` — the chip `.chip.no-parallel` (in `coreHeadCompact` `.ch-co`, `overview`, the QA text of `resultCard`; the popup `#no-parallel-pop`), the `dropped` status kept as is; the `<script id="labels-display-js">` at the end of the page (its CSS: `<style id="labels-display-css">`) swaps "לא נמצא בנספח" for "הנספח לא מתייחס" in the DOM after `showCompare` and through a `MutationObserver` (text, `title`, `aria-label`, the legend line), and adds the new label to `NF_LABELS`. `CORE_NF_S`, `MX_NF`, `NF_LABELS` and `notFoundLabel` keep the original wording for the logic. A page check that reads a cell's text must accept both labels.
+
+### תצוגת לקוח כברירת מחדל (client, FIX_CLIENT_VIEW_PROMPT 2027-01-01)
+
+ברירת המחדל באתר היא תצוגת לקוח (body.mode-client), והמתג בין מצב בדיקה לתצוגת לקוח מוסתר. מצב QA זמין רק דרך &qa=1, וגם אז נדרש מפתח הגישה הקיים (?k=). עם qa=1 האתר נפתח ב-QA ומציג את המתג; הבחירה אינה נשמרת בין פתיחות של קישורים רגילים.
+
+בתצוגת לקוח אין להציג תגיות וסטטוסים של QA ("ממתין לבדיקה", "נמצא מקביל", "מסמך חלקי"), כרטיסי שופט והתאמה, סימונים והערות בודקים, או את המקטע "השוואה זוגית וסימוני QA לפי חברה". כותרת הרשימה היא "השוואת נספחים · N נספחים · X חברות × Y קטגוריות", וכל המספרים מחושבים מהרשימה בפועל. התגית "אין מקביל · מוצג הקרוב ביותר", מקורות הפוליסה ואזהרות על מידע חסר נשארים גלויים.
+
+Code: `frontend/public/review.html` — `<script id="client-view-init">` (html `.qa-enabled` / `.client-display`) and `<style id="client-view-css">` in the head, `QA_ENABLED` / `MODE` / `isQA` (no `?mode=`, no `review_mode` in localStorage), `.client-only` / `.qa-only` texts. Page checks that need the QA view open the page with `&qa=1`.
 
 ## Head of the comparison (client, TOP_PROMPT.md 2026-12-31; structure replaced by section 4, TOP2_PROMPT.md)
 
